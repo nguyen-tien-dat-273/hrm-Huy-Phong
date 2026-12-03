@@ -70,11 +70,11 @@ export function FormulaSheetModal({ open, onClose, subject, rows, nameOf, catego
 
 
           {sheet.sections.length === 0 ? (
-            <p className="rounded-none border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
+            <p className="rounded border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
               Cơ chế chưa có khoản cộng hay khoản trừ nào.
             </p>
           ) : (
-            <div className="space-y-5 rounded-none border border-slate-200 bg-white px-4 py-4 sm:px-6">
+            <div className="space-y-5 rounded-lg border border-slate-200 bg-white px-4 py-4 sm:px-6">
               {sheet.sections.map((section, index) => (
                 <div key={section.key} className="space-y-2">
                   <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-800">
@@ -117,7 +117,7 @@ function Equation({ tone, name, text }: { tone: 'emerald' | 'indigo'; name: stri
     indigo: 'border-indigo-200 bg-indigo-50 text-indigo-900',
   };
   return (
-    <p className={`rounded-none border px-3 py-2 text-sm leading-relaxed break-words ${tones[tone]}`}>
+    <p className={`rounded border px-3 py-2 text-sm leading-relaxed break-words ${tones[tone]}`}>
       <span className="font-extrabold uppercase tracking-wide">{name}</span> = {text}
     </p>
   );

@@ -50,7 +50,7 @@ export function LoginPage() {
   };
 
   const inputCls = (hasError: boolean) =>
-    `peer w-full h-12 pl-11 pr-11 rounded-none bg-slate-50/80 border text-sm text-slate-800 placeholder:text-slate-600 transition-all duration-200 focus:outline-none focus:ring-4 ${
+    `peer w-full h-12 pl-11 pr-11 rounded-md bg-slate-50/80 border text-sm text-slate-800 placeholder:text-slate-600 transition-all duration-200 focus:outline-none focus:ring-4 ${
       hasError
         ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
         : 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-100 focus:bg-white'
@@ -98,7 +98,7 @@ export function LoginPage() {
         <div className="relative z-10 flex flex-col justify-between py-16 px-14 w-full">
           <div className="flex items-center gap-3 fade-up">
             {/* Nen panel trai mau toi, logo do phai dat tren o trang moi ro net. */}
-            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none bg-white p-1 shadow-lg shadow-indigo-950/30">
+            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded bg-white p-1 shadow-lg shadow-indigo-950/30">
               <img src="/logo-mark.png?v=3" alt="" aria-hidden="true" className="h-full w-full object-contain" />
             </span>
             <div>
@@ -143,7 +143,7 @@ export function LoginPage() {
       <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-ambient px-5 py-8 sm:px-8 sm:py-12">
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-200/35 blur-3xl lg:hidden" />
         <div className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-100/50 blur-3xl lg:hidden" />
-        <div className="relative w-full max-w-md rounded-none border border-white/80 bg-white/90 p-6 shadow-[0_24px_70px_-28px_rgba(15,23,42,0.28)] backdrop-blur-xl sm:p-10 lg:max-w-sm lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        <div className="relative w-full max-w-md rounded-lg border border-white/80 bg-white/90 p-6 shadow-[0_24px_70px_-28px_rgba(15,23,42,0.28)] backdrop-blur-xl sm:p-10 lg:max-w-sm lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <div className="flex items-center gap-3 mb-9 lg:hidden">
             <img src="/logo-mark.png?v=3" alt="" aria-hidden="true" className="h-10 w-10 flex-shrink-0 object-contain" />
             <div><p className="text-lg font-bold text-slate-900">HRM Huy Phong</p><p className="text-xs text-slate-600">Không gian làm việc tập trung</p></div>
@@ -156,7 +156,7 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-6 fade-up delay-1">
             {resetComplete && (
-              <div role="status" className="rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-medium text-emerald-700">
+              <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-medium text-emerald-700">
                 Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.
               </div>
             )}
@@ -176,7 +176,7 @@ export function LoginPage() {
                   onFocus={() => setFocused('identifier')}
                   onBlur={() => setFocused(null)}
                   placeholder="admin_huyphong"
-                  className="w-full h-12 pl-10 pr-4 rounded-none bg-white border border-slate-300 text-sm text-slate-900 shadow-sm placeholder:text-slate-600 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition-all"
+                  className="w-full h-12 pl-10 pr-4 rounded-md bg-white border border-slate-300 text-sm text-slate-900 shadow-sm placeholder:text-slate-600 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition-all"
                 />
               </div>
             </div>
@@ -199,13 +199,13 @@ export function LoginPage() {
                   onBlur={() => setFocused(null)}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full h-12 pl-10 pr-10 rounded-none bg-white border border-slate-300 text-sm text-slate-900 shadow-sm placeholder:text-slate-600 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition-all"
+                  className="w-full h-12 pl-10 pr-10 rounded-md bg-white border border-slate-300 text-sm text-slate-900 shadow-sm placeholder:text-slate-600 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition-all"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -213,7 +213,7 @@ export function LoginPage() {
             </div>
 
             {error && (
-              <div role="alert" className="rounded-none border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700 fade-up">
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700 fade-up">
                 {error}
               </div>
             )}
@@ -221,7 +221,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 bg-indigo-600 text-white text-sm font-semibold rounded-none shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 hover:shadow-xl transition-all active:translate-y-px disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full h-12 bg-indigo-600 text-white text-sm font-semibold rounded-md shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 hover:shadow-xl transition-all active:translate-y-px disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {loading ? (
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

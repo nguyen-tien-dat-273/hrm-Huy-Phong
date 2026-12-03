@@ -56,7 +56,7 @@ export function WorkerProfileCards({ data }: { data: OwnWorkerProfile }) {
         <CardContent className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none bg-slate-100 text-slate-600">
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
                 <IdCard className="h-4 w-4" />
               </div>
               <div>
@@ -110,7 +110,7 @@ export function WorkerProfileCards({ data }: { data: OwnWorkerProfile }) {
           )}
 
           {worker.note && (
-            <p className="rounded-none bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+            <p className="rounded bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
               <strong className="text-slate-700">Ghi chú từ HR:</strong> {worker.note}
             </p>
           )}
@@ -126,7 +126,7 @@ export function WorkerProfileCards({ data }: { data: OwnWorkerProfile }) {
         </CardHeader>
         <CardContent className="space-y-3">
           {problemCount > 0 && (
-            <div className="flex items-start gap-2.5 rounded-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
               <TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
               <span>
                 {problemCount} giấy tờ đã hết hạn hoặc sắp hết hạn trong {EXPIRY_WARNING_DAYS} ngày
@@ -200,7 +200,7 @@ export function WorkerProfileCards({ data }: { data: OwnWorkerProfile }) {
 function Field({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null }) {
   return (
     <div className="flex items-start gap-3 py-2.5">
-      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none bg-slate-100 text-slate-600">
+      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
         {icon}
       </div>
       <div className="min-w-0">

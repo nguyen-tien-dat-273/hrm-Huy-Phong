@@ -16,7 +16,7 @@ export interface RequestDetail {
   applicant: string;
   status: string;
   fields: { label: string; value: string }[];
-  signers?: { role: string; name?: string | null; signedAt?: string | null }[];
+  signers?: { role: string; name?: string | null }[];
   /** Bố cục giấy khi in / xuất Word. */
   form?: RequestForm;
 }

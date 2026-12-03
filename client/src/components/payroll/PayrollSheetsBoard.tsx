@@ -1,11 +1,12 @@
 // ============================================================================
 // Thiết lập lương → Bảng lương: khai các bảng xem như sheet Excel (BL 01, BL 02,
-// Lương cắt lô, Nghỉ phép, Đầu chai, Làm thêm giờ VC…).
+// Lương cắt lô, Nghỉ phép, Đầu chai, Làm thêm giờ…).
 // ----------------------------------------------------------------------------
 // Mỗi bảng: tên, ai có mặt (người có một trong các dòng đã chọn, thuộc đơn vị đã
 // chọn), danh sách cột. Cột lấy số từ đầu mục / chấm công / phép năm / tổng
-// phiếu; cột liền nhau cùng "Nhóm" gộp thành tiêu đề hai tầng. Bảng chỉ để xem
-// và nhập số liệu tháng — không đổi cách tính.
+// phiếu; cột liền nhau cùng "Nhóm" gộp thành tiêu đề hai tầng. Cột còn mang cách
+// trình bày như file Excel: định dạng, độ rộng, ẩn, nằm ngoài vùng in. Bảng chỉ
+// để xem và nhập số liệu tháng — không đổi cách tính.
 // ============================================================================
 
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
@@ -19,8 +20,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import type { PayrollWorkspace } from '@/lib/payrollData';
 import {
-  DATA_SOURCES, INFO_SOURCES, LEAVE_SOURCES, SOURCE_LABEL, TOTAL_SOURCES, columnLabel, deletePayrollSheet, headerGroups,
-  savePayrollSheet, sourceName, type PayrollSheet, type SheetColumn, type SheetSource,
+  DATA_SOURCES, FORMAT_LABEL, INFO_SOURCES, LEAVE_SOURCES, SOURCE_LABEL, TOTAL_SOURCES, columnFormat, columnLabel, deletePayrollSheet,
+  headerGroups, savePayrollSheet, sourceName, type PayrollSheet, type SheetColumn, type SheetFormat, type SheetSource,
 } from '@/lib/payrollSheets';
 
 interface Draft {
@@ -31,6 +32,7 @@ interface Draft {
   issuer: string;
   subtitle: string;
   show_standard_days: boolean;
+  group_by_unit: boolean;
   require_codes: string[];
   unit_ids: string[];
   columns: SheetColumn[];
@@ -40,14 +42,15 @@ const toDraft = (sheet: PayrollSheet | null): Draft => (sheet
   ? {
     id: sheet.id, name: sheet.name, title: sheet.title ?? '', form_code: sheet.form_code ?? '',
     issuer: sheet.issuer ?? '', subtitle: sheet.subtitle ?? '', show_standard_days: sheet.show_standard_days,
+    group_by_unit: sheet.group_by_unit,
     require_codes: [...sheet.require_codes], unit_ids: [...sheet.unit_ids], columns: sheet.columns.map((column) => ({ ...column })),
   }
   : {
-    id: null, name: '', title: '', form_code: '', issuer: '', subtitle: '', show_standard_days: false,
+    id: null, name: '', title: '', form_code: '', issuer: '', subtitle: '', show_standard_days: false, group_by_unit: false,
     require_codes: [], unit_ids: [], columns: [],
   });
 
-const cellInput = 'h-8 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 outline-none focus:border-indigo-600 disabled:bg-slate-100 dark:disabled:bg-slate-800/60';
+const cellInput = 'h-8 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 outline-none focus:border-indigo-600 disabled:bg-slate-100 dark:disabled:bg-slate-800/60';
 
 export function PayrollSheetsBoard({ data, canManage, onChanged }: {
   data: PayrollWorkspace;
@@ -122,6 +125,10 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
     () => data.units.filter((unit) => !draft.unit_ids.includes(unit.id)).map((unit) => ({ value: unit.id, label: unit.name })),
     [data.units, draft.unit_ids],
   );
+  const formatOptions = useMemo<DropdownOption[]>(
+    () => (Object.keys(FORMAT_LABEL) as SheetFormat[]).map((value) => ({ value, label: FORMAT_LABEL[value] })),
+    [],
+  );
   const groupOptions = useMemo<DropdownOption[]>(
     () => data.categories.map((category) => ({ value: category.code, label: category.name })),
     [data.categories],
@@ -160,6 +167,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
       issuer: draft.issuer.trim() || null,
       subtitle: draft.subtitle.trim() || null,
       show_standard_days: draft.show_standard_days,
+      group_by_unit: draft.group_by_unit,
       sort_order: selected?.sort_order ?? (Math.max(0, ...sheets.map((sheet) => sheet.sort_order)) + 10),
       require_codes: draft.require_codes,
       unit_ids: draft.unit_ids,
@@ -195,12 +203,13 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
 
   const unitName = (id: string) => data.units.find((unit) => unit.id === id)?.name ?? 'Đơn vị đã xoá';
   const componentName = (code: string) => data.components.find((component) => component.code === code)?.name ?? code;
-  const previewHeads = headerGroups(draft.columns);
+  const previewColumns = draft.columns.filter((column) => !column.hidden);
+  const previewHeads = headerGroups(previewColumns);
   const readOnly = !canManage;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <Card className="!rounded-none self-start">
+      <Card className=" self-start">
         <CardContent className="!p-2">
           <nav className="flex flex-col" aria-label="Các bảng lương">
             {sheets.map((sheet) => (
@@ -208,7 +217,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
                 key={sheet.id}
                 type="button"
                 onClick={() => pick(sheet.id)}
-                className={`flex items-center gap-2 rounded-none px-3 py-2 text-left text-sm font-semibold transition ${
+                className={`flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold transition ${
                   sheet.id === draft.id
                     ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200'
                     : 'text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -233,11 +242,11 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
       </Card>
 
       {sheets.length === 0 && !draft.name ? (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="py-10 text-center text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có bảng nào.</CardContent>
         </Card>
       ) : (
-        <Card className="!rounded-none min-w-0">
+        <Card className=" min-w-0">
           <CardContent className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Tên bảng" required value={draft.name} disabled={readOnly} onChange={(event) => patch({ name: event.target.value })} />
@@ -245,16 +254,28 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
               <Input label="Mã biểu mẫu" value={draft.form_code} disabled={readOnly} placeholder="BL 01" onChange={(event) => patch({ form_code: event.target.value })} />
               <Input label="Đơn vị lập" value={draft.issuer} disabled={readOnly} placeholder="PHÒNG KẾ TOÁN" onChange={(event) => patch({ issuer: event.target.value })} />
               <Input label="Dòng dưới tiêu đề" value={draft.subtitle} disabled={readOnly} placeholder="BỘ PHẬN: KINH DOANH" onChange={(event) => patch({ subtitle: event.target.value })} />
-              <label className="flex items-center gap-2 self-end pb-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-indigo-600"
-                  checked={draft.show_standard_days}
-                  disabled={readOnly}
-                  onChange={(event) => patch({ show_standard_days: event.target.checked })}
-                />
-                In số ngày làm việc
-              </label>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 self-end pb-2.5">
+                <label className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-indigo-600"
+                    checked={draft.show_standard_days}
+                    disabled={readOnly}
+                    onChange={(event) => patch({ show_standard_days: event.target.checked })}
+                  />
+                  In số ngày làm việc
+                </label>
+                <label className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-indigo-600"
+                    checked={draft.group_by_unit}
+                    disabled={readOnly}
+                    onChange={(event) => patch({ group_by_unit: event.target.checked })}
+                  />
+                  Chia theo phòng ban
+                </label>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -317,14 +338,18 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
             <div>
               <p className="mb-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">Cột ({draft.columns.length})</p>
               <div className="overflow-x-auto border border-slate-300 dark:border-slate-700">
-                <table className="w-full min-w-[720px] text-xs">
+                <table className="w-full min-w-[960px] text-xs">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-left font-black text-slate-800 dark:text-slate-200">
                     <tr>
                       <th className="w-10 px-2 py-2 text-center">#</th>
                       <th className="w-[22%] px-2 py-2">Nhóm</th>
                       <th className="px-2 py-2">Lấy số từ</th>
-                      <th className="w-[22%] px-2 py-2">Tên cột</th>
-                      <th className="w-16 px-2 py-2 text-center">Cộng tổng</th>
+                      <th className="w-[18%] px-2 py-2">Tên cột</th>
+                      <th className="w-28 px-2 py-2">Định dạng</th>
+                      <th className="w-16 px-2 py-2 text-center">Rộng</th>
+                      <th className="w-14 px-2 py-2 text-center">Cộng tổng</th>
+                      <th className="w-12 px-2 py-2 text-center">Ẩn</th>
+                      <th className="w-12 px-2 py-2 text-center">In</th>
                       <th className="w-24 px-2 py-2" />
                     </tr>
                   </thead>
@@ -366,6 +391,30 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
                             onChange={(event) => patchColumn(index, { label: event.target.value || null })}
                           />
                         </td>
+                        <td className="px-2 py-1">
+                          <Dropdown
+                            compact
+                            disabled={readOnly}
+                            value={columnFormat(column)}
+                            options={formatOptions}
+                            onChange={(value) => patchColumn(index, { format: value as SheetFormat })}
+                            aria-label={`Định dạng cột ${index + 1}`}
+                          />
+                        </td>
+                        <td className="px-2 py-1">
+                          <input
+                            className={`${cellInput} text-center`}
+                            inputMode="decimal"
+                            value={column.width ?? ''}
+                            disabled={readOnly}
+                            placeholder="11"
+                            aria-label={`Độ rộng cột ${index + 1}`}
+                            onChange={(event) => {
+                              const width = Number(event.target.value.replace(',', '.'));
+                              patchColumn(index, { width: event.target.value.trim() && width > 0 ? width : null });
+                            }}
+                          />
+                        </td>
                         <td className="px-2 py-1 text-center">
                           <input
                             type="checkbox"
@@ -374,6 +423,26 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
                             disabled={readOnly || column.source === 'INFO'}
                             aria-label={`Cộng tổng cột ${index + 1}`}
                             onChange={(event) => patchColumn(index, { total: event.target.checked })}
+                          />
+                        </td>
+                        <td className="px-2 py-1 text-center">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-indigo-600"
+                            checked={column.hidden === true}
+                            disabled={readOnly}
+                            aria-label={`Ẩn cột ${index + 1}`}
+                            onChange={(event) => patchColumn(index, { hidden: event.target.checked })}
+                          />
+                        </td>
+                        <td className="px-2 py-1 text-center">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-indigo-600"
+                            checked={column.print !== false && column.hidden !== true}
+                            disabled={readOnly || column.hidden === true}
+                            aria-label={`In cột ${index + 1}`}
+                            onChange={(event) => patchColumn(index, { print: event.target.checked })}
                           />
                         </td>
                         <td className="px-2 py-1">
@@ -406,12 +475,12 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
               )}
             </div>
 
-            {draft.columns.length > 0 && (
+            {previewColumns.length > 0 && (
               <div>
                 <p className="mb-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">Xem trước</p>
                 <div className="overflow-x-auto border border-slate-300 dark:border-slate-700">
-                  <table className="w-max border-collapse text-xs font-black text-[#5c0f16] dark:text-[#fde8ea]">
-                    <thead className="bg-[#fdf2f4] dark:bg-[#201114]">
+                  <table className="w-max border-collapse text-xs font-black text-[#1e293b] dark:text-[#e2e8f0]">
+                    <thead className="bg-[#f6f8fb] dark:bg-[#1e293b]">
                       <tr>
                         {(() => {
                           let cursor = 0;
@@ -423,7 +492,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
                               <th key={start} colSpan={head.span} className="border border-[#eed5d8] dark:border-[#4a1c22] px-2 py-1 text-center">{head.title}</th>
                             ) : (
                               <th key={start} rowSpan={twoTier ? 2 : 1} className="border border-[#eed5d8] dark:border-[#4a1c22] px-2 py-1 text-center">
-                                {draft.columns[start].code ? columnLabel(draft.columns[start], data.components) : '…'}
+                                {previewColumns[start].code ? columnLabel(previewColumns[start], data.components) : '…'}
                               </th>
                             );
                           });
@@ -437,7 +506,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
                             for (const head of previewHeads) {
                               if (head.title) {
                                 for (let i = 0; i < head.span; i += 1) {
-                                  const column = draft.columns[cursor + i];
+                                  const column = previewColumns[cursor + i];
                                   cells.push(
                                     <th key={cursor + i} className="border border-[#eed5d8] dark:border-[#4a1c22] px-2 py-1 text-center">
                                       {column.code ? columnLabel(column, data.components) : '…'}

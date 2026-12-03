@@ -20,7 +20,7 @@ export function AdminDocumentRepository() {
   const { profile } = useAuth();
   const fullAdmin = isFullAdmin(profile);
   const [query, setQuery] = useState('');
-  const [employees, setEmployees] = useState<Pick<Profile, 'id' | 'name' | 'department' | 'employee_code'>[]>([]);
+  const [employees, setEmployees] = useState<Pick<Profile, 'id' | 'name' | 'department' | 'id_number'>[]>([]);
   const [employeeDocs, setEmployeeDocs] = useState<EmployeeDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export function AdminDocumentRepository() {
     let active = true;
     const load = async () => {
       setLoading(true); setError('');
-      const employeeQuery = supabase.from('profiles_directory').select('id,name,department,employee_code').eq('is_active', true).order('name');
+      const employeeQuery = supabase.from('profiles_directory').select('id,name,department,id_number').eq('is_active', true).order('name');
       if (!fullAdmin) employeeQuery.eq('department', profile?.department || '__no_department__');
       const [people, docs] = await Promise.all([
         employeeQuery,
@@ -50,7 +50,7 @@ export function AdminDocumentRepository() {
   const employeeById = new Map(employees.map((item) => [item.id, item]));
   const filteredDocs = employeeDocs.filter((doc) => {
     const employee = employeeById.get(doc.employee_id);
-    return employee && (!normalized || [employee.name, employee.department, employee.employee_code, doc.title, doc.file_name, EMPLOYEE_DOCUMENT_TYPE_LABELS[doc.document_type]].some((value) => value?.toLocaleLowerCase('vi').includes(normalized)));
+    return employee && (!normalized || [employee.name, employee.department, employee.id_number, doc.title, doc.file_name, EMPLOYEE_DOCUMENT_TYPE_LABELS[doc.document_type]].some((value) => value?.toLocaleLowerCase('vi').includes(normalized)));
   });
   const pg = usePagination(filteredDocs, PAGE_SIZE_LIST, [query]);
 
@@ -62,8 +62,8 @@ export function AdminDocumentRepository() {
 
   return <section className="space-y-5">
         <Card><CardContent className="flex items-center gap-3 py-4"><Search className="h-4 w-4 text-slate-600" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm nhân viên hoặc tài liệu…" className="w-full text-sm outline-none placeholder:text-slate-600" /></CardContent></Card>
-    {error && <div role="alert" className="rounded-none border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Không tải được một phần kho hồ sơ: {error}</div>}
-    {loading ? <p className="py-8 text-center text-sm text-slate-600">Đang tải hồ sơ…</p> : filteredDocs.length === 0 ? <EmptyState icon={<FileText className="h-7 w-7" />} title="Chưa tìm thấy tài liệu nhân viên" /> : <div className="overflow-hidden rounded-none border border-slate-200 bg-white"><div className="divide-y divide-slate-100">{pg.rows.map((doc) => { const employee = employeeById.get(doc.employee_id)!; return <div key={doc.id} className="flex flex-wrap items-center gap-3 p-4"><FileText className="h-5 w-5 shrink-0 text-indigo-500" /><div className="min-w-0 flex-1"><p className="font-semibold text-slate-800">{doc.title}</p><p className="mt-1 text-xs text-slate-600">{employee.name} · {employee.employee_code || 'Chưa cấp mã'} · {employee.department || 'Chưa có phòng ban'}</p><p className="mt-1 text-xs text-slate-600">{EMPLOYEE_DOCUMENT_TYPE_LABELS[doc.document_type]} · {doc.file_name} · {formatFileSize(doc.size_bytes)}</p></div>{doc.expiry_date && <Badge className="bg-amber-50 text-amber-700">Hết hạn {new Date(doc.expiry_date).toLocaleDateString('vi-VN')}</Badge>}<button title="Mở tài liệu" onClick={() => void openFile(doc)} className="rounded-none p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></button><button title="Tải tài liệu" onClick={() => void openFile(doc, true)} className="rounded-none p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><Download className="h-4 w-4" /></button></div>; })}</div></div>}
+    {error && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Không tải được một phần kho hồ sơ: {error}</div>}
+    {loading ? <p className="py-8 text-center text-sm text-slate-600">Đang tải hồ sơ…</p> : filteredDocs.length === 0 ? <EmptyState icon={<FileText className="h-7 w-7" />} title="Chưa tìm thấy tài liệu nhân viên" /> : <div className="overflow-hidden rounded-lg border border-slate-200 bg-white"><div className="divide-y divide-slate-100">{pg.rows.map((doc) => { const employee = employeeById.get(doc.employee_id)!; return <div key={doc.id} className="flex flex-wrap items-center gap-3 p-4"><FileText className="h-5 w-5 shrink-0 text-indigo-500" /><div className="min-w-0 flex-1"><p className="font-semibold text-slate-800">{doc.title}</p><p className="mt-1 text-xs text-slate-600">{employee.name}{employee.id_number ? ` · ${employee.id_number}` : ''} · {employee.department || 'Chưa có phòng ban'}</p><p className="mt-1 text-xs text-slate-600">{EMPLOYEE_DOCUMENT_TYPE_LABELS[doc.document_type]} · {doc.file_name} · {formatFileSize(doc.size_bytes)}</p></div>{doc.expiry_date && <Badge className="bg-amber-50 text-amber-700">Hết hạn {new Date(doc.expiry_date).toLocaleDateString('vi-VN')}</Badge>}<button title="Mở tài liệu" onClick={() => void openFile(doc)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></button><button title="Tải tài liệu" onClick={() => void openFile(doc, true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><Download className="h-4 w-4" /></button></div>; })}</div></div>}
     <Pagination page={pg.page} total={pg.total} size={pg.size} noun="tài liệu" setPage={pg.setPage} />
   </section>;
 }

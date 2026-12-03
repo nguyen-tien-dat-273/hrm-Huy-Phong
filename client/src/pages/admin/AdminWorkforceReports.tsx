@@ -29,7 +29,7 @@ interface ReportUnit {
 interface ReportPerson {
   id: string;
   name: string;
-  employee_code: string | null;
+  id_number: string | null;
   department: string | null;
   unit_id: string | null;
   employment_status: string | null;
@@ -221,7 +221,7 @@ export function AdminWorkforceReports({
       const yearEnd = `${year}-12-31`;
       const [peopleResult, unitResult, eventResult, trackingResult] = await Promise.all([
         supabase.from('profiles_directory')
-          .select('id,name,employee_code,department,unit_id,employment_status,hire_date,is_active'),
+          .select('id,name,id_number,department,unit_id,employment_status,hire_date,is_active'),
         supabase.from('organization_units').select('id,name').eq('is_active', true).order('name'),
         supabase.from('employment_status_events')
           .select('user_id,event_type,event_date,unit_id,department')
@@ -437,6 +437,8 @@ export function AdminWorkforceReports({
   }), [year, visiblePayslips, visibleRuns]);
 
   // Mỗi nhân viên một dòng, gom các phiếu lương đã duyệt của 12 tháng trong năm.
+  /** Số CCCD hiện tại của từng người — thay cho mã NV ghi trên phiếu. */
+  const idNumberOf = useMemo(() => new Map(people.map((person) => [person.id, person.id_number ?? ''])), [people]);
   const annualRows = useMemo<AnnualRow[]>(() => {
     const pick = (slip: PayslipReport) => (
       annualMetric === 'net' ? amount(slip.net_pay)
@@ -451,7 +453,7 @@ export function AdminWorkforceReports({
       const monthIndex = Number(run.month_start.slice(5, 7)) - 1;
       const row = grouped.get(slip.user_id) ?? {
         userId: slip.user_id,
-        code: slip.employee_code ?? '',
+        code: idNumberOf.get(slip.user_id) ?? '',
         name: slip.employee_name,
         department: slip.department ?? '',
         months: Array<number | null>(12).fill(null),
@@ -469,7 +471,7 @@ export function AdminWorkforceReports({
     return [...grouped.values()]
       .filter((row) => !query || `${row.code} ${row.name} ${row.department}`.toLowerCase().includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [visiblePayslips, visibleRuns, annualMetric, employeeQuery]);
+  }, [visiblePayslips, visibleRuns, annualMetric, employeeQuery, idNumberOf]);
 
   const kpiRows = useMemo(() => {
     const grouped = new Map<string, { month: string; unit: string; total: number; count: number; ratings: Map<string, number> }>();
@@ -523,7 +525,7 @@ export function AdminWorkforceReports({
     const metricLabel = ANNUAL_METRICS.find((m) => m.key === annualMetric)?.label ?? '';
     const rows = report === 'annual'
       ? [
-        ['STT', 'Mã NV', 'Họ tên', 'Phòng ban', ...MONTHS.map((m) => `T${Number(m)}`), `Cộng ${metricLabel.toLowerCase()}`],
+        ['STT', 'Số CCCD', 'Họ tên', 'Phòng ban', ...MONTHS.map((m) => `T${Number(m)}`), `Cộng ${metricLabel.toLowerCase()}`],
         ...annualRows.map((row, index) => [index + 1, row.code, row.name, row.department, ...row.months.map((v) => v ?? ''), row.metricTotal]),
         ['', '', 'TỔNG CỘNG', '', ...MONTHS.map((_, i) => annualRows.reduce((s, r) => s + (r.months[i] ?? 0), 0)), annualRows.reduce((s, r) => s + r.metricTotal, 0)],
       ]
@@ -552,7 +554,7 @@ export function AdminWorkforceReports({
     if (report === 'annual') {
       return {
         caption: 'Tổng hợp thu nhập cả năm theo nhân viên',
-        header: ['STT', 'Mã NV', 'Họ tên', 'Phòng ban', 'Số tháng có lương', 'Lương gộp', 'BH NLĐ', 'Thuế TNCN', 'Thực lĩnh'],
+        header: ['STT', 'Số CCCD', 'Họ tên', 'Phòng ban', 'Số tháng có lương', 'Lương gộp', 'BH NLĐ', 'Thuế TNCN', 'Thực lĩnh'],
         rows: [
           ...annualRows.map((row, index) => [index + 1, row.code, row.name, row.department, row.months.filter((v) => v != null).length, row.gross, row.insurance, row.tax, row.net]),
           ['', '', 'TỔNG CỘNG', '', '', annualRows.reduce((s, r) => s + r.gross, 0), annualRows.reduce((s, r) => s + r.insurance, 0), annualRows.reduce((s, r) => s + r.tax, 0), annualRows.reduce((s, r) => s + r.net, 0)],
@@ -654,11 +656,11 @@ export function AdminWorkforceReports({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-card px-4 py-2.5">
+      <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-card px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5" aria-label="Năm báo cáo">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">Năm:</span>
-            <div className="inline-flex items-center rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => setYear((y) => String(Math.max(2000, (Number(y) || 2026) - 1)))}
@@ -704,7 +706,7 @@ export function AdminWorkforceReports({
               />
             </div>
           ) : (
-            <div className="inline-flex h-9 items-center gap-1.5 rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs">
+            <div className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs">
               <span className="font-semibold text-slate-600 dark:text-slate-400">Đơn vị:</span>
               <span className="font-bold text-slate-800 dark:text-slate-100 truncate max-w-[160px]">
                 {profile?.unit_id ? unitById.get(profile.unit_id) ?? 'Đơn vị của tôi' : 'Chỉ phiếu của tôi'}
@@ -715,7 +717,7 @@ export function AdminWorkforceReports({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-none gap-2 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs"
+            className="h-9 rounded-md gap-2 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs"
             onClick={() => void exportExcel()}
             disabled={!hasReportPermission}
           >
@@ -725,7 +727,7 @@ export function AdminWorkforceReports({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-none gap-2 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs"
+            className="h-9 rounded-md gap-2 text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs"
             onClick={() => void printReport()}
             disabled={!hasReportPermission}
           >
@@ -741,7 +743,7 @@ export function AdminWorkforceReports({
       </div>
 
       {!hasReportPermission ? (
-        <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-600 dark:text-slate-400">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-600 dark:text-slate-400">
           Tài khoản chưa được cấp quyền xem báo cáo KPI hoặc bảng lương.
         </div>
       ) : (
@@ -792,7 +794,7 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
   return (
     <div className="space-y-4">
       {!hasEventHistoryTable && (
-        <div className="rounded-none border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+        <div className="rounded-lg border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
           <p className="font-semibold flex items-center gap-2">
             <span>⚠️</span> Bảng lịch sử biến động chưa được kích hoạt trên cơ sở dữ liệu
           </p>
@@ -807,7 +809,7 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
         <SummaryCard icon={<Wallet className="h-4 w-4" />} label="Tổng lương gộp đã duyệt" value={formatVND(totalGross)} />
       </div>
 
-      <p className="rounded-none border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+      <p className="rounded border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
         Lịch sử nghỉ việc ghi nhận từ {eventTrackingStartedOn ? reportMonthLabel(eventTrackingStartedOn.slice(0, 7)) : 'khi bắt đầu lưu sự kiện'}.
         Tỷ lệ tháng = số nghỉ việc / headcount bình quân đầu-cuối kỳ; chỉ tính cho các tháng đã kết thúc. Bảng lương chỉ quét các kỳ đã duyệt hoặc đã chi trả.
       </p>
@@ -815,7 +817,7 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
       {/* 2 Biểu đồ: Quỹ lương (Sóng sánh monotone) & Biến động nhân sự */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Biểu đồ 1: Biến động tổng quỹ lương theo tháng - Biểu đồ sóng sánh với dải màu gradient */}
-        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -824,10 +826,10 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
             </div>
             <div className="flex items-center gap-3 text-xs">
               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#4F46E5' }} /> Lương gộp
+                <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#3b82f6' }} /> Lương gộp
               </span>
               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#8B5CF6' }} /> BH DN đóng
+                <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#8b5cf6' }} /> BH DN đóng
               </span>
             </div>
           </div>
@@ -836,26 +838,26 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
               <AreaChart data={rows} margin={{ top: 10, right: 10, left: 15, bottom: 0 }}>
                 <defs>
                   <linearGradient id="payrollGrossGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
                   </linearGradient>
                   <linearGradient id="payrollInsGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                 <XAxis
                   dataKey="month"
                   tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
-                  tick={{ fontSize: 11, fill: '#64748B' }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
                   tickFormatter={shortMonthLabel}
                 />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fontSize: 10, fill: '#64748B' }}
+                  tick={{ fontSize: 10, fill: '#64748b' }}
                   tickFormatter={(val) => `${Math.round(val / 1_000_000)}tr`}
                 />
                 <Tooltip
@@ -863,47 +865,47 @@ function MovementReport({ rows, currentHeadcount, departmentRows, eventTrackingS
                   formatter={(val: any, name: any) => [formatVND(val), name]}
                   labelFormatter={(label) => `Tháng ${reportMonthLabel(label)}`}
                 />
-                <Area type="monotone" dataKey="gross" name="Lương gộp" stroke="#4F46E5" strokeWidth={2.5} fill="url(#payrollGrossGrad)" />
-                <Area type="monotone" dataKey="employerInsurance" name="BH DN đóng" stroke="#8B5CF6" strokeWidth={2} fill="url(#payrollInsGrad)" />
+                <Area type="monotone" dataKey="gross" name="Lương gộp" stroke="#3b82f6" strokeWidth={2.5} fill="url(#payrollGrossGrad)" />
+                <Area type="monotone" dataKey="employerInsurance" name="BH DN đóng" stroke="#8b5cf6" strokeWidth={2} fill="url(#payrollInsGrad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Biểu đồ 2: Tuyển mới & Nghỉ việc theo tháng */}
-        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
               Tuyển mới và nghỉ việc
             </h3>
             <div className="flex items-center gap-3 text-xs">
               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-3 w-3 inline-block rounded-none" style={{ backgroundColor: '#10B981' }} /> Tuyển mới
+                <span className="h-3 w-3 inline-block rounded" style={{ backgroundColor: '#10b981' }} /> Tuyển mới
               </span>
               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-3 w-3 inline-block rounded-none" style={{ backgroundColor: '#F43F5E' }} /> Nghỉ việc
+                <span className="h-3 w-3 inline-block rounded" style={{ backgroundColor: '#ef4444' }} /> Nghỉ việc
               </span>
             </div>
           </div>
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                 <XAxis
                   dataKey="month"
                   tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
-                  tick={{ fontSize: 11, fill: '#64748B' }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
                   tickFormatter={shortMonthLabel}
                 />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                   formatter={(val: any, name: any) => [`${val} người`, name]}
                   labelFormatter={(label) => `Tháng ${reportMonthLabel(label)}`}
                 />
-                <Bar dataKey="hired" name="Tuyển mới" fill="#10B981" radius={[0, 0, 0, 0]} maxBarSize={18} />
-                <Bar dataKey="terminated" name="Nghỉ việc" fill="#F43F5E" radius={[0, 0, 0, 0]} maxBarSize={18} />
+                <Bar dataKey="hired" name="Tuyển mới" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={18} />
+                <Bar dataKey="terminated" name="Nghỉ việc" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -1010,7 +1012,7 @@ function renderHorizontalDeptTick(props: any) {
           y={0}
           dy={12}
           textAnchor="middle"
-          fill="#64748B"
+          fill="#64748b"
           fontSize={10}
           fontWeight={500}
         >
@@ -1046,7 +1048,7 @@ function renderHorizontalDeptTick(props: any) {
         x={0}
         y={0}
         textAnchor="middle"
-        fill="#64748B"
+        fill="#64748b"
         fontSize={10}
         fontWeight={500}
       >
@@ -1091,7 +1093,7 @@ function KpiReport({
       </div>
 
       {/* Biểu đồ sóng sánh: Xu hướng % hoàn thành KPI & tỷ lệ đạt Khá - Giỏi theo tháng */}
-      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -1100,10 +1102,10 @@ function KpiReport({
           </div>
           <div className="flex items-center gap-4 text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#4F46E5' }} /> % KPI bình quân
+              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#3b82f6' }} /> % KPI bình quân
             </span>
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#10B981' }} /> % Đạt Khá - Giỏi
+              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#10b981' }} /> % Đạt Khá - Giỏi
             </span>
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
               <span className="w-4 border-b border-dashed border-rose-500 inline-block" /> Mốc 100%
@@ -1115,23 +1117,23 @@ function KpiReport({
             <AreaChart data={monthlyTrend} margin={{ top: 15, right: 15, left: -15, bottom: 0 }}>
               <defs>
                 <linearGradient id="kpiAvgGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="kpiTargetGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
               <XAxis
                 dataKey="shortMonth"
                 tickLine={false}
-                axisLine={{ stroke: '#CBD5E1' }}
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                axisLine={{ stroke: '#cbd5e1' }}
+                tick={{ fontSize: 11, fill: '#64748b' }}
               />
-              <YAxis domain={[0, 130]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748B' }} />
-              <ReferenceLine y={100} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Chỉ tiêu 100%', fill: '#EF4444', fontSize: 10, position: 'right' }} />
+              <YAxis domain={[0, 130]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
+              <ReferenceLine y={100} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Chỉ tiêu 100%', fill: '#ef4444', fontSize: 10, position: 'right' }} />
               <Tooltip
                 contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                 formatter={(val: any, name: any, item: any) => {
@@ -1144,8 +1146,8 @@ function KpiReport({
                 }}
                 labelFormatter={(_label, payload) => payload?.[0]?.payload?.monthLabel ?? ''}
               />
-              <Area type="monotone" dataKey="avg" name="% KPI bình quân" stroke="#4F46E5" strokeWidth={2.5} fill="url(#kpiAvgGrad)" />
-              <Area type="monotone" dataKey="targetMetRate" name="Tỷ lệ Khá - Giỏi" stroke="#10B981" strokeWidth={2} fill="url(#kpiTargetGrad)" />
+              <Area type="monotone" dataKey="avg" name="% KPI bình quân" stroke="#3b82f6" strokeWidth={2.5} fill="url(#kpiAvgGrad)" />
+              <Area type="monotone" dataKey="targetMetRate" name="Tỷ lệ Khá - Giỏi" stroke="#10b981" strokeWidth={2} fill="url(#kpiTargetGrad)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -1153,28 +1155,28 @@ function KpiReport({
 
       {/* Biểu đồ điểm KPI trung bình theo đơn vị / phòng ban */}
       {rows.length > 0 && (
-        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+        <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100 pb-3 border-b border-slate-100 dark:border-slate-800">
             KPI theo phòng ban
           </h3>
           <div className="mt-4 h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ top: 5, right: 10, left: -20, bottom: 28 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                 <XAxis
                   dataKey="unit"
                   interval={0}
                   tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
+                  axisLine={{ stroke: '#cbd5e1' }}
                   tick={renderHorizontalDeptTick}
                 />
-                <YAxis domain={[0, 120]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748B' }} />
+                <YAxis domain={[0, 120]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                   labelFormatter={(label: any) => `Đơn vị: ${label}`}
                   formatter={(val: any) => [`${Number(val).toFixed(1)}%`, 'Điểm KPI']}
                 />
-                <Bar dataKey="average" name="Điểm trung bình" fill="#4F46E5" radius={[0, 0, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="average" name="Điểm trung bình" fill="#3b82f6" radius={[3, 3, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -1226,7 +1228,7 @@ function InsuranceReport({ rows }: {
       </div>
 
       {/* Biểu đồ cơ cấu nghĩa vụ Bảo hiểm & Thuế theo tháng - Biểu đồ sóng sánh monotone */}
-      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -1235,13 +1237,13 @@ function InsuranceReport({ rows }: {
           </div>
           <div className="flex items-center gap-3 text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#7C3AED' }} /> BH Doanh nghiệp (21.5%)
+              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#8b5cf6' }} /> BH Doanh nghiệp (21.5%)
             </span>
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#0EA5E9' }} /> BH NLĐ (10.5%)
+              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#06b6d4' }} /> BH NLĐ (10.5%)
             </span>
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#F59E0B' }} /> Thuế TNCN
+              <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#f59e0b' }} /> Thuế TNCN
             </span>
           </div>
         </div>
@@ -1250,30 +1252,30 @@ function InsuranceReport({ rows }: {
             <AreaChart data={rows} margin={{ top: 10, right: 10, left: 15, bottom: 0 }}>
               <defs>
                 <linearGradient id="insEmployerGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#7C3AED" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="insEmployeeGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="insTaxGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
               <XAxis
                 dataKey="month"
                 tickLine={false}
-                axisLine={{ stroke: '#CBD5E1' }}
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                axisLine={{ stroke: '#cbd5e1' }}
+                tick={{ fontSize: 11, fill: '#64748b' }}
                 tickFormatter={shortMonthLabel}
               />
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 10, fill: '#64748B' }}
+                tick={{ fontSize: 10, fill: '#64748b' }}
                 tickFormatter={(val) => `${Math.round(val / 1_000_000)}tr`}
               />
               <Tooltip
@@ -1281,9 +1283,9 @@ function InsuranceReport({ rows }: {
                 formatter={(val: any, name: any) => [formatVND(val), name]}
                 labelFormatter={(label) => `Tháng ${reportMonthLabel(label)}`}
               />
-              <Area type="monotone" dataKey="employerInsurance" name="BH Doanh nghiệp (21.5%)" stroke="#7C3AED" strokeWidth={2} fill="url(#insEmployerGrad)" />
-              <Area type="monotone" dataKey="employeeInsurance" name="BH NLĐ (10.5%)" stroke="#0EA5E9" strokeWidth={2} fill="url(#insEmployeeGrad)" />
-              <Area type="monotone" dataKey="incomeTax" name="Thuế TNCN" stroke="#F59E0B" strokeWidth={2} fill="url(#insTaxGrad)" />
+              <Area type="monotone" dataKey="employerInsurance" name="BH Doanh nghiệp (21.5%)" stroke="#8b5cf6" strokeWidth={2} fill="url(#insEmployerGrad)" />
+              <Area type="monotone" dataKey="employeeInsurance" name="BH NLĐ (10.5%)" stroke="#06b6d4" strokeWidth={2} fill="url(#insEmployeeGrad)" />
+              <Area type="monotone" dataKey="incomeTax" name="Thuế TNCN" stroke="#f59e0b" strokeWidth={2} fill="url(#insTaxGrad)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -1349,7 +1351,7 @@ function AnnualPayrollReport({ rows, metric, onMetricChange, query, onQueryChang
         <SummaryCard icon={<Wallet className="h-4 w-4" />} label="Tổng thực lĩnh năm" value={formatVND(sum((r) => r.net))} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-none border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 py-2.5">
         <div className="w-48">
           <Dropdown
             compact
@@ -1365,7 +1367,7 @@ function AnnualPayrollReport({ rows, metric, onMetricChange, query, onQueryChang
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Tìm mã, họ tên, phòng ban…"
           aria-label="Tìm nhân viên"
-          className="h-9 w-64 rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
+          className="h-9 w-64 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
         />
       </div>
 
@@ -1373,7 +1375,7 @@ function AnnualPayrollReport({ rows, metric, onMetricChange, query, onQueryChang
         <thead>
           <tr>
             <Th align="center" className="w-12">STT</Th>
-            <Th align="left">Mã NV</Th>
+            <Th align="left">Số CCCD</Th>
             <Th align="left">Họ tên</Th>
             <Th align="left">Phòng ban</Th>
             {MONTHS.map((m) => <Th key={m} align="right">T{Number(m)}</Th>)}
@@ -1499,8 +1501,8 @@ function AnnualPayrollReport({ rows, metric, onMetricChange, query, onQueryChang
 
 function SummaryCard({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 p-4 shadow-sm flex items-start gap-3">
-      <span className="mt-0.5 rounded-none border border-indigo-100 dark:border-indigo-900/50 bg-indigo-50/80 dark:bg-indigo-950/40 p-2 text-indigo-600 dark:text-indigo-400">
+    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 p-4 shadow-sm flex items-start gap-3">
+      <span className="mt-0.5 rounded border border-indigo-100 dark:border-indigo-900/50 bg-indigo-50/80 dark:bg-indigo-950/40 p-2 text-indigo-600 dark:text-indigo-400">
         {icon}
       </span>
       <div>
@@ -1513,7 +1515,7 @@ function SummaryCard({ icon, label, value }: { icon: ReactNode; label: string; v
 
 function ReportTable({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-card overflow-hidden">
+    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 px-4 py-3">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">{title}</p>
         {subtitle && <span className="text-[11px] text-slate-600 dark:text-slate-400">{subtitle}</span>}

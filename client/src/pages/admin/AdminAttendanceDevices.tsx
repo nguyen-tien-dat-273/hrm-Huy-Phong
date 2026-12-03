@@ -369,7 +369,7 @@ export function AdminAttendanceDevices() {
         <>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {devices.map((device) => (
-              <button key={device.id} onClick={() => setSelectedId(device.id)} className={`min-w-56 rounded-none border p-3 text-left transition ${selected?.id === device.id ? 'border-indigo-300 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+              <button key={device.id} onClick={() => setSelectedId(device.id)} className={`min-w-56 rounded-md border p-3 text-left transition ${selected?.id === device.id ? 'border-indigo-300 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                 <div className="flex items-center justify-between gap-2"><span className="font-semibold text-slate-900">{device.name}</span><StatusBadge status={device.last_sync_status} /></div>
                 <p className="mt-1 text-xs text-slate-600">{device.model || 'Chưa khai báo model'} · {device.location?.name || 'Chưa gắn địa điểm'} · {linkKindLabel(device)}</p>
               </button>
@@ -381,14 +381,14 @@ export function AdminAttendanceDevices() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><Wifi className="h-5 w-5 text-indigo-600" />{adms ? 'Trạng thái kết nối' : 'Trạng thái bridge'}</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="rounded-none bg-slate-50 p-4 text-sm">
+                  <div className="rounded-lg bg-slate-50 p-4 text-sm">
                     <div className="flex items-center justify-between"><span className="text-slate-600">Đồng bộ gần nhất</span><strong className="text-slate-800">{selected.last_sync_at ? formatDateTime(selected.last_sync_at) : 'Chưa đồng bộ'}</strong></div>
                     <div className="mt-2 flex items-center justify-between"><span className="text-slate-600">Thông báo</span><span className="max-w-64 text-right text-slate-700">{selected.last_sync_message || '—'}</span></div>
                     <div className="mt-2 flex items-center justify-between"><span className="text-slate-600">Serial</span><span className="text-slate-700">{selected.serial_number || '—'}</span></div>
                     <div className="mt-2 flex items-center justify-between"><span className="text-slate-600">{adms ? 'Máy báo danh' : 'Bridge báo danh'}</span><DeviceHeartbeat lastSeenAt={selected.last_seen_at} adms={adms} /></div>
                   </div>
                   {!adms && selected.sync_requested_at && (
-                    <div className="flex items-start gap-2 rounded-none border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+                    <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
                       <Activity className="mt-0.5 h-4 w-4 shrink-0 animate-pulse" />
                       <span>Đã gửi lệnh lúc {formatDateTime(selected.sync_requested_at)} — đang chờ bridge nhận. Bridge hỏi lệnh mỗi 20 giây.</span>
                     </div>
@@ -432,7 +432,7 @@ export function AdminAttendanceDevices() {
               <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="h-5 w-5 text-amber-500" />Mã chưa ánh xạ</CardTitle></CardHeader>
                 <CardContent>
-                  {unmappedCodes.length === 0 ? <p className="text-sm text-slate-600">Không có mã lỗi ánh xạ.</p> : <div className="flex flex-wrap gap-2">{unmappedCodes.map((code) => <button key={code} onClick={() => setMappingUserId(code)} className="rounded-none border border-amber-200 bg-amber-50 px-3 py-1.5 font-mono text-xs font-semibold text-amber-800">{code}</button>)}</div>}
+                  {unmappedCodes.length === 0 ? <p className="text-sm text-slate-600">Không có mã lỗi ánh xạ.</p> : <div className="flex flex-wrap gap-2">{unmappedCodes.map((code) => <button key={code} onClick={() => setMappingUserId(code)} className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 font-mono text-xs font-semibold text-amber-800">{code}</button>)}</div>}
                 </CardContent>
               </Card>
 
@@ -442,7 +442,7 @@ export function AdminAttendanceDevices() {
                   {selectedRuns.length === 0 ? null : (
                     <ul className="space-y-2">
                       {selectedRuns.slice(0, 8).map((run) => (
-                        <li key={run.id} className="rounded-none border border-slate-200 p-3 text-sm">
+                        <li key={run.id} className=" border border-grid p-3 text-sm">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-slate-600">{formatDateTime(run.started_at)}</span>
                             <StatusBadge status={run.status === 'RUNNING' ? null : run.status} />
@@ -467,17 +467,17 @@ export function AdminAttendanceDevices() {
                   <Input label="Mã người dùng trên máy" value={mappingUserId} onChange={(event) => setMappingUserId(event.target.value)} placeholder="VD: NV001" />
                   <Select label="Nhân viên HRM" value={mappingProfileId} onChange={(event) => setMappingProfileId(event.target.value)}>
                     <option value="">Chọn nhân viên</option>
-                    {availableProfiles.map((person) => <option key={person.id} value={person.id}>{person.employee_code ? `${person.employee_code} · ` : ''}{person.name}</option>)}
+                    {availableProfiles.map((person) => <option key={person.id} value={person.id}>{person.name}{person.id_number ? ` · ${person.id_number}` : ''}</option>)}
                   </Select>
                   <Button onClick={createMapping} disabled={busy || !mappingUserId.trim() || !mappingProfileId}>Thêm</Button>
                 </div>
-                <div className="overflow-x-auto rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+                <div className="overflow-x-auto rounded-lg border-2 border-slate-400 dark:border-slate-600 shadow-sm">
                   <table className="w-full text-sm border-collapse">
-                    <thead className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                    <thead className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                       <tr>
                         <th className="px-4 py-3">Mã máy</th>
                         <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-4 py-3">Nhân viên</th>
-                        <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-4 py-3">Mã HRM</th>
+                        <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-4 py-3">Số CCCD</th>
                         <th className="w-12 border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3" />
                       </tr>
                     </thead>
@@ -486,9 +486,9 @@ export function AdminAttendanceDevices() {
                         <tr key={mapping.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="px-4 py-3 font-mono font-black text-indigo-700 dark:text-indigo-400 text-sm">{mapping.device_user_id}</td>
                           <td className="border-l border-slate-300 dark:border-slate-700 px-4 py-3 font-black text-slate-900 dark:text-slate-100 text-sm">{mapping.profile?.name}</td>
-                          <td className="border-l border-slate-300 dark:border-slate-700 px-4 py-3 font-bold text-slate-600 dark:text-slate-400 text-sm">{mapping.profile?.employee_code || '—'}</td>
+                          <td className="border-l border-slate-300 dark:border-slate-700 px-4 py-3 font-bold text-slate-600 dark:text-slate-400 text-sm">{mapping.profile?.id_number || '—'}</td>
                           <td className="border-l border-slate-300 dark:border-slate-700 px-3 py-3">
-                            <button onClick={() => deleteMapping(mapping.id)} className="rounded-none p-2 text-slate-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors" aria-label="Xóa ánh xạ">
+                            <button onClick={() => deleteMapping(mapping.id)} className="rounded-md p-2 text-slate-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors" aria-label="Xóa ánh xạ">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </td>
@@ -512,7 +512,7 @@ export function AdminAttendanceDevices() {
 
       <Modal open={deviceModal} onClose={closeDeviceModal} title={editingId ? 'Sửa máy' : 'Thêm máy'} size="xl">
         <div className="space-y-5">
-          <fieldset className="rounded-none border border-slate-300 p-4 dark:border-slate-700">
+          <fieldset className="rounded-lg border border-slate-300 p-4 dark:border-slate-700">
             <legend className="px-2 text-sm font-bold text-slate-700 dark:text-slate-300">Thông tin kết nối</legend>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-4">
@@ -545,11 +545,11 @@ export function AdminAttendanceDevices() {
                 </Select>}
                 <Input label="License" value={deviceForm.license} onChange={(event) => setDeviceForm({ ...deviceForm, license: event.target.value })} placeholder="1437" />
                 <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  <input type="checkbox" className="h-4 w-4 rounded-none border-slate-300" checked={deviceForm.use_web_address} onChange={(event) => setDeviceForm({ ...deviceForm, use_web_address: event.target.checked })} />
+                  <input type="checkbox" className="h-4 w-4 rounded-md border-slate-300" checked={deviceForm.use_web_address} onChange={(event) => setDeviceForm({ ...deviceForm, use_web_address: event.target.checked })} />
                   Sử dụng địa chỉ web
                 </label>
                 <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  <input type="checkbox" className="h-4 w-4 rounded-none border-slate-300" checked={deviceForm.is_active} onChange={(event) => setDeviceForm({ ...deviceForm, is_active: event.target.checked })} />
+                  <input type="checkbox" className="h-4 w-4 rounded-md border-slate-300" checked={deviceForm.is_active} onChange={(event) => setDeviceForm({ ...deviceForm, is_active: event.target.checked })} />
                   Cho phép sử dụng
                 </label>
               </div>
@@ -565,7 +565,7 @@ export function AdminAttendanceDevices() {
 
       <Modal open={!!issuedToken} onClose={() => setIssuedToken(null)} title="Token bridge — chỉ hiển thị một lần">
         <div className="space-y-4">
-          <div className="flex items-center gap-2 rounded-none bg-slate-950 p-3"><code className="min-w-0 flex-1 break-all text-xs text-emerald-300">{issuedToken}</code><button onClick={() => { navigator.clipboard.writeText(issuedToken || ''); toast('Đã sao chép token.', 'success'); }} className="rounded-none p-2 text-slate-300 hover:bg-slate-800 hover:text-white"><Clipboard className="h-4 w-4" /></button></div>
+          <div className="flex items-center gap-2 rounded-lg bg-slate-950 p-3"><code className="min-w-0 flex-1 break-all text-xs text-emerald-300">{issuedToken}</code><button onClick={() => { navigator.clipboard.writeText(issuedToken || ''); toast('Đã sao chép token.', 'success'); }} className="rounded-md p-2 text-slate-300 hover:bg-slate-800 hover:text-white"><Clipboard className="h-4 w-4" /></button></div>
           <Button className="w-full" onClick={() => setIssuedToken(null)}>Tôi đã lưu token</Button>
         </div>
       </Modal>
@@ -587,7 +587,7 @@ function DeviceHeartbeat({ lastSeenAt, adms }: { lastSeenAt: string | null; adms
 function ConnectionTestResult({ test, hostname }: { test: ConnectionTest; hostname: string }) {
   if (test.phase === 'waiting') {
     return (
-      <div className="flex items-start gap-2 rounded-none border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+      <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
         <Activity className="mt-0.5 h-4 w-4 shrink-0 animate-pulse" />
         <span>Đang chờ máy báo danh ({test.seconds}/{TEST_WINDOW_SECONDS} giây). Lưu cấu hình máy chủ đám mây trên máy chấm công (khởi động lại máy nếu máy yêu cầu), máy sẽ báo danh trong vòng 1 phút.</span>
       </div>
@@ -595,20 +595,20 @@ function ConnectionTestResult({ test, hostname }: { test: ConnectionTest; hostna
   }
   if (test.phase === 'ok') {
     return (
-      <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+      <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
         <span>Máy đã kết nối: báo danh lúc {test.seenAt ? formatDateTime(test.seenAt) : '—'}. Quét thử một lần rồi bấm “Làm mới” để xem lần quét về “Lịch sử đồng bộ”.</span>
       </div>
     );
   }
   return (
-    <div role="alert" className="rounded-none border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
       <p className="flex items-start gap-2 font-semibold"><XCircle className="mt-0.5 h-4 w-4 shrink-0" />Không kết nối được</p>
       <p className="mt-1 pl-6">{test.message}{test.checklist && (test.lastSeen
         ? ` Lần cuối thấy máy: ${formatDateTime(test.lastSeen)} — máy từng kết nối nhưng nay im lặng.`
         : ' Máy chưa từng báo danh với HRM.')}</p>
       {test.checklist && <ol className="mt-2 list-decimal space-y-1 pl-9 text-xs leading-5">
-        <li>Trên máy: Thiết lập liên kết › Cài đặt máy chủ đám mây, địa chỉ <code className="rounded-none bg-white/70 px-1">{hostname}</code> (bật tên miền) hoặc địa chỉ IP của máy chủ, cổng <strong>80</strong>, <strong>tắt HTTPS</strong>. Cổng 8081 mặc định của máy không dùng được.</li>
+        <li>Trên máy: Thiết lập liên kết › Cài đặt máy chủ đám mây, địa chỉ <code className="rounded bg-white/70 px-1">{hostname}</code> (bật tên miền) hoặc địa chỉ IP của máy chủ, cổng <strong>80</strong>, <strong>tắt HTTPS</strong>. Cổng 8081 mặc định của máy không dùng được.</li>
         <li>Đổi cài đặt xong thì khởi động lại máy chấm công rồi bấm kiểm tra lại.</li>
         <li>Serial khai ở đây phải trùng Serial thật của máy, và máy chủ phải có Serial đó trong biến ATTENDANCE_DEVICE_SERIALS (đổi biến xong cần khởi động lại HRM trên máy chủ).</li>
         <li>Đã đủ ba điều trên mà vẫn im lặng: kiểm tra máy chấm công có ra được Internet không (mạng công ty, cổng mạng của máy). Không được nữa thì chuyển “Cách kết nối” sang Bridge.</li>

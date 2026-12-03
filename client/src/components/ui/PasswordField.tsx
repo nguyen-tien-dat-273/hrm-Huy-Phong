@@ -51,7 +51,7 @@ export function PasswordField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           aria-invalid={hasError}
-          className={`w-full h-12 pl-11 pr-11 rounded-none bg-slate-50/80 dark:bg-slate-800 border text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-600 transition-all duration-200 focus:outline-none focus:ring-4 ${
+          className={`w-full h-12 pl-11 pr-11 rounded-md bg-slate-50/80 dark:bg-slate-800 border text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-600 transition-all duration-200 focus:outline-none focus:ring-4 ${
             hasError
               ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
               : 'border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-100 focus:bg-white dark:focus:bg-slate-900'
@@ -60,7 +60,7 @@ export function PasswordField({
         <button
           type="button"
           onClick={() => setVisible(!visible)}
-          className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
         >
           {visible ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}

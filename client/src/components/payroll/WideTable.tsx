@@ -14,7 +14,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2, ZoomIn, ZoomOut } from
 import { Button } from '@/components/ui/Button';
 
 /** Độ rộng cột Nhân sự cố định ở mép trái — nút lướt trái đặt ngay sau nó. */
-/** Độ rộng 3 cột cố định (STT + Mã NV + Nhân sự) ở mép trái — nút lướt trái đặt ngay sau nó. */
+/** Độ rộng 3 cột cố định (STT + Số CCCD + Nhân sự) ở mép trái — nút lướt trái đặt ngay sau nó. */
 export const STICKY_COL_WIDTH = 280;
 
 export function useColumnScroll(deps: DependencyList) {
@@ -178,8 +178,8 @@ export function FullscreenToggle({ full, onToggle, square = false, className = '
 export function TableShell({ full, children }: { full: boolean; children: ReactNode }) {
   return (
     <div className={full
-      ? 'flex min-h-0 flex-1 flex-col bg-white dark:bg-slate-900'
-      : 'min-w-0 rounded-none border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-md'}
+      ? 'table-shell flex min-h-0 flex-1 flex-col bg-white dark:bg-slate-900'
+      : 'table-shell min-w-0 border border-grid bg-white dark:bg-slate-900 shadow-card'}
     >
       {children}
     </div>
@@ -189,7 +189,7 @@ export function TableShell({ full, children }: { full: boolean; children: ReactN
 /** Khung cuộn của bảng: thường cao theo màn hình, toàn màn hình thì lấp phần còn lại. */
 export const scrollAreaClass = (full: boolean) => (full
   ? 'min-h-0 flex-1 overflow-auto'
-  : 'max-h-[calc(100vh-13rem)] min-h-[320px] overflow-auto');
+  : 'max-h-[calc(100vh-12rem)] min-h-[320px] overflow-auto');
 
 /**
  * Bình thường vẽ tại chỗ; `full` thì phủ kín màn hình. Esc để thu nhỏ — trừ

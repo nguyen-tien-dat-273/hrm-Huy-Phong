@@ -80,7 +80,7 @@ export function ReminderRulesCard() {
                           value={rule.param}
                           onChange={(e) => setRules((prev) => prev.map((r) => (r.code === rule.code ? { ...r, param: Number(e.target.value) } : r)))}
                           onBlur={(e) => void patch(rule.code, { param: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
-                          className="h-8 w-16 rounded-none border border-slate-300 px-2 text-right text-sm"
+                          className="h-8 w-16 rounded-md border border-slate-300 px-2 text-right text-sm"
                         />
                         {rule.param_unit}
                       </label>

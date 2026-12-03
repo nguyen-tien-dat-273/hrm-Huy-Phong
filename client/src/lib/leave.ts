@@ -15,6 +15,9 @@ export const LEAVE_TYPE_CONFIG: Record<LeaveType, { label: string; color: string
   other:  { label: 'Khác', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-400', paid: true },
 };
 
+/** Loại nghỉ còn được chọn: nghỉ phép (P) và không lương (KL). Loại khác chỉ còn để đọc đơn cũ. */
+export const LEAVE_TYPE_OPTIONS: readonly LeaveType[] = ['annual', 'unpaid'];
+
 export const LEAVE_STATUS_CONFIG: Record<LeaveStatus, { label: string; color: string }> = {
   pending:  { label: 'Chờ duyệt', color: 'bg-amber-100 text-amber-700' },
   approved: { label: 'Đã duyệt', color: 'bg-emerald-100 text-emerald-700' },
@@ -156,8 +159,8 @@ export function leaveRequestDetail(
     ],
     signers: [
       { role: 'Người làm đơn' },
-      { role: 'Quản lý trực tiếp', name: approvers.manager, signedAt: request.manager_approved_by ? request.manager_approved_at : null },
-      { role: 'Nhân sự / HR', name: approvers.final, signedAt: request.status === 'approved' ? request.approved_at : null },
+      { role: 'Quản lý trực tiếp', name: approvers.manager },
+      { role: 'Nhân sự / HR', name: approvers.final },
     ],
     form: {
       title: 'ĐƠN XIN NGHỈ PHÉP',
@@ -172,8 +175,8 @@ export function leaveRequestDetail(
       ],
       reason: { label: 'Lý do xin nghỉ', value: request.reason ?? '' },
       signers: [
-        { role: 'Nhân sự / HR', hint: SIGN_HINT_CONFIRM, name: approvers.final, signedAt: request.status === 'approved' ? request.approved_at : null },
-        { role: 'Quản lý trực tiếp', hint: SIGN_HINT_CONFIRM, name: approvers.manager, signedAt: request.manager_approved_by ? request.manager_approved_at : null },
+        { role: 'Nhân sự / HR', hint: SIGN_HINT_CONFIRM, name: approvers.final },
+        { role: 'Quản lý trực tiếp', hint: SIGN_HINT_CONFIRM, name: approvers.manager },
         { role: 'Người làm đơn', name },
       ],
     },

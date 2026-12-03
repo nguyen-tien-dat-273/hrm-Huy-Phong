@@ -123,7 +123,7 @@ export function AdminOnboarding() {
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3 rounded-none border border-slate-200 bg-white p-4">
+      <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700"><Link2 className="h-4 w-4" /> Đường dẫn khai báo</h2>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1"><Input label="Tên đợt / nhóm" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="VD: Nhân viên mới tháng 11" /></div>
@@ -145,7 +145,7 @@ export function AdminOnboarding() {
         </ul>
       </section>
 
-      <section className="space-y-3 rounded-none border border-slate-200 bg-white p-4">
+      <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700">
             <UserCheck className="h-4 w-4" /> Hồ sơ đã khai báo {pending > 0 && <span className="rounded-full bg-amber-500 px-2 text-xs text-white">{pending} chờ duyệt</span>}
@@ -204,7 +204,7 @@ export function AdminOnboarding() {
         {issued && (
           <div className="space-y-3 text-sm">
             <p>Tài khoản của <strong>{issued.name}</strong> đã được tạo. Mật khẩu tạm chỉ hiển thị một lần, hãy gửi cho nhân viên; họ sẽ phải đổi mật khẩu khi đăng nhập lần đầu.</p>
-            <div className="rounded-none bg-slate-50 p-3 font-mono text-xs">
+            <div className="rounded-lg bg-slate-50 p-3 font-mono text-xs">
               <p>Đăng nhập: {issued.email}</p>
               <p>Mật khẩu tạm: {issued.tempPassword}</p>
             </div>

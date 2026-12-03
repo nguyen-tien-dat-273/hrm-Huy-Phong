@@ -22,7 +22,7 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { fetchProfileMap } from '@/lib/profileDirectory';
-import { LEAVE_TYPE_CONFIG, leaveStatusLabel, leaveRequestDetail } from '@/lib/leave';
+import { LEAVE_TYPE_CONFIG, LEAVE_TYPE_OPTIONS, leaveStatusLabel, leaveRequestDetail } from '@/lib/leave';
 import { fetchManagerIds, notifyUser, notifyUsers } from '@/lib/assignments';
 import { LeaveQuotaPanel } from '@/components/LeaveQuotaPanel';
 import { formatDate } from '@/lib/utils';
@@ -35,7 +35,7 @@ function Pill({ className, children }: { className: string; children: ReactNode 
 }
 
 const PER_PAGE = 10;
-const HEAD_ROW = 'border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]';
+const HEAD_ROW = 'border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]';
 const COL = 'border-l border-[#eed5d8] dark:border-[#4a1c22]';
 
 const CANCEL_STATUS: Record<string, { label: string; color: string }> = {
@@ -338,7 +338,7 @@ export function AdminLeave() {
   const cancellationPeople = cancellations.map((item) => item.leave?.profile);
   const typeOptions: DropdownOption[] = [
     { value: '', label: 'Tất cả loại nghỉ' },
-    ...Object.entries(LEAVE_TYPE_CONFIG).map(([value, config]) => ({ value, label: config.label })),
+    ...LEAVE_TYPE_OPTIONS.map((value) => ({ value, label: LEAVE_TYPE_CONFIG[value].label })),
   ];
 
   const visibleRequests = requests.filter((request) =>
@@ -378,7 +378,7 @@ export function AdminLeave() {
             <FilterSelect label="Lọc theo nhân sự" value={personFilter} options={personOptions(cancellationPeople, deptFilter)}
               onChange={setPersonFilter} />
           </div>
-          <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+          <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
             <CardContent className="p-0">
               {visibleCancellations.length === 0 ? (
                 <p className="px-5 py-10 text-center text-sm font-semibold text-slate-600">
@@ -445,7 +445,7 @@ export function AdminLeave() {
         <FilterSelect label="Lọc theo loại nghỉ" value={typeFilter} options={typeOptions} onChange={setTypeFilter} />
       </div>
 
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           {loading ? (
             <div className="p-5"><TableSkeleton /></div>
@@ -565,7 +565,7 @@ export function AdminLeave() {
       >
         <div className="space-y-4">
           <Textarea
-            className="!rounded-none"
+            className=""
             label="Lý do từ chối"
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
@@ -586,7 +586,7 @@ export function AdminLeave() {
 
       <Modal square open={!!cancelRejectTarget} onClose={() => { setCancelRejectTarget(null); setCancelReviewNote(''); }} title="Từ chối yêu cầu hủy phép">
         <div className="space-y-4">
-          <Textarea className="!rounded-none" label="Lý do từ chối" value={cancelReviewNote} onChange={(e) => setCancelReviewNote(e.target.value)} rows={3} />
+          <Textarea className="" label="Lý do từ chối" value={cancelReviewNote} onChange={(e) => setCancelReviewNote(e.target.value)} rows={3} />
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => { setCancelRejectTarget(null); setCancelReviewNote(''); }} className="flex-1">Đóng</Button>
             <Button variant="danger" onClick={() => cancelRejectTarget && reviewCancellation(cancelRejectTarget, 'rejected', cancelReviewNote)} disabled={busy || !cancelReviewNote.trim()} className="flex-1">Xác nhận từ chối</Button>

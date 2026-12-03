@@ -284,6 +284,8 @@ export const EMPTY_PUNCTUALITY: PunctualityStats = {
 export interface PunctualityExceptions {
   lateDates?: ReadonlySet<string>;
   earlyDates?: ReadonlySet<string>;
+  /** Ngày nghỉ phép nửa buổi đã duyệt → buổi được nghỉ; đo theo buổi còn lại. */
+  halfDayLeaves?: ReadonlyMap<string, 'morning' | 'afternoon'>;
 }
 
 /** Giờ mốc "muộn quá thì trừ nửa công" trong đặc tả L16. */
@@ -322,11 +324,13 @@ export function measurePunctuality(
     if (!schedule) continue;
     // Ngày nghỉ và ngày lễ không có khái niệm đi muộn.
     if (dayWeight(set, record.date, holidaySet) === 0) continue;
+    const halfLeave = exceptions.halfDayLeaves?.get(record.date);
+    const window = halfLeave ? halfDayWindow(schedule, halfLeave) : null;
 
     if (record.check_in_time && !exceptions.lateDates?.has(record.date)) {
       const actual = minutesOfDay(record.check_in_time);
       if (Number.isFinite(actual)) {
-        const late = actual - clockMinutes(schedule.start_time) - schedule.grace_minutes;
+        const late = actual - (window ? window.startMin : clockMinutes(schedule.start_time)) - schedule.grace_minutes;
         if (late > 0) {
           stats.lateMinutes += late;
           stats.lateCount += 1;
@@ -343,6 +347,7 @@ export function measurePunctuality(
         // Ca qua đêm: 22:00–06:00 được biểu diễn thành 22:00–30:00 để
         // checkout lúc 05:45 chỉ bị tính về sớm 15 phút, không phải 16 giờ.
         if (scheduledEnd <= start) scheduledEnd += 24 * 60;
+        if (window) scheduledEnd = window.endMin;
         if (actual < start && scheduledEnd > 24 * 60) actual += 24 * 60;
         const early = scheduledEnd - actual;
         if (early > 0) {

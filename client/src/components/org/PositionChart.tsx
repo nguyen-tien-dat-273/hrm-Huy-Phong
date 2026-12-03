@@ -53,7 +53,7 @@ export function PositionChart(props: PositionChartProps) {
   if (active.length === 0) {
     return (
       <div className="px-5 py-12 text-center">
-        <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-none bg-slate-50 text-slate-600">
+        <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded bg-slate-50 text-slate-600">
           <BriefcaseBusiness className="h-5 w-5" />
         </span>
         <p className="text-sm font-semibold text-slate-600">Chưa khai vị trí nào</p>
@@ -120,7 +120,7 @@ function PositionBox({
       type="button"
       onClick={() => onSelect(position.id)}
       aria-current={isSelected ? 'true' : undefined}
-      className={`flex w-56 flex-col gap-2 rounded-none border-2 px-3.5 py-3 text-left shadow-sm transition ${
+      className={`flex w-56 flex-col gap-2 rounded-md border-2 px-3.5 py-3 text-left shadow-sm transition ${
         isSelected
           ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-500/20'
           : 'border-slate-200 bg-white hover:border-indigo-400 hover:shadow-md'
@@ -128,7 +128,7 @@ function PositionBox({
     >
       <div className="flex items-start gap-2">
         <span
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-none ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${
             position.is_manager ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'
           }`}
         >

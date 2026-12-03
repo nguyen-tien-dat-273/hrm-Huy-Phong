@@ -23,12 +23,12 @@ export function Avatar({ name, url, size = 'md' }: AvatarProps) {
 
   const hash = name.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
   const colors = [
-    'bg-gradient-to-br from-blue-500 to-indigo-500',
-    'bg-gradient-to-br from-emerald-500 to-teal-500',
-    'bg-gradient-to-br from-amber-500 to-orange-500',
-    'bg-gradient-to-br from-rose-500 to-pink-500',
-    'bg-gradient-to-br from-violet-500 to-purple-500',
-    'bg-gradient-to-br from-cyan-500 to-sky-500',
+    'bg-[#2563eb]',
+    'bg-[#059669]',
+    'bg-[#d97706]',
+    'bg-[#e11d48]',
+    'bg-[#7c3aed]',
+    'bg-[#0891b2]',
   ];
   const color = colors[hash % colors.length];
 

@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { FileSpreadsheet, Printer, Table as TableIcon, Lock, Unlock, ScanSearch, Search, TriangleAlert, CalendarDays } from 'lucide-react';
+import { FileSpreadsheet, Printer, Table as TableIcon, Lock, Unlock, ScanSearch, Search, TriangleAlert, CalendarDays, LogOut } from 'lucide-react';
 import { startOfMonth, endOfMonth, format, getDaysInMonth } from 'date-fns';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -16,17 +16,19 @@ import {
 import { normalizeText } from '@/lib/formulaTokens';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAppSettings } from '@/contexts/SettingsContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
 import { describeDbError, describeDbErrorOrNull } from '@/lib/dbError';
 import { formatTime, toDateString } from '@/lib/utils';
-import { printTables } from '@/lib/tablePrint';
+import { printTimesheet, exportTimesheetExcel, type TimesheetDocInput, type TimesheetDocRow } from '@/lib/timesheetExport';
 import { hasAdminFunction, isTeamlead } from '@/lib/permissions';
+import { fetchWorkSchedules, scheduleForDate, halfDayWindow, EMPTY_SCHEDULES, type ScheduleSet } from '@/lib/workSchedule';
 import { fetchPayrollMonthClosed } from '@/lib/payrollData';
 import { fetchTimesheetMetrics, type TimesheetMetrics } from '@/lib/timesheetPayroll';
 import type { Attendance, AttendanceSession, DailyAssignment, LeaveRequest, Profile } from '@/types';
+import { compareTimesheetUnits, fetchTimesheetUnits, type TimesheetUnit } from '@/lib/timesheetOrder';
 import { Pagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
+import { CONG_SYMBOL, CONG_TONE, type CongTone } from '@/lib/congTone';
 
 /** Một ô ngày trên bảng công. */
 interface DayCell {
@@ -47,6 +49,14 @@ interface DayCell {
   halfLeave: boolean;
   /** Buổi được nghỉ khi nghỉ nửa ngày; ngưỡng giờ công của ngày đó giảm một nửa. */
   halfPeriod: 'morning' | 'afternoon' | null;
+  /** Đơn nghỉ không lương: ký hiệu KL, không tính vào nghỉ phép. */
+  unpaidLeave: boolean;
+  /** Giờ vào trễ hơn giờ chuẩn (đã trừ ân hạn). */
+  late: boolean;
+  /** Số phút vào trễ (đã trừ ân hạn); 0 khi không muộn. */
+  lateMin: number;
+  /** Số công của ngày: 1, hoặc 0.5 (thứ 7, nghỉ nửa ngày); 0 khi chưa có giờ chấm công. */
+  cong: number;
 }
 
 interface EmployeeRow {
@@ -54,7 +64,16 @@ interface EmployeeRow {
   days: DayCell[];
   workDays: number;
   totalHours: number;
+  /** Ngày nghỉ hưởng lương (P). */
   leaveDays: number;
+  /** Ngày nghỉ không lương (KL). */
+  unpaidDays: number;
+  /** Ngày nghỉ lễ hưởng lương. */
+  holidayDays: number;
+  /** Phòng ban — dòng tiêu đề nhóm trên bảng, bản in và file xuất. */
+  unitName: string;
+  /** Giờ công / ngày công tách ngày thường (NT) và Chủ nhật (CN), như mẫu bảng thống kê chấm công. */
+  hoursNT: number; hoursCN: number; congNT: number; congCN: number;
   asgTotal: number;
   asgDone: number;
   /** Số liệu đối chiếu với bảng lương; null khi database chưa có phần liên kết lương. */
@@ -78,10 +97,19 @@ interface EditTarget {
 
 const clock = (iso: string | null) => (iso ? format(new Date(iso), 'HH:mm') : '');
 
+/** Ký hiệu ngày nghỉ theo mẫu: P, P/2 (có lương), KL, KL/2 (không lương). */
+const leaveSymbol = (d: Pick<DayCell, 'unpaidLeave' | 'halfLeave'>) => `${d.unpaidLeave ? 'KL' : 'P'}${d.halfLeave ? '/2' : ''}`;
+
 type PeriodStatus = 'OPEN' | 'REVIEW' | 'LOCKED';
-const PERIOD_ORDER: PeriodStatus[] = ['OPEN', 'REVIEW', 'LOCKED'];
 const PERIOD_LABEL: Record<PeriodStatus, string> = { OPEN: 'Đang mở', REVIEW: 'Đang đối soát', LOCKED: 'Đã khóa' };
 const PAGE_SIZE = PAGE_SIZE_MATRIX;
+const PERIOD_TONE: Record<PeriodStatus, string> = {
+  OPEN: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100',
+  REVIEW: 'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100',
+  LOCKED: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-100',
+};
+/** Cỡ nút trên thanh công cụ của bảng, giống trang Bảng lương. */
+const barButton = '!min-h-0 !h-8 gap-1.5 px-2.5 text-xs';
 interface TimesheetPeriod { id: string; month_start: string; status: PeriodStatus; locked_at: string | null }
 
 const hoursBetween = (a: Attendance, sessionsByAttendance: Map<string, AttendanceSession[]>): number => {
@@ -125,31 +153,41 @@ async function fetchSessionsForAttendance(attendanceIds: string[]): Promise<Atte
   return results.flatMap((res) => (res.data || []) as AttendanceSession[]);
 }
 
-/** Cột đối chiếu với bảng lương — cùng số database sẽ điền sang lương khi khoá kỳ công. */
-const PAYROLL_COLUMNS: ReadonlyArray<{ key: Exclude<keyof TimesheetMetrics, 'user_id' | 'late_penalty_days' | 'leave_balance'>; label: string; title: string }> = [
-  { key: 'ot_weekday', label: 'OT thường', title: 'Giờ làm thêm ngày thường (đơn làm thêm đã duyệt)' },
-  { key: 'ot_weekend', label: 'OT nghỉ', title: 'Giờ làm thêm Chủ nhật / ngày nghỉ (đơn làm thêm đã duyệt)' },
-  { key: 'ot_holiday', label: 'OT lễ', title: 'Giờ làm thêm ngày lễ (đơn làm thêm đã duyệt)' },
-  { key: 'night_days', label: 'Sau 22h', title: 'Công làm thêm sau 22h' },
-  { key: 'late_count', label: 'Muộn', title: 'Số lần đi muộn, đã bỏ ngày có đơn đi muộn được duyệt' },
-  { key: 'leave_deduct', label: 'Trừ phép', title: 'Phép năm bị trừ do đi muộn quá số lần' },
-  { key: 'pay_deduct', label: 'Trừ công', title: 'Công bị trừ trong lương do đi muộn quá số lần (sau khi trừ phép)' },
-  { key: 'holiday_days', label: 'Lễ', title: 'Ngày nghỉ lễ được hưởng lương — cơ sở của Lương nghỉ lễ' },
-];
+/** Số kiểu Việt Nam, một chữ số thập phân: 0,5 · 21,5; 0 thì để trống. */
+const num1 = (value: number | null | undefined) => (value ? String(Math.round(value * 10) / 10).replace('.', ',') : '');
+const WEEKDAY_SHORT = ['CN', 'T.2', 'T.3', 'T.4', 'T.5', 'T.6', 'T.7'];
 
-const metricText = (value: number | undefined) => (value ? String(Math.round(value * 100) / 100) : '—');
+/**
+ * Ký hiệu thay cho giờ chấm công trong ô ngày (mẫu bảng thống kê chấm công):
+ * ngày đã xong hiện số công; ô còn lại là ký hiệu. Giờ vào/ra xem ở chú thích khi rê chuột hoặc bấm vào ô.
+ */
+function daySymbol(d: DayCell, holiday: boolean, isToday: boolean, absent: boolean): { text: string; tone: CongTone; symbol?: boolean } {
+  // Ngày đã tính công hiện số công (1 hoặc 0,5); còn lại là ký hiệu P, P/2, KL, KL/2, NL.
+  if (d.cong > 0) {
+    const tone = isToday && d.missingCheckout ? 'today' : d.late || d.missingCheckout ? 'warn' : 'work';
+    return { text: num1(d.cong), tone };
+  }
+  if (d.onLeave) return { text: leaveSymbol(d), tone: d.unpaidLeave ? 'warn' : 'leave', symbol: true };
+  if (holiday) return { text: 'NL', tone: 'holiday' };
+  if (d.missingCheckIn) return { text: '0', tone: 'warn' };
+  if (absent) return { text: '0', tone: 'absent' };
+  return { text: '', tone: 'off' };
+}
 
+/** Hai cột đầu cố định bên trái: STT, Tên nhân viên. */
+const STICKY_TOTAL = 40 + 180;
+/** Số cột tổng bên phải: giờ công (2), ngày công (2), giờ làm thêm (3), nghỉ phép, nghỉ lễ, nghỉ KL, công tính lương. */
+const SUM_COLUMNS = 11;
 interface TimesheetRowProps {
   row: EmployeeRow;
-  showMetrics: boolean;
+  index: number;
   visibleDays: number[];
   weekendFlags: boolean[];
-  /** Ngày lễ của công ty — không bị tô đỏ vắng. */
+  /** Ngày lễ của công ty — không tính vắng. */
   holidayFlags: boolean[];
   todayIdx: number;
-  /** Số cột ngày đã qua hẳn (chưa gồm hôm nay) — chỉ ngày đã qua mới có thể "vắng". */
+  /** Số cột ngày đã qua (trước hôm nay). */
   pastDays: number;
-  standardHours: number;
   canEdit: boolean;
   canManage?: boolean;
   onEditCell: (person: Profile, dayIndex: number, cell: DayCell) => void;
@@ -160,73 +198,53 @@ interface TimesheetRowProps {
  * làm trang vẽ lại nhưng dòng nào dữ liệu không đổi thì React bỏ qua, không dựng lại hàng nghìn ô.
  */
 const TimesheetRow = memo(function TimesheetRow({
-  row: r, showMetrics, visibleDays, weekendFlags, holidayFlags, todayIdx, pastDays, standardHours, canEdit, canManage = canEdit, onEditCell,
+  row: r, index, visibleDays, weekendFlags, holidayFlags, todayIdx, pastDays, canEdit, canManage = canEdit, onEditCell,
 }: TimesheetRowProps) {
+  const stickyTd = 'sticky z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 border-l border-slate-300 dark:border-slate-700 px-2 py-1 text-xs text-slate-900 dark:text-slate-100';
+  const totalTd = 'min-w-[34px] border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-bold text-xs text-slate-900 dark:text-slate-100';
   return (
     <tr className="group transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/60">
-      <td className="sticky left-0 z-10 w-[150px] min-w-[150px] max-w-[150px] bg-white dark:bg-slate-900 px-2.5 py-1 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/80 border-r-2 border-slate-400 dark:border-slate-600 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.4)]">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-black text-slate-900 dark:text-slate-100" title={r.profile.name}>{r.profile.name}</p>
-          <p className="truncate text-[11px] font-semibold text-slate-600 dark:text-slate-400" title={r.profile.department || 'Chưa phân phòng ban'}>{r.profile.department || '—'}</p>
-        </div>
-      </td>
+      <td className={`${stickyTd} left-0 w-[40px] min-w-[40px] max-w-[40px] text-center font-semibold`}>{index}</td>
+      <td className={`${stickyTd} left-[40px] w-[180px] min-w-[180px] max-w-[180px] truncate font-black border-r-2 border-r-slate-400 dark:border-r-slate-600 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]`} title={r.profile.name}>{r.profile.name}</td>
       {visibleDays.map((i) => {
         const d = r.days[i];
-        // Nghỉ nửa ngày thì chỉ cần đủ nửa giờ công của buổi còn lại.
-        const needHours = d.halfLeave ? standardHours / 2 : standardHours;
-        const enough = (d.hours ?? 0) >= needHours;
         const periodLabel = d.halfPeriod === 'morning' ? 'sáng' : d.halfPeriod === 'afternoon' ? 'chiều' : '';
-        const workedDay = d.missingCheckIn || d.missingCheckout || !!d.checkoutTime;
-        // Vắng: ngày làm việc đã qua, không có giờ chấm công, không nghỉ cả ngày.
-        const absent = !workedDay && !(d.onLeave && !d.halfLeave) && !weekendFlags[i] && !holidayFlags[i] && i < pastDays;
-        const tone = d.missingCheckout ? 'bg-orange-400 text-orange-950 dark:bg-orange-700/80 dark:text-orange-50'
-          : d.missingCheckIn ? 'bg-yellow-300 text-yellow-950 dark:bg-yellow-700/70 dark:text-yellow-50'
-          : d.checkoutTime ? (enough ? 'bg-emerald-300 text-emerald-950 dark:bg-emerald-700/70 dark:text-emerald-50' : 'bg-yellow-300 text-yellow-950 dark:bg-yellow-700/70 dark:text-yellow-50')
-          : absent ? 'bg-red-300 text-red-950 dark:bg-red-800/70 dark:text-red-50'
-          : d.onLeave ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300'
-          : weekendFlags[i] || holidayFlags[i] ? 'bg-slate-100/80 dark:bg-slate-800/50' : '';
+        // Vắng: ngày làm việc đã qua mà không có giờ chấm công, đơn nghỉ hay lễ.
+        const sym = daySymbol(d, holidayFlags[i], i === todayIdx, !weekendFlags[i] && i < pastDays);
+        // Ô trống của ngày thường để trắng; chỉ cuối tuần mới gạch chéo.
+        const tone = sym.tone === 'off' && !weekendFlags[i] ? '' : CONG_TONE[sym.tone].cell;
+        const textTone = sym.symbol ? CONG_SYMBOL : sym.tone === 'holiday' ? CONG_TONE.absent.num : CONG_TONE[sym.tone].num;
         return (
           <td
             key={i}
             title={[
-              d.missingCheckIn ? `Ra ${formatTime(d.checkoutTime)} · Chưa check-in (chờ máy chấm công)`
+              d.late ? 'Đi muộn' : '',
+              d.missingCheckIn ? `Ra ${formatTime(d.checkoutTime)} · chưa check-in`
                 : d.missingCheckout ? `Vào ${formatTime(d.checkInTime)} · thiếu check-out`
                 : d.checkoutTime ? `Vào ${formatTime(d.checkInTime)} · Ra ${formatTime(d.checkoutTime)} · ${d.hours ?? 0} giờ công`
-                : absent ? 'Vắng' : d.onLeave ? 'Nghỉ phép đã duyệt' : '',
-              d.halfLeave ? `Nghỉ phép nửa ngày${periodLabel ? ` (nghỉ ${periodLabel})` : ''}` : '',
+                : d.onLeave ? (d.unpaidLeave ? 'Nghỉ không lương đã duyệt' : 'Nghỉ phép đã duyệt') : holidayFlags[i] ? 'Ngày lễ' : '',
+              d.halfLeave ? `Nghỉ ${d.unpaidLeave ? 'không lương' : 'phép'} nửa ngày${periodLabel ? ` (nghỉ ${periodLabel})` : ''}` : '',
               canEdit ? 'Bấm để sửa giờ vào / ra' : canManage ? 'Bấm để xem chi tiết giờ vào / ra (chỉ xem)' : '',
             ].filter(Boolean).join('\n') || undefined}
             onClick={canManage ? () => onEditCell(r.profile, i, d) : undefined}
-            className={`border-l border-slate-300 dark:border-slate-700 px-0 py-1 text-center text-[11px] font-black ${tone} ${i === todayIdx ? 'shadow-[inset_2px_0_0_#4f46e5,inset_-2px_0_0_#4f46e5]' : ''} ${canManage ? 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-indigo-400' : ''}`}
+            className={`border-l border-slate-300 dark:border-slate-700 h-[48px] w-[48px] min-w-[48px] px-0 py-0 text-center align-middle ${tone} ${i === todayIdx ? 'shadow-[inset_2px_0_0_#2563eb,inset_-2px_0_0_#2563eb]' : ''} ${canManage ? 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-indigo-400' : ''}`}
           >
-            {d.missingCheckIn ? (
-              d.checkoutTime ? formatTime(d.checkoutTime) : '—'
-            ) : d.missingCheckout ? formatTime(d.checkInTime)
-              : d.checkoutTime ? formatTime(d.checkoutTime)
-              : absent ? ''
-              : d.onLeave ? (d.halfLeave ? '½' : 'P')
-              : <span className="text-[11px] font-normal text-slate-600 dark:text-slate-400">·</span>}
+            {/* Đậm đặt trên span: luật chung của ô bảng đè font-weight của td. */}
+            <span className={`text-[15px] font-extrabold tabular-nums ${textTone}`}>{sym.text}</span>
           </td>
         );
       })}
-      <td className="border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-black text-xs text-slate-900 dark:text-slate-100">{r.workDays}</td>
-      <td className="border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-black text-xs text-slate-900 dark:text-slate-100">{r.totalHours}</td>
-      <td className="border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-black text-xs text-violet-700 dark:text-violet-400">{r.leaveDays || '—'}</td>
-      <td className="border-l border-slate-300 dark:border-slate-700 px-1.5 py-1 text-center font-black text-xs">
-        {r.asgTotal > 0 ? (
-          <span className={r.asgDone === r.asgTotal ? 'font-black text-emerald-700 dark:text-emerald-400' : 'font-black text-amber-700 dark:text-amber-400'}>
-            {r.asgDone}/{r.asgTotal}
-          </span>
-        ) : (
-          <span className="text-slate-600 dark:text-slate-400">—</span>
-        )}
-      </td>
-      {showMetrics && PAYROLL_COLUMNS.map((column) => (
-        <td key={column.key} title={column.title}
-          className="border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-black text-xs text-slate-900 dark:text-slate-100">
-          {metricText(r.metrics?.[column.key])}
-        </td>
-      ))}
+      <td className={totalTd}>{num1(r.hoursNT)}</td>
+      <td className={totalTd}>{num1(r.hoursCN)}</td>
+      <td className={totalTd}>{num1(r.congNT)}</td>
+      <td className={totalTd}>{num1(r.congCN)}</td>
+      <td className={totalTd}>{num1(r.metrics?.ot_weekday)}</td>
+      <td className={totalTd}>{num1(r.metrics?.ot_weekend)}</td>
+      <td className={totalTd}>{num1(r.metrics?.ot_holiday)}</td>
+      <td className={totalTd}>{num1(r.leaveDays)}</td>
+      <td className={totalTd}>{num1(r.holidayDays)}</td>
+      <td className={totalTd}>{num1(r.unpaidDays)}</td>
+      <td className={totalTd}>{num1(r.workDays)}</td>
     </tr>
   );
 });
@@ -234,8 +252,6 @@ const TimesheetRow = memo(function TimesheetRow({
 export function AdminTimesheet() {
   const { profile } = useAuth();
   const { toast } = useToast();
-  /** Ngưỡng "công đủ" để tô màu ô — lấy từ Cấu hình, trước đây viết cứng 8. */
-  const { standardHoursPerDay } = useAppSettings();
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()));
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
@@ -244,13 +260,18 @@ export function AdminTimesheet() {
   const [assignments, setAssignments] = useState<DailyAssignment[]>([]);
   const [metrics, setMetrics] = useState<Map<string, TimesheetMetrics> | null>(null);
   const [holidays, setHolidays] = useState<ReadonlySet<string>>(new Set());
+  const [schedules, setSchedules] = useState<ScheduleSet>(EMPTY_SCHEDULES);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [period, setPeriod] = useState<TimesheetPeriod | null>(null);
   const [periodSupported, setPeriodSupported] = useState(true);
   const [pending, setPending] = useState<PendingRecord[]>([]);
+  const [units, setUnits] = useState<TimesheetUnit[]>([]);
   const [unitFilter, setUnitFilter] = useState('');
+  /** Hộp "Ghi giờ ra" cho mọi ngày đã qua còn thiếu giờ ra. */
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutClock, setCheckoutClock] = useState('17:30');
   const [personFilter, setPersonFilter] = useState('');
   const [page, setPage] = useState(0);
   const [warningsOpen, setWarningsOpen] = useState(false);
@@ -280,7 +301,7 @@ export function AdminTimesheet() {
     const seq = ++loadSeq.current;
     if (!silent) setLoading(true);
 
-    const [profRes, attRes, leaveRes, asgRes, periodRes, exceptionRes, metricMap, holidayRes] = await Promise.all([
+    const [profRes, attRes, leaveRes, asgRes, periodRes, exceptionRes, metricMap, holidayRes, scheduleSet, unitList] = await Promise.all([
       supabase.from('profiles_directory').select('*').eq('is_active', true).order('name'),
       // Bảng công chính thức dùng cùng tập dữ liệu với Payroll.
       fetchAllRows<Attendance>((from, to) => supabase
@@ -304,6 +325,8 @@ export function AdminTimesheet() {
       supabase.from('attendance').select('id, user_id, date, status, approved_by_lead, check_in_time, check_out_time').gte('date', monthStartStr).lte('date', monthEndStr).or('status.eq.active,approved_by_lead.eq.false,check_out_time.is.null'),
       fetchTimesheetMetrics(monthStartStr),
       supabase.from('company_holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', monthStartStr).lte('holiday_date', monthEndStr),
+      fetchWorkSchedules(true).catch(() => EMPTY_SCHEDULES),
+      fetchTimesheetUnits(),
     ]);
 
     if (seq !== loadSeq.current) return;
@@ -329,6 +352,8 @@ export function AdminTimesheet() {
     setPeriodSupported(!periodRes.error);
     setPending((exceptionRes.data || []) as PendingRecord[]);
     setMetrics(metricMap);
+    setSchedules(scheduleSet);
+    setUnits(unitList);
     setHolidays(new Set(holidayRes.error ? [] : ((holidayRes.data || []) as { holiday_date: string }[]).map((h) => h.holiday_date)));
     setLoading(false);
   };
@@ -362,8 +387,6 @@ export function AdminTimesheet() {
     () => Array.from({ length: daysInMonth }, (_, i) => holidays.has(toDateString(new Date(monthStart.getFullYear(), monthStart.getMonth(), i + 1)))),
     [daysInMonth, monthStart, holidays],
   );
-  /** Tháng đã qua: cả tháng; tháng này: tới hôm qua; tháng sau: chưa ngày nào. */
-  const pastDays = todayIdx >= 0 ? todayIdx : monthStartStr < toDateString(startOfMonth(now)) ? daysInMonth : 0;
   const showToday = () => {
     setMonthStart(startOfMonth(new Date()));
     setPage(0);
@@ -411,6 +434,10 @@ export function AdminTimesheet() {
       asgStatsByUserId.set(asg.user_id, cur);
     }
 
+    const unitById = new Map(units.map((unit) => [unit.id, unit]));
+    /** Ngày lễ trừ Chủ nhật — dùng khi database chưa trả số liệu đối chiếu. */
+    const holidayWorkdays = dayStrs.filter((ds, i) => holidays.has(ds) && dayDate(i).getDay() !== 0).length;
+
     return profiles.map((profile) => {
       const days: DayCell[] = Array.from({ length: daysInMonth }, () => ({
         hours: null,
@@ -422,6 +449,10 @@ export function AdminTimesheet() {
         onLeave: false,
         halfLeave: false,
         halfPeriod: null,
+        unpaidLeave: false,
+        late: false,
+        lateMin: 0,
+        cong: 0,
       }));
 
       // Nghỉ phép duyệt: đánh dấu ngày thường trong khoảng đơn
@@ -432,6 +463,7 @@ export function AdminTimesheet() {
             const ds = dayStrs[i];
             if (ds >= lv.start_date && ds <= lv.end_date && !weekend[i]) {
               days[i].onLeave = true;
+              days[i].unpaidLeave = lv.leave_type === 'unpaid';
               if (lv.half_day) { days[i].halfLeave = true; days[i].halfPeriod = lv.half_day_period; }
             }
           }
@@ -465,68 +497,78 @@ export function AdminTimesheet() {
               days[idx].recordId = a.id;
             }
           }
+          // Muộn: lần vào sớm nhất trong ngày vẫn trễ hơn giờ chuẩn + ân hạn.
+          if (a.check_in_time && !userAtt.some((o) => o.date === a.date && o.check_in_time && o.check_in_time < a.check_in_time!)) {
+            const sched = scheduleForDate(schedules, a.date);
+            const at = new Date(a.check_in_time);
+            if (sched && !Number.isNaN(at.getTime())) {
+              const [sh, sm] = sched.start_time.split(':').map(Number);
+              let startMin = (sh || 0) * 60 + (sm || 0);
+              const lv = days[idx].halfLeave && days[idx].halfPeriod ? halfDayWindow(sched, days[idx].halfPeriod!) : null;
+              if (lv) startMin = lv.startMin;
+              const over = at.getHours() * 60 + at.getMinutes() - startMin - (sched.grace_minutes || 0);
+              if (over > 0) { days[idx].late = true; days[idx].lateMin = over; }
+            }
+          }
         }
       }
 
-      const myAsg = asgStatsByUserId.get(profile.id) ?? { total: 0, done: 0 };
+      // Số công mỗi ngày: thứ 7 và nghỉ nửa ngày tính 0.5; có giờ chấm công mới có công.
+      let hoursNT = 0; let hoursCN = 0; let congNT = 0; let congCN = 0;
+      days.forEach((d, i) => {
+        if (d.hours === null) return;
+        const dow = dayDate(i).getDay();
+        d.cong = dow === 6 || d.halfLeave ? 0.5 : 1;
+        if (dow === 0) { hoursCN += d.hours; congCN += d.cong; } else { hoursNT += d.hours; congNT += d.cong; }
+      });
+      const r1 = (n: number) => Math.round(n * 10) / 10;
+      const myAsg =asgStatsByUserId.get(profile.id) ?? { total: 0, done: 0 };
       return {
         profile,
         days,
-        workDays: Math.round(days.reduce((s, d, i) => {
-          if (d.hours === null) return s;
-          const dow = dayDate(i).getDay();
-          if (dow === 6) return s + 0.5;
-          if (d.halfLeave) return s + 0.5;
-          return s + 1;
-        }, 0) * 10) / 10,
-        totalHours: Math.round(days.reduce((s, d) => s + (d.hours ?? 0), 0) * 10) / 10,
-        leaveDays: days.reduce((s, d) => s + (d.onLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
+        hoursNT: r1(hoursNT), hoursCN: r1(hoursCN), congNT: r1(congNT), congCN: r1(congCN),
+        workDays: r1(congNT + congCN),
+        totalHours: r1(hoursNT + hoursCN),
+        leaveDays: days.reduce((s, d) => s + (d.onLeave && !d.unpaidLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
+        unpaidDays: days.reduce((s, d) => s + (d.onLeave && d.unpaidLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
         asgTotal: myAsg.total,
         asgDone: myAsg.done,
+        holidayDays: metrics?.get(profile.id)?.holiday_days ?? holidayWorkdays,
+        unitName: unitById.get(profile.unit_id ?? '')?.name ?? (profile.department?.trim() || 'Chưa có phòng ban'),
         metrics: metrics?.get(profile.id) ?? null,
       };
     });
-  }, [profiles, attendance, pending, sessionsByAttendance, leaves, assignments, metrics, daysInMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profiles, attendance, pending, sessionsByAttendance, leaves, assignments, metrics, daysInMonth, schedules, units, holidays]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const departments = useMemo(
-    () => [...new Set(profiles.map((person) => person.department?.trim()).filter((name): name is string => !!name))]
-      .sort((a, b) => a.localeCompare(b, 'vi')),
-    [profiles],
-  );
+  /** Thứ tự bảng công: phòng ban theo thứ tự đã đặt, trong phòng theo thứ tự người. */
+  const sortedRows = useMemo(() => {
+    const compareUnits = compareTimesheetUnits(units);
+    return [...rows].sort((a, b) => compareUnits(a.profile.unit_id, b.profile.unit_id)
+      || a.unitName.localeCompare(b.unitName, 'vi')
+      || (a.profile.sort_order ?? 9999) - (b.profile.sort_order ?? 9999)
+      || a.profile.name.localeCompare(b.profile.name, 'vi'));
+  }, [rows, units]);
+  const departments = useMemo(() => [...new Set(sortedRows.map((row) => row.unitName))], [sortedRows]);
   const keyword = normalizeText(personFilter);
   const filtered = useMemo(
-    () => rows
-      .filter((row) => !unitFilter || row.profile.department?.trim() === unitFilter)
-      .filter((row) => !keyword || normalizeText(`${row.profile.name} ${row.profile.employee_code ?? ''}`).includes(keyword))
-      .sort((a, b) => a.profile.name.localeCompare(b.profile.name, 'vi')),
-    [keyword, rows, unitFilter],
+    () => sortedRows
+      .filter((row) => !unitFilter || row.unitName === unitFilter)
+      .filter((row) => !keyword || normalizeText(row.profile.name).includes(keyword)),
+    [keyword, sortedRows, unitFilter],
   );
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const pageRows = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
-  /** Tổng theo bộ lọc đang chọn. */
-  const totals = useMemo(
-    () => ({
-      workDays: Math.round(filtered.reduce((s, r) => s + r.workDays, 0) * 10) / 10,
-      totalHours: Math.round(filtered.reduce((s, r) => s + r.totalHours, 0) * 10) / 10,
-      leaveDays: Math.round(filtered.reduce((s, r) => s + r.leaveDays, 0) * 10) / 10,
-      asgTotal: filtered.reduce((s, r) => s + r.asgTotal, 0),
-      asgDone: filtered.reduce((s, r) => s + r.asgDone, 0),
-    }),
-    [filtered],
-  );
-  /** Tổng toàn công ty — dùng cho file xuất chính thức, không phụ thuộc bộ lọc. */
-  const companyTotals = useMemo(
-    () => ({
-      workDays: Math.round(rows.reduce((s, r) => s + r.workDays, 0) * 10) / 10,
-      totalHours: Math.round(rows.reduce((s, r) => s + r.totalHours, 0) * 10) / 10,
-      leaveDays: Math.round(rows.reduce((s, r) => s + r.leaveDays, 0) * 10) / 10,
-      asgTotal: rows.reduce((s, r) => s + r.asgTotal, 0),
-      asgDone: rows.reduce((s, r) => s + r.asgDone, 0),
-    }),
-    [rows],
-  );
+  /** Dòng tổng theo bộ lọc đang chọn, cùng thứ tự cột với bảng. */
+  const totals = useMemo(() => {
+    const sum = (value: (row: EmployeeRow) => number) => Math.round(filtered.reduce((s, r) => s + value(r), 0) * 10) / 10;
+    return [
+      sum((r) => r.hoursNT), sum((r) => r.hoursCN), sum((r) => r.congNT), sum((r) => r.congCN),
+      sum((r) => r.metrics?.ot_weekday ?? 0), sum((r) => r.metrics?.ot_weekend ?? 0), sum((r) => r.metrics?.ot_holiday ?? 0),
+      sum((r) => r.leaveDays), sum((r) => r.holidayDays), sum((r) => r.unpaidDays), sum((r) => r.workDays),
+    ];
+  }, [filtered]);
 
   const periodStatus: PeriodStatus = period?.status ?? 'OPEN';
   const exceptions = pending.length;
@@ -537,10 +579,10 @@ export function AdminTimesheet() {
       .sort((a, b) => a.date.localeCompare(b.date) || (nameById.get(a.user_id) ?? '').localeCompare(nameById.get(b.user_id) ?? '', 'vi'))
       .map((record) => {
         const reason = !record.check_in_time && record.check_out_time
-          ? 'có giờ ra, chưa check-in (chờ máy chấm công)'
+          ? 'có giờ ra, chưa check-in'
           : record.status === 'active' && !record.check_out_time
           ? 'đang làm, chưa check-out'
-          : !record.check_out_time ? 'thiếu check-out' : 'quản lý chưa duyệt';
+          : !record.check_out_time ? 'thiếu check-out' : 'chưa được tính công';
         return `${nameById.get(record.user_id) ?? 'Người dùng đã nghỉ'} — ${record.date.slice(8, 10)}/${record.date.slice(5, 7)}: ${reason}`;
       });
     if (!periodSupported) list.unshift('Cơ sở dữ liệu chưa có phần quản lý kỳ công — chưa đối soát và khoá kỳ được. Liên hệ quản trị hệ thống để cập nhật.');
@@ -550,10 +592,22 @@ export function AdminTimesheet() {
   const { scrollRef, edge, updateEdge, scrollColumns } = useColumnScroll([daysInMonth, visibleDays.length, pageRows.length, rows.length, full]);
   const { zoom, setZoom } = useTableZoom('timesheet');
   useCtrlWheelZoom(scrollRef, zoom, setZoom);
+  // Hàng "thứ" dính ngay dưới hàng "ngày": đo chiều cao thật, đặt cứng thì đè mất vạch kẻ giữa hai hàng khi cuộn.
+  const [headRow, setHeadRow] = useState<HTMLTableRowElement | null>(null);
+  const [headTop, setHeadTop] = useState(26);
+  useLayoutEffect(() => {
+    if (!headRow) return undefined;
+    // `top` của ô dính cũng bị nhân theo mức thu/phóng nên đo xong phải chia lại.
+    const measure = () => setHeadTop(headRow.getBoundingClientRect().height / zoom);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(headRow);
+    return () => observer.disconnect();
+  }, [headRow, zoom]);
 
   const setPeriodStatus = async (status: PeriodStatus) => {
     if (status === 'LOCKED' && exceptions > 0) {
-      toast(`Còn ${exceptions} bản ghi thiếu checkout, đang làm hoặc chưa duyệt. Hãy xử lý trước khi khóa kỳ.`, 'warning');
+      toast(`Còn ${exceptions} bản ghi thiếu giờ vào hoặc giờ ra. Hãy xử lý trước khi khóa kỳ.`, 'warning');
       return;
     }
     setChangingPeriod(true);
@@ -572,9 +626,9 @@ export function AdminTimesheet() {
   /** Kỳ công đã khoá thì giờ vào/ra không sửa nữa — sai sót xử lý bằng Điều chỉnh lương kỳ sau. */
   const canManage = hasAdminFunction(profile, 'admin.timesheet_lock') || isTeamlead(profile);
   const isLocked = periodStatus === 'LOCKED';
-  /** Giờ vào/ra không còn sửa tay trên bảng công: chỉ xem chi tiết; dữ liệu đến từ máy chấm công. */
-  const viewOnly: boolean = true;
-  const canEdit = canManage && !viewOnly;
+  const canEdit = canManage && !isLocked;
+  /** Ngày đã qua chỉ có giờ vào — ghi giờ ra một lượt. */
+  const missingCheckout = pending.filter((record) => record.check_in_time && !record.check_out_time && record.date < toDateString(now));
 
   const openEdit = (person: Profile, dayIndex: number, cell: DayCell) => {
     if (!canManage) return;
@@ -650,171 +704,116 @@ export function AdminTimesheet() {
     loadData(true);
   };
 
-  // Dữ liệu 3 bảng dùng chung cho Excel và bản in.
-  const buildSheets = () => {
-    // ---- Sheet 1: Bảng công ------------------------------------------------
-    const dayHeaders = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
-    const sheet1: (string | number)[][] = [
-      [`BẢNG CÔNG THÁNG ${monthLabel}`],
-      [`Ký hiệu: HH:mm = giờ checkout cuối ngày (ô cam: chỉ có giờ vào; ô xám: chưa check-in) · P = nghỉ phép · P/2 = nghỉ nửa ngày · ô đỏ trống = vắng`],
-      [],
-      ['STT', 'Phòng ban', 'Mã nhân viên', 'Tên nhân viên', ...dayHeaders, 'Ngày công', 'Giờ công', 'Nghỉ phép', 'Việc xong/giao'],
-      ...rows.map((r, i) => [
-        i + 1,
-        r.profile.department ?? '',
-        r.profile.employee_code ?? '',
-        r.profile.name,
-        ...r.days.map((d) =>
-          d.missingCheckIn ? (d.checkoutTime ? formatTime(d.checkoutTime) : '—') : d.missingCheckout ? '!' : d.checkoutTime ? formatTime(d.checkoutTime) : d.onLeave ? (d.halfLeave ? 'P/2' : 'P') : '',
-        ),
-        r.workDays,
-        r.totalHours,
-        r.leaveDays,
-        `${r.asgDone}/${r.asgTotal}`,
-      ]),
-      [],
-      ['', 'TỔNG', '', '', ...dayHeaders.map(() => ''), companyTotals.workDays, companyTotals.totalHours, companyTotals.leaveDays, `${companyTotals.asgDone}/${companyTotals.asgTotal}`],
-    ];
-    // ---- Sheet 2: Chi tiết chấm công --------------------------------------
-    const nameById = new Map(profiles.map((p) => [p.id, p.name]));
-    const allAtt = [...attendance];
-    for (const p of pending) {
-      if (!allAtt.some((a) => a.id === p.id)) allAtt.push(p as Attendance);
-    }
-    const detail = allAtt.sort((a, b) => a.date.localeCompare(b.date) || (nameById.get(a.user_id) ?? '').localeCompare(nameById.get(b.user_id) ?? ''));
-    const sheet2: (string | number)[][] = [
-      [`CHI TIẾT CHẤM CÔNG THÁNG ${monthLabel}`],
-      [],
-      ['STT', 'Họ tên', 'Ngày', 'Check-in', 'Check-out', 'Giờ công', 'Trạng thái', 'Quản lý duyệt'],
-      ...detail.map((a, i) => [
-        i + 1,
-        nameById.get(a.user_id) ?? '—',
-        a.date,
-        a.check_in_time ? formatTime(a.check_in_time) : 'THIẾU',
-        a.check_out_time ? formatTime(a.check_out_time) : 'THIẾU',
-        hoursBetween(a, sessionsByAttendance),
-        a.status === 'completed' ? 'Hoàn thành' : 'Đang làm',
-        a.approved_by_lead ? 'Đã duyệt' : 'Chưa',
-      ]),
-    ];
-    // ---- Sheet 3: Công việc giao theo ngày --------------------------------
-    const sheet3: (string | number)[][] = [
-      [`CÔNG VIỆC GIAO THEO NGÀY — THÁNG ${monthLabel}`],
-      [],
-      ['STT', 'Họ tên', 'Được giao', 'Đã xác nhận', 'Chờ xác nhận', 'Cần làm lại', 'Tỷ lệ hoàn thành'],
-      ...rows
-        .filter((r) => r.asgTotal > 0)
-        .map((r, i) => {
-          const mine = assignments.filter((a) => a.user_id === r.profile.id);
-          return [
-            i + 1,
-            r.profile.name,
-            r.asgTotal,
-            r.asgDone,
-            mine.filter((a) => a.status === 'submitted').length,
-            mine.filter((a) => a.status === 'rejected').length,
-            `${Math.round((r.asgDone / r.asgTotal) * 100)}%`,
-          ];
-        }),
-    ];
-    // Bản xuất Excel: gom theo phòng ban, chèn một dòng tên phòng ban trước mỗi nhóm.
-    const groups = new Map<string, typeof rows>();
-    for (const r of rows) {
-      const key = r.profile.department?.trim() || 'Chưa phân phòng ban';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(r);
-    }
-    const width = sheet1[3].length;
-    const groupedBody: (string | number)[][] = [];
-    const groupRowIdx: number[] = [];
-    const firstBodyRow = 4;
-    for (const [dept, members] of [...groups].sort(([a], [b]) => a.localeCompare(b, 'vi'))) {
-      groupRowIdx.push(firstBodyRow + groupedBody.length);
-      groupedBody.push([`PHÒNG BAN: ${dept} (${members.length} nhân viên)`]);
-      members.forEach((r, i) => {
-        const flat = sheet1[firstBodyRow + rows.indexOf(r)].slice();
-        flat[0] = i + 1;
-        groupedBody.push(flat);
+  const saveCheckouts = async () => {
+    if (!profile) return;
+    setSavingEdit(true);
+    let done = 0;
+    let skipped = 0;
+    let unlogged = 0;
+    let failure: string | null = null;
+    for (const record of missingCheckout) {
+      const out = new Date(`${record.date}T${checkoutClock}:00`);
+      if (Number.isNaN(out.getTime()) || out.getTime() <= new Date(record.check_in_time!).getTime()) { skipped += 1; continue; }
+      const { error } = await supabase.from('attendance')
+        .update({ check_out_time: out.toISOString(), status: 'completed' }).eq('id', record.id);
+      if (error) { failure = describeDbError(error); break; }
+      done += 1;
+      const { error: logError } = await supabase.from('attendance_edit_logs').insert({
+        attendance_id: record.id, user_id: record.user_id, work_date: record.date, action: 'UPDATE',
+        old_check_in: record.check_in_time, old_check_out: null,
+        new_check_in: record.check_in_time, new_check_out: out.toISOString(),
+        reason: 'Ghi giờ ra hàng loạt', actor_id: profile.id,
       });
+      if (logError) unlogged += 1;
     }
-    const sheet1Grouped = [...sheet1.slice(0, firstBodyRow), ...groupedBody, ...sheet1.slice(firstBodyRow + rows.length)];
-    return { sheet1, sheet1Grouped, groupRowIdx, width, sheet2, sheet3, dayHeaders };
+    setSavingEdit(false);
+    if (failure) toast(`Đã ghi ${done} bản ghi rồi dừng: ${failure}`, 'error');
+    else {
+      setCheckoutOpen(false);
+      toast(
+        `Đã ghi giờ ra cho ${done} bản ghi.${skipped ? ` Bỏ qua ${skipped} bản ghi có giờ vào muộn hơn.` : ''}${unlogged ? ` ${unlogged} bản ghi chưa ghi được nhật ký sửa.` : ''}`,
+        skipped || unlogged ? 'warning' : 'success',
+      );
+    }
+    loadData(true);
+  };
+
+  // Bảng công theo mẫu "Tong hop" — dùng chung cho Excel và bản in.
+  const buildDoc = (): TimesheetDocInput => {
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const orNull = (v: number) => (v ? r2(v) : null);
+    const cellText = (r: EmployeeRow, i: number): string => {
+      const d = r.days[i];
+      // Như mẫu Excel: ngày nghỉ nửa buổi ghi ký hiệu dù có giờ vào; ngày vắng để trống.
+      if (d.onLeave && (d.halfLeave || !d.checkInTime)) return leaveSymbol(d);
+      if (d.checkInTime) return clock(d.checkInTime);
+      return holidayFlags[i] ? 'NL' : '';
+    };
+    const docRow = (r: EmployeeRow): TimesheetDocRow => {
+      const ot = (r.metrics?.ot_weekday ?? 0) + (r.metrics?.ot_weekend ?? 0) + (r.metrics?.ot_holiday ?? 0);
+      return {
+        department: r.unitName,
+        name: r.profile.name,
+        cells: Array.from({ length: daysInMonth }, (_, i) => cellText(r, i)),
+        sums: [
+          orNull(r.holidayDays), orNull(r.leaveDays), orNull(r.unpaidDays), orNull(ot), orNull(r.workDays),
+          orNull(r.days.filter((d) => d.late).length), orNull(r.days.reduce((s, d) => s + d.lateMin, 0)),
+        ],
+      };
+    };
+    const congChuan = Array.from({ length: daysInMonth }, (_, i) => {
+      const dow = dayDate(i).getDay();
+      return dow === 0 || holidayFlags[i] ? 0 : dow === 6 ? 0.5 : 1;
+    }).reduce<number>((sum, v) => sum + v, 0);
+    const date = new Date();
+    return {
+      filename: `bang-cong-${format(monthStart, 'yyyy-MM')}`,
+      company: 'CÔNG TY HUY PHONG',
+      unit: 'Phòng kế toán',
+      title: `BẢNG THỐNG KÊ CHẤM CÔNG TỪ NGÀY ${format(monthStart, 'dd/MM/yyyy')} ĐẾN NGÀY ${format(endOfMonth(monthStart), 'dd/MM/yyyy')}`,
+      weekdays: Array.from({ length: daysInMonth }, (_, i) => WEEKDAY_SHORT[dayDate(i).getDay()]),
+      congChuan,
+      dateLine: `Hà Nội, Ngày ${format(date, 'dd')} tháng ${format(date, 'MM')} năm ${format(date, 'yyyy')}`,
+      preparer: profile?.name ?? '',
+      rows: sortedRows.map(docRow),
+    };
   };
 
   const handlePrint = async () => {
     try {
-      const { sheet1, sheet2, sheet3 } = buildSheets();
-      const rowsOf = (sheet: (string | number)[][], headerAt: number) => sheet.slice(headerAt + 1).filter((r) => r.length > 0);
-      await printTables({
-        title: `Bảng công tháng ${monthLabel}`,
-        subtitle: String(sheet1[1][0]),
-        landscape: true,
-        tables: [
-          { header: sheet1[3].map(String), rows: rowsOf(sheet1, 3) },
-          { caption: String(sheet2[0][0]), header: sheet2[2].map(String), rows: rowsOf(sheet2, 2) },
-          { caption: String(sheet3[0][0]), header: sheet3[2].map(String), rows: rowsOf(sheet3, 2) },
-        ],
-      });
+      await printTimesheet(buildDoc());
     } catch (e) {
       toast('In thất bại: ' + (e instanceof Error ? e.message : String(e)), 'error');
     }
   };
 
-  // --------------------------------------------------------------------------
-  // Xuất Excel — 3 sheet: Bảng công / Chi tiết chấm công / Công việc.
-  // Thư viện nạp động để không phình bundle chính (~400KB chỉ ai bấm mới tải).
-  // --------------------------------------------------------------------------
+  // Xuất Excel — sheet Tổng hợp theo mẫu, thêm Chi tiết chấm công và Công việc.
+  // Thư viện nạp động để không phình bundle chính.
   const handleExport = async () => {
     setExporting(true);
     try {
-      const XLSX = await import('xlsx');
-
-      const { sheet1Grouped, groupRowIdx, width, sheet2, sheet3, dayHeaders } = buildSheets();
-      const ws1 = XLSX.utils.aoa_to_sheet(sheet1Grouped);
-      ws1['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: dayHeaders.length + 7 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: dayHeaders.length + 7 } },
-        ...groupRowIdx.map((r) => ({ s: { r, c: 0 }, e: { r, c: width - 1 } })),
+      const nameById = new Map(profiles.map((p) => [p.id, p.name]));
+      const allAtt = [...attendance];
+      for (const p of pending) {
+        if (!allAtt.some((a) => a.id === p.id)) allAtt.push(p as Attendance);
+      }
+      const detail = allAtt.sort((a, b) => a.date.localeCompare(b.date) || (nameById.get(a.user_id) ?? '').localeCompare(nameById.get(b.user_id) ?? ''));
+      const sheet2: (string | number)[][] = [
+        ['STT', 'Họ tên', 'Ngày', 'Check-in', 'Check-out', 'Giờ công', 'Trạng thái'],
+        ...detail.map((a, i) => [
+          i + 1, nameById.get(a.user_id) ?? '—', a.date,
+          a.check_in_time ? formatTime(a.check_in_time) : 'THIẾU', a.check_out_time ? formatTime(a.check_out_time) : 'THIẾU',
+          hoursBetween(a, sessionsByAttendance), a.status === 'completed' ? 'Hoàn thành' : 'Đang làm',
+        ]),
       ];
-      ws1['!cols'] = [
-        { wch: 6 }, { wch: 20 }, { wch: 14 }, { wch: 24 },
-        ...dayHeaders.map(() => ({ wch: 8 })),
-        { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 },
-      ];
-      ws1['!rows'] = [{ hpt: 26 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
-      ws1['!views'] = [{ state: 'frozen', ySplit: 4 }];
-
-      const ws2 = XLSX.utils.aoa_to_sheet(sheet2);
-      ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
-      ws2['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }];
-      ws2['!rows'] = [{ hpt: 26 }, { hpt: 10 }, { hpt: 24 }];
-      ws2['!views'] = [{ state: 'frozen', ySplit: 3 }];
-      ws2['!autofilter'] = {
-        ref: XLSX.utils.encode_range({
-          s: { r: 2, c: 0 },
-          e: { r: Math.max(2, sheet2.length - 1), c: 7 },
-        }),
-      };
-
-      const ws3 = XLSX.utils.aoa_to_sheet(sheet3);
-      ws3['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
-      ws3['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 18 }];
-      ws3['!rows'] = [{ hpt: 26 }, { hpt: 10 }, { hpt: 24 }];
-      ws3['!views'] = [{ state: 'frozen', ySplit: 3 }];
-      ws3['!autofilter'] = {
-        ref: XLSX.utils.encode_range({
-          s: { r: 2, c: 0 },
-          e: { r: Math.max(2, sheet3.length - 1), c: 6 },
-        }),
-      };
-
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws1, 'Bảng công checkout');
-      XLSX.utils.book_append_sheet(wb, ws2, 'Chi tiết chấm công');
-      XLSX.utils.book_append_sheet(wb, ws3, 'Công việc');
-      XLSX.writeFile(wb, `bang-cong-${format(monthStart, 'yyyy-MM')}.xlsx`);
-
-      toast(`Đã xuất bảng công tháng ${monthLabel} (3 sheet).`, 'success');
+      await exportTimesheetExcel(buildDoc(), (book) => {
+        const ws = book.addWorksheet('Chi tiết chấm công', { views: [{ state: 'frozen', ySplit: 1 }] });
+        sheet2.forEach((row) => ws.addRow([...row]));
+        [6, 24, 14, 12, 12, 12, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+        ws.getRow(1).font = { bold: true };
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 7 } };
+      });
+      toast(`Đã xuất bảng công tháng ${monthLabel}.`, 'success');
     } catch (e) {
       toast('Xuất Excel thất bại: ' + (e instanceof Error ? e.message : String(e)), 'error');
     }
@@ -823,85 +822,68 @@ export function AdminTimesheet() {
 
   // --------------------------------------------------------------------------
   if (loading) {
-    return <div className="bg-white border border-slate-200 rounded-none p-5"><TableSkeleton rows={6} /></div>;
+    return <div className="bg-white border border-slate-200 rounded-lg p-5"><TableSkeleton rows={6} /></div>;
   }
   if (loadError) {
-    return <div className="bg-white border border-slate-200 rounded-none"><ErrorState message={loadError} onRetry={loadData} /></div>;
+    return <div className="bg-white border border-slate-200 rounded-lg"><ErrorState message={loadError} onRetry={loadData} /></div>;
   }
 
   const canLock = periodSupported && hasAdminFunction(profile, 'admin.timesheet_lock');
-  const thBase = 'sticky top-0 z-20 border-l border-[#eed5d8] dark:border-[#4a1c22] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76] font-black text-xs uppercase tracking-wider whitespace-normal break-words leading-tight bg-[#fdf2f4] dark:bg-[#201114] text-[#5c0f16] dark:text-[#fde8ea]';
-  const tfBase = 'border-l border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] font-black text-sm';
+  const thBase = 'sticky z-20 border-l border-slate-400 dark:border-slate-600 shadow-[inset_0_-1px_0_#64748b] font-black text-xs uppercase tracking-wider whitespace-normal break-words leading-tight bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100';
+  const tfBase = 'border-l min-w-[34px] border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] font-black text-sm';
 
   return (
-    <div className="space-y-5 timesheet-module" data-module="timesheet">
-      <div className="flex flex-wrap items-center gap-1" role="status" aria-label={`Trạng thái kỳ công: ${PERIOD_LABEL[periodStatus]}`}>
-        {PERIOD_ORDER.map((step, index) => {
-          const current = PERIOD_ORDER.indexOf(periodStatus);
-          return (
-            <span key={step} className="flex items-center gap-1">
-              {index > 0 && <span className={`h-px w-3 ${index <= current ? 'bg-indigo-300' : 'bg-slate-200'}`} />}
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${index === current
-                ? 'bg-indigo-600 text-white'
-                : index < current ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
-                {PERIOD_LABEL[step]}
-              </span>
-            </span>
-          );
-        })}
-      </div>
-
-      <div className="grid items-center gap-3 no-print lg:grid-cols-[1fr_auto_1fr]">
-        <div className="flex flex-wrap items-center gap-2 lg:order-1">
-          {canLock && periodStatus === 'OPEN' && (
-            <Button onClick={() => setPeriodStatus('REVIEW')} disabled={changingPeriod}><ScanSearch className="h-4 w-4" /> Bắt đầu đối soát</Button>
-          )}
-          {canLock && periodStatus === 'REVIEW' && (
-            <Button variant="success" onClick={() => setPeriodStatus('LOCKED')} disabled={changingPeriod || exceptions > 0}><Lock className="h-4 w-4" /> Khóa kỳ công</Button>
-          )}
-          {canLock && periodStatus === 'LOCKED' && !payrollClosed && (
-            <Button variant="outline" onClick={() => setPeriodStatus('OPEN')} disabled={changingPeriod}><Unlock className="h-4 w-4" /> Mở lại kỳ</Button>
-          )}
-          {periodStatus === 'LOCKED' && payrollClosed && (
-            <span className="inline-flex h-9 items-center gap-1.5 bg-slate-100 px-3 text-xs font-semibold text-slate-600" title="Kỳ lương tháng này đã khoá — sai sót chấm công xử lý bằng Điều chỉnh lương kỳ sau.">
-              <Lock className="h-3.5 w-3.5" /> Kỳ lương đã khoá — không mở lại kỳ công
-            </span>
-          )}
-          {warnings.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => setWarningsOpen(true)}>
-              <TriangleAlert className="h-3.5 w-3.5 text-amber-500" /> Cảnh báo
-              <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">{warnings.length}</span>
-            </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2 lg:order-2">
-          <MonthNav value={monthStart} onChange={(value) => { setMonthStart(value); setPage(0); setTodayOnly(false); }} bare />
-          <Button
-            size="sm"
-            variant={todayOnly ? 'primary' : 'outline'}
-            onClick={showToday}
-            aria-pressed={todayOnly}
-            title={todayOnly ? 'Bấm để xem lại cả tháng' : `Chỉ xem cột của hôm nay (${todayLabel})`}
-          >
-            <CalendarDays className="h-3.5 w-3.5" /> Hôm nay
-          </Button>
-        </div>
-        <div className="flex items-center gap-2 lg:order-3 lg:justify-self-end">
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || rows.length === 0 || periodStatus !== 'LOCKED'} title={periodStatus !== 'LOCKED' ? 'Khóa kỳ công trước khi xuất bản chính thức' : undefined}>
-            <FileSpreadsheet className="h-3.5 w-3.5" /> {exporting ? 'Đang xuất…' : 'Xuất bảng công'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void handlePrint()} disabled={rows.length === 0}>
-            <Printer className="h-3.5 w-3.5" /> In bảng công
-          </Button>
-        </div>
-      </div>
-
+    <div className="timesheet-module" data-module="timesheet">
       <FullscreenPanel full={full} onExit={exitFull}>
         <TableShell full={full}>
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-300 dark:border-slate-700 px-4 py-3 no-print">
-            {full && <p className="w-full text-sm font-bold text-slate-800 dark:text-slate-100 sm:w-auto">Bảng công tháng {monthLabel}</p>}
-            <div className="w-full sm:w-60">
+          {/* Một thanh công cụ như trang Bảng lương: trạng thái kỳ → lọc → tháng, xuất / in, thu phóng. */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 px-4 py-2.5 no-print">
+            {full && <p className="w-full text-xs font-bold text-slate-800 dark:text-slate-200 sm:w-auto">Bảng công tháng {monthLabel}</p>}
+            <span
+              role="status"
+              aria-label={`Trạng thái kỳ công: ${PERIOD_LABEL[periodStatus]}`}
+              className={`rounded-full px-2.5 py-1 text-xs font-bold ${PERIOD_TONE[periodStatus]}`}
+            >
+              {PERIOD_LABEL[periodStatus]}
+            </span>
+            {canLock && periodStatus === 'OPEN' && (
+              <Button size="xs" square className={barButton} onClick={() => setPeriodStatus('REVIEW')} disabled={changingPeriod}><ScanSearch className="h-3.5 w-3.5" /> Bắt đầu đối soát</Button>
+            )}
+            {canLock && periodStatus === 'REVIEW' && (
+              <Button size="xs" square className={barButton} onClick={() => setPeriodStatus('LOCKED')} disabled={changingPeriod || exceptions > 0}><Lock className="h-3.5 w-3.5" /> Khóa kỳ công</Button>
+            )}
+            {canLock && periodStatus === 'LOCKED' && !payrollClosed && (
+              <Button size="xs" square variant="outline" className={barButton} onClick={() => setPeriodStatus('OPEN')} disabled={changingPeriod}><Unlock className="h-3.5 w-3.5" /> Mở lại kỳ</Button>
+            )}
+            {periodStatus === 'LOCKED' && payrollClosed && (
+              <span className="inline-flex h-8 items-center gap-1.5 bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <Lock className="h-3.5 w-3.5" /> Kỳ lương đã khoá
+              </span>
+            )}
+            {warnings.length > 0 && (
+              <Button size="xs" square variant="outline" className={barButton} onClick={() => setWarningsOpen(true)}>
+                <TriangleAlert className="h-3.5 w-3.5 text-amber-500" /> Cảnh báo
+                <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">{warnings.length}</span>
+              </Button>
+            )}
+            {canEdit && missingCheckout.length > 0 && (
+              <Button size="xs" square variant="outline" className={barButton} onClick={() => setCheckoutOpen(true)}>
+                <LogOut className="h-3.5 w-3.5" /> Ghi giờ ra ({missingCheckout.length})
+              </Button>
+            )}
+            <div className="relative w-full sm:w-44">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-600" />
+              <input
+                value={personFilter}
+                onChange={(event) => { setPersonFilter(event.target.value); setPage(0); }}
+                placeholder="Lọc nhân viên…"
+                aria-label="Lọc theo tên nhân viên"
+                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+              />
+            </div>
+            <div className="w-full sm:w-48">
               <Dropdown
+                compact
                 aria-label="Lọc theo phòng ban"
                 value={unitFilter}
                 searchable
@@ -909,19 +891,29 @@ export function AdminTimesheet() {
                 onChange={(value) => { setUnitFilter(value); setPage(0); }}
               />
             </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-              <input
-                value={personFilter}
-                onChange={(event) => { setPersonFilter(event.target.value); setPage(0); }}
-                placeholder="Lọc theo tên nhân viên…"
-                aria-label="Lọc theo tên nhân viên"
-                className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
-              />
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">{filtered.length}/{rows.length} nhân sự</span>
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <MonthNav value={monthStart} onChange={(value) => { setMonthStart(value); setPage(0); setTodayOnly(false); }} compact square />
+              <Button
+                size="xs"
+                square
+                variant={todayOnly ? 'primary' : 'outline'}
+                className={barButton}
+                onClick={showToday}
+                aria-pressed={todayOnly}
+                title={todayOnly ? 'Bấm để xem lại cả tháng' : `Chỉ xem cột của hôm nay (${todayLabel})`}
+              >
+                <CalendarDays className="h-3.5 w-3.5" /> Hôm nay
+              </Button>
+              <Button size="xs" square variant="outline" className={barButton} onClick={handleExport} disabled={exporting || rows.length === 0 || periodStatus !== 'LOCKED'} title={periodStatus !== 'LOCKED' ? 'Khóa kỳ công trước khi xuất bản chính thức' : undefined}>
+                <FileSpreadsheet className="h-3.5 w-3.5" /> {exporting ? 'Đang xuất…' : 'Xuất Excel'}
+              </Button>
+              <Button size="xs" square variant="outline" className={barButton} onClick={() => void handlePrint()} disabled={rows.length === 0}>
+                <Printer className="h-3.5 w-3.5" /> In
+              </Button>
+              <ZoomControl zoom={zoom} onChange={setZoom} square />
+              <FullscreenToggle full={full} onToggle={() => setFull((value) => !value)} square />
             </div>
-            <span className="ml-auto text-xs font-semibold text-slate-600 dark:text-slate-400">{filtered.length}/{rows.length} nhân sự</span>
-            <ZoomControl zoom={zoom} onChange={setZoom} />
-            <FullscreenToggle full={full} onToggle={() => setFull((value) => !value)} />
           </div>
 
           {rows.length === 0 ? (
@@ -931,73 +923,76 @@ export function AdminTimesheet() {
             />
           ) : (
             <div className={full ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>
-              <ScrollArrows edge={edge} onScroll={scrollColumns} stickyWidth={150 * zoom} />
+              <ScrollArrows edge={edge} onScroll={scrollColumns} stickyWidth={STICKY_TOTAL * zoom} />
               <div ref={scrollRef} onScroll={updateEdge} className={scrollAreaClass(full)}>
                 <table style={{ zoom }} className="w-full whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
                   <thead>
-                    <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black text-[#5c0f16] dark:text-[#fde8ea]">
-                      <th className="sticky left-0 top-0 z-30 w-[150px] min-w-[150px] max-w-[150px] bg-[#fdf2f4] dark:bg-[#201114] px-2.5 py-1.5 text-left border-r-2 border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">Nhân sự</th>
-                      {visibleDays.map((i) => {
-                        const isToday = i === todayIdx;
-                        const isWk = weekendFlags[i];
-                        const colTone = isToday
-                          ? 'bg-[#bf1f2b] text-white font-black'
-                          : isWk
-                            ? 'bg-[#fae6e9] dark:bg-[#2a1418] text-[#85141d] dark:text-[#f39aa1] font-bold'
-                            : 'bg-[#fdf2f4] dark:bg-[#201114] text-[#5c0f16] dark:text-[#fde8ea] font-bold';
-                        return (
-                          <th
-                            key={i}
-                            className={`${thBase} ${colTone} w-7 min-w-[1.75rem] px-0 py-1 text-center text-[11px] font-black`}
-                            title={isToday ? `Hôm nay — ${todayLabel}` : undefined}
-                          >
-                            {i + 1}
-                          </th>
-                        );
-                      })}
-                      <th className={`${thBase} min-w-[38px] max-w-[48px] px-1 py-1 text-center`}><div className="min-w-[36px] text-center line-clamp-1">Công</div></th>
-                      <th className={`${thBase} min-w-[38px] max-w-[48px] px-1 py-1 text-center`}><div className="min-w-[36px] text-center line-clamp-1">Giờ</div></th>
-                      <th className={`${thBase} min-w-[38px] max-w-[48px] px-1 py-1 text-center`}><div className="min-w-[36px] text-center line-clamp-1">Phép</div></th>
-                      <th className={`${thBase} min-w-[38px] max-w-[48px] px-1 py-1 text-center`}><div className="min-w-[36px] text-center line-clamp-1">Việc</div></th>
-                      {metrics && PAYROLL_COLUMNS.map((column) => (
-                        <th key={column.key} title={column.title} className={`${thBase} min-w-[44px] px-1 py-1 text-center`}>
-                          <div className="min-w-[40px] text-center">{column.label}</div>
+                    <tr ref={setHeadRow} className="bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-900 dark:text-slate-100">
+                      <th rowSpan={2} className={`${thBase} top-0 left-0 z-30 w-[40px] min-w-[40px] px-1 text-center`}>STT</th>
+                      <th rowSpan={2} className={`${thBase} top-0 left-[40px] z-30 w-[180px] min-w-[180px] px-2 text-left border-r-2 border-r-slate-400 dark:border-r-slate-600`}>Tên nhân viên</th>
+                      {visibleDays.map((i) => (
+                        <th
+                          key={i}
+                          className={`${thBase} top-0 h-[26px] w-[48px] min-w-[48px] px-0 py-0 text-center text-[11px] ${i === todayIdx ? '!bg-slate-800 !text-white' : weekendFlags[i] ? '!bg-slate-200 dark:!bg-slate-700' : ''}`}
+                          title={i === todayIdx ? `Hôm nay — ${todayLabel}` : undefined}
+                        >
+                          {i + 1}
                         </th>
+                      ))}
+                      <th colSpan={2} className={`${thBase} top-0 h-[26px] px-1 py-0 text-center !whitespace-nowrap`}>Giờ công</th>
+                      <th colSpan={2} className={`${thBase} top-0 h-[26px] px-1 py-0 text-center !whitespace-nowrap`}>Ngày công</th>
+                      <th colSpan={3} className={`${thBase} top-0 h-[26px] px-1 py-0 text-center !whitespace-nowrap`}>Giờ làm thêm</th>
+                      {['Nghỉ phép', 'Nghỉ lễ', 'Nghỉ KL', 'Công tính lương TG'].map((label) => (
+                        <th key={label} rowSpan={2} className={`${thBase} top-0 min-w-[56px] max-w-[64px] px-1 py-0 text-center !text-[11px]`}>{label}</th>
+                      ))}
+                    </tr>
+                    <tr className="bg-slate-100 dark:bg-slate-800 text-[11px] font-black text-slate-900 dark:text-slate-100">
+                      {visibleDays.map((i) => (
+                        <th
+                          key={i}
+                          style={{ top: headTop }}
+                          className={`${thBase} h-[24px] w-[48px] min-w-[48px] px-0 py-0 text-center text-[11px] ${i === todayIdx ? '!bg-slate-800 !text-white' : weekendFlags[i] ? '!bg-slate-200 dark:!bg-slate-700' : ''}`}
+                        >
+                          {WEEKDAY_SHORT[dayDate(i).getDay()]}
+                        </th>
+                      ))}
+                      {['NT', 'CN', 'NT', 'CN', 'NT', 'CN', 'Lễ'].map((label, k) => (
+                        <th key={k} style={{ top: headTop }} className={`${thBase} h-[24px] min-w-[34px] px-1 py-0 text-center text-[11px]`}>{label}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-300 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                    {pageRows.map((r) => (
-                      <TimesheetRow
-                        key={r.profile.id}
-                        row={r}
-                        showMetrics={!!metrics}
-                        visibleDays={visibleDays}
-                        weekendFlags={weekendFlags}
-                        holidayFlags={holidayFlags}
-                        todayIdx={todayIdx}
-                        pastDays={pastDays}
-                        standardHours={standardHoursPerDay}
-                        canEdit={canEdit}
-                        canManage={canManage}
-                        onEditCell={onEditCell}
-                      />
+                    {pageRows.map((r, idx) => (
+                      <Fragment key={r.profile.id}>
+                        {(idx === 0 || pageRows[idx - 1].unitName !== r.unitName) && (
+                          <tr className="bg-slate-100 dark:bg-slate-800">
+                            <td colSpan={2} className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 px-2 py-1.5 text-left text-xs font-black text-slate-900 dark:text-slate-100">{r.unitName}</td>
+                            <td colSpan={visibleDays.length + SUM_COLUMNS} className="bg-slate-100 dark:bg-slate-800" />
+                          </tr>
+                        )}
+                        <TimesheetRow
+                          row={r}
+                          index={currentPage * PAGE_SIZE + idx + 1}
+                          visibleDays={visibleDays}
+                          weekendFlags={weekendFlags}
+                          holidayFlags={holidayFlags}
+                          todayIdx={todayIdx}
+                          pastDays={todayIdx >= 0 ? todayIdx : monthStart < now ? daysInMonth : 0}
+                          canEdit={canEdit}
+                          canManage={canManage}
+                          onEditCell={onEditCell}
+                        />
+                      </Fragment>
                     ))}
                   </tbody>
                   <tfoot className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-100 border-t-2 border-slate-400 dark:border-slate-600 shadow-[0_-3px_6px_rgba(0,0,0,0.06)] dark:shadow-[0_-3px_6px_rgba(0,0,0,0.4)]">
                     <tr>
-                      <td className="sticky left-0 z-10 w-[150px] min-w-[150px] max-w-[150px] bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 text-left text-xs font-black uppercase tracking-wider border-r-2 border-slate-400 dark:border-slate-600 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569]">
+                      <td colSpan={2} className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 text-left text-xs font-black uppercase tracking-wider border-r-2 border-slate-400 dark:border-slate-600 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569]">
                         Tổng ({filtered.length} người)
                       </td>
                       <td colSpan={visibleDays.length} className="bg-slate-100 dark:bg-slate-900 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569]" />
-                      <td className={`${tfBase} px-1 py-1.5 text-center font-black text-xs text-slate-900 dark:text-slate-100`}>{totals.workDays}</td>
-                      <td className={`${tfBase} px-1 py-1.5 text-center font-black text-xs text-slate-900 dark:text-slate-100`}>{totals.totalHours}</td>
-                      <td className={`${tfBase} px-1 py-1.5 text-center font-black text-xs text-violet-700 dark:text-violet-400`}>{totals.leaveDays || '—'}</td>
-                      <td className={`${tfBase} px-1.5 py-1.5 text-center font-black text-xs text-slate-900 dark:text-slate-100`}>{totals.asgTotal > 0 ? `${totals.asgDone}/${totals.asgTotal}` : '—'}</td>
-                      {metrics && PAYROLL_COLUMNS.map((column) => (
-                        <td key={column.key} className={`${tfBase} px-1 py-1.5 text-center font-black text-xs text-slate-900 dark:text-slate-100`}>
-                          {metricText(filtered.reduce((sum, row) => sum + (row.metrics?.[column.key] ?? 0), 0))}
-                        </td>
+                      {totals.map((value, k) => (
+                        <td key={k} className={`${tfBase} px-1 py-1.5 text-center font-black text-xs text-slate-900 dark:text-slate-100`}>{num1(value)}</td>
                       ))}
                     </tr>
                   </tfoot>
@@ -1007,14 +1002,9 @@ export function AdminTimesheet() {
           )}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 no-print">
-            <span className="flex items-center gap-1.5"><span className="flex h-4 items-center justify-center bg-emerald-300 px-1 text-[11px] font-black text-emerald-950">17:30</span> đủ công</span>
-            <span className="flex items-center gap-1.5"><span className="flex h-4 items-center justify-center bg-yellow-300 px-1 text-[11px] font-black text-yellow-950">15:00</span> chưa đủ giờ</span>
-            <span className="flex items-center gap-1.5"><span className="h-4 w-4 bg-red-300" /> vắng</span>
-            <span className="flex items-center gap-1.5"><span className="flex h-4 items-center justify-center bg-slate-300 dark:bg-slate-700 px-1 text-[11px] font-black text-slate-800 dark:text-slate-200">17:30</span> checkout nhưng chưa check-in</span>
-            <span className="flex items-center gap-1.5"><span className="flex h-4 items-center justify-center bg-orange-400 px-1 text-[11px] font-black text-orange-950">08:00</span> chỉ có giờ vào</span>
-            <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center bg-violet-100 text-[11px] font-black text-violet-800">P</span> nghỉ phép</span>
-            <span className="flex items-center gap-1.5"><span className="h-4 w-4 border border-slate-300 bg-slate-100 dark:bg-slate-800" /> cuối tuần</span>
-            {metrics && <span className="text-slate-600 dark:text-slate-400">Các cột từ “OT thường” đến “Lễ” là số sẽ tự điền sang bảng lương khi khoá kỳ công.</span>}
+            <span className="flex items-center gap-1.5"><span className="h-4 w-4 border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/40" /> có công (1 · 0,5)</span><span className="flex items-center gap-1.5"><span className="h-4 w-4 border border-amber-200 bg-amber-50 dark:bg-amber-900/40" /> đi muộn</span>
+            <span><b>P</b> nghỉ phép</span><span><b>P/2</b> phép nửa ngày</span><span><b>KL</b> không lương</span><span><b>KL/2</b> không lương nửa ngày</span><span><b>NL</b> nghỉ lễ</span>
+            <span className="flex items-center gap-1.5"><span className="h-4 w-4 border border-slate-400 bg-slate-200 dark:bg-slate-800" /> cuối tuần</span>
           </div>
           <Pagination page={currentPage + 1} total={filtered.length} size={PAGE_SIZE} noun="người" setPage={(value) => setPage(value - 1)} />
         </TableShell>
@@ -1024,20 +1014,20 @@ export function AdminTimesheet() {
         square
         open={!!edit}
         onClose={() => { if (!savingEdit) setEdit(null); }}
-        title={edit ? `${viewOnly ? 'Xem chi tiết chấm công' : 'Sửa chấm công'} — ${edit.profile.name} · ${edit.date.slice(8, 10)}/${edit.date.slice(5, 7)}/${edit.date.slice(0, 4)}` : ''}
+        title={edit ? `${canEdit ? 'Sửa chấm công' : 'Chi tiết chấm công'} — ${edit.profile.name} · ${edit.date.slice(8, 10)}/${edit.date.slice(5, 7)}/${edit.date.slice(0, 4)}` : ''}
         size="md"
       >
         {edit && (
-          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!viewOnly) void saveEdit(); }}>
+          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (canEdit) void saveEdit(); }}>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Giờ vào" type="time" required value={edit.checkIn} className="!rounded-none" disabled={viewOnly}
+              <Input label="Giờ vào" type="time" required value={edit.checkIn} className="" disabled={!canEdit}
                 onChange={(event) => setEdit({ ...edit, checkIn: event.target.value })} />
-              <Input label="Giờ ra" type="time" required value={edit.checkOut} className="!rounded-none" disabled={viewOnly}
+              <Input label="Giờ ra" type="time" required value={edit.checkOut} className="" disabled={!canEdit}
                 onChange={(event) => setEdit({ ...edit, checkOut: event.target.value })} />
             </div>
-            {!viewOnly ? (
+            {canEdit ? (
               <>
-                <Textarea className="!rounded-none" label="Lý do sửa" required rows={3} value={edit.reason}
+                <Textarea className="" label="Lý do sửa" required rows={3} value={edit.reason}
                   placeholder="Ví dụ: máy chấm công lỗi, quên check-in…"
                   onChange={(event) => setEdit({ ...edit, reason: event.target.value })}
                   error={edit.reason && edit.reason.trim().length < 3 ? 'Ít nhất 3 ký tự.' : undefined} />
@@ -1055,6 +1045,17 @@ export function AdminTimesheet() {
             )}
           </form>
         )}
+      </Modal>
+
+      <Modal square open={checkoutOpen} onClose={() => { if (!savingEdit) setCheckoutOpen(false); }} title={`Ghi giờ ra (${missingCheckout.length})`} size="sm">
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void saveCheckouts(); }}>
+          <Input label="Giờ ra" type="time" required value={checkoutClock} className=""
+            onChange={(event) => setCheckoutClock(event.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setCheckoutOpen(false)} disabled={savingEdit}>Huỷ</Button>
+            <Button type="submit" disabled={savingEdit || !checkoutClock}>{savingEdit ? 'Đang ghi…' : 'Ghi giờ ra'}</Button>
+          </div>
+        </form>
       </Modal>
 
       <Modal square open={warningsOpen} onClose={() => setWarningsOpen(false)} title={`${warnings.length} cảnh báo cần xem lại`} size="lg">

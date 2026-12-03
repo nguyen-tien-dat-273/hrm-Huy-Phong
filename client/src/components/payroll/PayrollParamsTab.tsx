@@ -344,7 +344,7 @@ export function PayrollParamsTab({
           />
         )}
         {sorted.length === 0 && !newVersion && (
-          <Card className="!rounded-none">
+          <Card className="">
             <CardContent className="space-y-3 py-10 text-center">
               <Table2 className="mx-auto h-10 w-10 text-slate-600" />
               <p className="text-sm text-slate-600">Chưa có bộ tham số lương nào.</p>
@@ -369,7 +369,7 @@ export function PayrollParamsTab({
         ))}
         {canManage && !newVersion && (
           <button type="button" onClick={startNew}
-            className="flex w-full flex-col items-center justify-center gap-1 rounded-none border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/40 py-8 text-sm font-semibold text-slate-600 dark:text-slate-400 transition hover:border-indigo-400 hover:text-indigo-600">
+            className="flex w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/40 py-8 text-sm font-semibold text-slate-600 dark:text-slate-400 transition hover:border-indigo-400 hover:text-indigo-600">
             <Plus className="h-6 w-6" /> Thêm bộ
           </button>
         )}
@@ -403,7 +403,7 @@ export function PayrollParamsTab({
           Từ {monthLabel(draft.effectiveFrom)}{draft.label ? ` · ${draft.label}` : ''}
         </p>
         {locked && (
-          <span className="inline-flex items-center gap-1.5 rounded-none bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5 rounded bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <Lock className="h-3.5 w-3.5" /> Đã dùng cho kỳ chốt — chỉ xem
           </span>
         )}
@@ -419,7 +419,7 @@ export function PayrollParamsTab({
               onChange={(event) => setTableQuery(event.target.value)}
               placeholder="Tìm bảng hoặc tham số…"
               aria-label="Tìm bảng tham số"
-              className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
             />
           </div>
           {!readOnly && (
@@ -448,10 +448,10 @@ export function PayrollParamsTab({
       )}
 
       {draft.tables.length === 0 && (
-        <Card className="!rounded-none"><CardContent className="py-10 text-center text-sm text-slate-600">Bộ này chưa có bảng nào.</CardContent></Card>
+        <Card className=""><CardContent className="py-10 text-center text-sm text-slate-600">Bộ này chưa có bảng nào.</CardContent></Card>
       )}
       {draft.tables.length > 0 && visibleTables.length === 0 && (
-        <Card className="!rounded-none"><CardContent className="py-10 text-center text-sm text-slate-600">Không có bảng nào khớp “{tableQuery.trim()}”.</CardContent></Card>
+        <Card className=""><CardContent className="py-10 text-center text-sm text-slate-600">Không có bảng nào khớp “{tableQuery.trim()}”.</CardContent></Card>
       )}
       <div className="space-y-4">
         {visibleTables.map((table) => (table.kind === 'LIST' ? (
@@ -488,11 +488,11 @@ export function PayrollParamsTab({
         size="md"
       >
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); createTable(); }} noValidate>
-          <Input className="!rounded-none" label="Tên bảng" required autoFocus value={createForm.name}
+          <Input className="" label="Tên bảng" required autoFocus value={createForm.name}
             placeholder={creating === 'TIER' ? 'VD: Biểu thuế lũy tiến' : 'VD: Bảo hiểm'}
             error={createError ?? undefined}
             onChange={(event) => { setCreateError(null); setCreateForm({ ...createForm, name: event.target.value }); }} />
-          <Input className="!rounded-none" label="Ghi chú" value={createForm.note} placeholder="Không bắt buộc"
+          <Input className="" label="Ghi chú" value={createForm.note} placeholder="Không bắt buộc"
             onChange={(event) => setCreateForm({ ...createForm, note: event.target.value })} />
           {creating === 'TIER' && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -507,7 +507,7 @@ export function PayrollParamsTab({
                   onChange={(value) => setCreateForm({ ...createForm, unit: value as ParamUnit })} />
               )}
               <div className="sm:col-span-2">
-                <Input className="!rounded-none" label="Giá trị đưa vào tra" value={createForm.inputLabel}
+                <Input className="" label="Giá trị đưa vào tra" value={createForm.inputLabel}
                   placeholder={createForm.mode === 'PROGRESSIVE' ? 'VD: Thu nhập tính thuế' : 'VD: Tỷ lệ đạt doanh số (%)'}
                   onChange={(event) => setCreateForm({ ...createForm, inputLabel: event.target.value })} />
               </div>
@@ -634,7 +634,7 @@ function VersionCard({
   const [editGeneral, setEditGeneral] = useState(isNew);
   const editing = editHead || editGeneral;
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
-  const pencil = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-400';
+  const pencil = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-400';
   const floorComponent = data.components.find((component) => component.code === form.floorComponentCode)?.name;
   const floorParam = paramsOf(version).find((param) => param.code === form.floorParamCode)?.name;
   const summary = [
@@ -651,17 +651,17 @@ function VersionCard({
       tabIndex={editing ? undefined : 0}
       onClick={editing || isNew ? undefined : onOpen}
       onKeyDown={editing || isNew ? undefined : (event) => { if (event.key === 'Enter') onOpen(); }}
-      className={`space-y-3 rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm ${editing || isNew ? '' : 'cursor-pointer transition hover:border-indigo-300 dark:hover:border-slate-700 hover:shadow-md'}`}
+      className={`space-y-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm ${editing || isNew ? '' : 'cursor-pointer transition hover:border-indigo-300 dark:hover:border-slate-700 hover:shadow-md'}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onClick={editHead ? stop : undefined}>
         {editHead ? (
           <>
             <div className="w-56">
-              <Input className="!rounded-none" aria-label="Tên bộ" autoFocus value={form.label ?? ''} disabled={!canManage}
+              <Input className="" aria-label="Tên bộ" autoFocus value={form.label ?? ''} disabled={!canManage}
                 onChange={(event) => set({ label: event.target.value })} placeholder="Tên bộ, VD: Chính sách 2026" />
             </div>
             <div className="w-44">
-              <Input className="!rounded-none"
+              <Input className=""
                 aria-label="Áp dụng từ tháng"
                 type="month"
                 value={form.effectiveFrom.slice(0, 7)}
@@ -699,13 +699,13 @@ function VersionCard({
         {canManage && !isNew && canDelete && !locked && (
           <button type="button" aria-label="Xoá bộ" title="Xoá bộ"
             onClick={(event) => { stop(event); void remove(); }}
-            className="ml-auto flex h-8 w-8 items-center justify-center rounded-none text-slate-600 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/40">
+            className="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/40">
             <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5" onClick={editGeneral ? stop : undefined}>
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5" onClick={editGeneral ? stop : undefined}>
         {editGeneral ? (
           <div className="flex flex-wrap items-end gap-x-3 gap-y-3">
             <div className="w-32">
@@ -826,10 +826,10 @@ function ListTableEditor({
     params: [...table.params, { code: '', name: '', type: 'MONEY', unit: 'VND', value: 0, note: null }],
   });
 
-  const cell = 'h-9 w-full rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-600 px-2.5 text-sm outline-none transition hover:border-slate-400 dark:hover:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50 dark:disabled:bg-slate-900/50 disabled:text-slate-600 dark:disabled:text-slate-400';
+  const cell = 'h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-600 px-2.5 text-sm outline-none transition hover:border-slate-400 dark:hover:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50 dark:disabled:bg-slate-900/50 disabled:text-slate-600 dark:disabled:text-slate-400';
 
   return (
-    <Card className="!rounded-none border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+    <Card className=" border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
       <CardContent className="space-y-4 py-4">
         <TableHeading
           name={table.name}
@@ -890,7 +890,7 @@ function ListTableEditor({
                         {!readOnly && !param.name.trim() && !param.code && !rowLocked ? (
                           <button type="button" aria-label="Bỏ dòng trống" title="Bỏ dòng trống"
                             onClick={() => onChange({ params: table.params.filter((_, i) => i !== index) })}
-                            className="flex h-9 w-9 items-center justify-center rounded-none text-slate-600 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-800">
+                            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-800">
                             <X className="h-4 w-4" />
                           </button>
                         ) : !readOnly && (
@@ -898,7 +898,7 @@ function ListTableEditor({
                             aria-label={`${rowLocked ? 'Mở khoá' : 'Khoá'} ${param.name || 'tham số'}`}
                             title={rowLocked ? 'Mở khoá tham số' : 'Khoá tham số — giữ nguyên số, không gợi ý ở công thức mới'}
                             onClick={() => setParam(index, { locked: !rowLocked })}
-                            className={`flex h-9 w-9 items-center justify-center rounded-none transition ${rowLocked ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-slate-600 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+                            className={`flex h-9 w-9 items-center justify-center rounded-md transition ${rowLocked ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-slate-600 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
                             {rowLocked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
                           </button>
                         )}
@@ -942,7 +942,7 @@ function TierTableEditor({
   const moneyLevel = !progressive && isMoneyUnit(table.unit);
 
   return (
-    <Card className="!rounded-none">
+    <Card className="">
       <CardContent className="space-y-4 py-4">
         <TableHeading
           name={table.name}
@@ -964,7 +964,7 @@ function TierTableEditor({
               onChange={(value) => onChange({ mode: value as TierParamTable['mode'], ...(value === 'PROGRESSIVE' ? { unit: '%' as ParamUnit } : {}) })} />
           </div>
           <div className="min-w-[12rem] flex-1">
-            <Input className="!rounded-none" label="Giá trị đưa vào tra" value={table.inputLabel ?? ''} disabled={readOnly}
+            <Input className="" label="Giá trị đưa vào tra" value={table.inputLabel ?? ''} disabled={readOnly}
               onChange={(event) => onChange({ inputLabel: event.target.value || null })}
               placeholder={progressive ? 'VD: Thu nhập tính thuế' : 'VD: Tỷ lệ đạt doanh số (%)'} />
           </div>
@@ -977,7 +977,7 @@ function TierTableEditor({
         </div>
         <table className="w-full max-w-xl text-sm border-collapse">
           <thead>
-            <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+            <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
               <th className="pb-2 pr-3">{progressive ? 'Từ (≥)' : 'Từ ngưỡng (≥)'}</th>
               <th className="pb-2 pr-3 text-right">{progressive ? 'Tỷ lệ (%)' : `Mức (${PARAM_UNIT_LABEL[table.unit]})`}</th>
               <th className="w-10" />
@@ -997,7 +997,7 @@ function TierTableEditor({
                 <td className="py-1 text-right">
                   {!readOnly && table.rows.length > 1 && (
                     <button type="button" aria-label={`Bỏ bậc ${index + 1}`} onClick={() => onChange({ rows: table.rows.filter((_, i) => i !== index) })}
-                      className="flex h-9 w-9 items-center justify-center rounded-none text-slate-600 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/40">
+                      className="flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/40">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   )}
@@ -1041,15 +1041,15 @@ function TableHeading({
 }) {
   const [editing, setEditing] = useState(() => !name.trim());
   const showEditor = !readOnly && (editing || !!error);
-  const iconButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-none transition';
+  const iconButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition';
   return (
     <div className="flex items-start gap-3">
       {showEditor ? (
         <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <Input className="!rounded-none" label="Tên bảng" autoFocus value={name} error={error} placeholder={placeholder}
+          <Input className="" label="Tên bảng" autoFocus value={name} error={error} placeholder={placeholder}
             onChange={(event) => onName(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter' && name.trim()) setEditing(false); }} />
-          <Input className="!rounded-none" label="Ghi chú" value={note ?? ''} placeholder="Không bắt buộc"
+          <Input className="" label="Ghi chú" value={note ?? ''} placeholder="Không bắt buộc"
             onChange={(event) => onNote(event.target.value || null)}
             onKeyDown={(event) => { if (event.key === 'Enter' && name.trim()) setEditing(false); }} />
         </div>
@@ -1111,7 +1111,7 @@ function NumberField({
     setText((current) => (Number(current) === value && current.trim() !== '' ? current : Number.isFinite(value) ? String(value) : ''));
   }, [value]);
   return (
-    <Input className="!rounded-none"
+    <Input className=""
       label={label}
       required={required}
       type="number"

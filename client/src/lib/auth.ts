@@ -26,6 +26,9 @@ function profileFromRow(row: Record<string, unknown>): Profile {
     access_role_code: (row.access_role_code as string | null) ?? null,
     department: (row.department as string | null) ?? null,
     employee_code: (row.employee_code as string | null) ?? null,
+    id_number: (row.id_number as string | null) ?? null,
+    contract_type: (row.contract_type as string | null) ?? null,
+    sort_order: row.sort_order == null ? null : Number(row.sort_order),
     unit_id: (row.unit_id as string | null) ?? null,
     position_id: (row.position_id as string | null) ?? null,
     manager_id: (row.manager_id as string | null) ?? null,
@@ -395,7 +398,7 @@ export async function adminDeleteUser(userId: string): Promise<{ error?: string;
 /** Cập nhật hồ sơ (không đụng tới mật khẩu) — đi thẳng qua RLS. */
 export async function updateProfile(
   id: string,
-  updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'training_audience'>>,
+  updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'id_number' | 'contract_type' | 'sort_order' | 'training_audience'>>,
 ): Promise<{ error?: string }> {
   let { error } = await supabase.from('profiles').update(updates).eq('id', id);
   // Frontend có thể được deploy trước migration vai trò mở rộng. Trong thời

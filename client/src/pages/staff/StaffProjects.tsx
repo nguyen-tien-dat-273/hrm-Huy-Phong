@@ -128,7 +128,7 @@ const result = projectList.map((project) => {
         <Card hover key={project.id} className="p-5 group">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-none bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center transition-colors group-hover:bg-indigo-100">
+              <div className="w-11 h-11 rounded-md bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center transition-colors group-hover:bg-indigo-100">
                 <Briefcase className="w-5.5 h-5.5" />
               </div>
               <div>
@@ -168,7 +168,7 @@ const result = projectList.map((project) => {
 
             <Link
               to={`/staff/kanban?project=${encodeURIComponent(project.id)}`}
-              className="ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-none bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700"
+              className="ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700"
             >
               <KanbanSquare className="w-4 h-4" /> Kanban
             </Link>
@@ -177,13 +177,13 @@ const result = projectList.map((project) => {
                 trong hộp thoại ngay từ thẻ. */}
             <button
               onClick={() => setDetailProject(project)}
-              className="ml-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-none border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+              className="ml-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
             >
               <ExternalLink className="w-4 h-4" /> Chi tiết
             </button>
             <button
               onClick={() => setDocsProject({ id: project.id, name: project.name })}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-none border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
             >
               <FileText className="w-4 h-4" />
               Tài liệu
@@ -204,7 +204,7 @@ const result = projectList.map((project) => {
           const done = projectTasks.filter((task) => task.status === 'done').length;
           const memberNames = new Map((row?.members ?? []).map((member) => [member.user_id, member.profile?.name || 'Thành viên']));
           return <div className="space-y-4">
-            <section className="rounded-none bg-indigo-50/70 p-4">
+            <section className="rounded-lg bg-indigo-50/70 p-4">
               <h3 className="text-sm font-bold text-slate-800">Giới thiệu dự án</h3>
               <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{detailProject.description || 'Dự án chưa có phần giới thiệu.'}</p>
               <p className="mt-3 text-xs text-slate-600">{formatDate(detailProject.start_date)} → {formatDate(detailProject.end_date)} · Vai trò của bạn: {row?.role || 'Thành viên'}</p>
@@ -214,22 +214,22 @@ const result = projectList.map((project) => {
             </section>
             <Link
               to={`/staff/kanban?project=${encodeURIComponent(detailProject.id)}`}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-none bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700"
             >
               <KanbanSquare className="h-4 w-4" /> Mở Kanban dự án
             </Link>
-            <div className="rounded-none bg-slate-50 p-3 text-sm text-slate-700">Tiến độ: {done}/{projectTasks.length} nhiệm vụ hoàn thành ({projectTasks.length ? Math.round(done * 100 / projectTasks.length) : 0}%)</div>
+            <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Tiến độ: {done}/{projectTasks.length} nhiệm vụ hoàn thành ({projectTasks.length ? Math.round(done * 100 / projectTasks.length) : 0}%)</div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800"><KanbanSquare className="h-4 w-4 text-emerald-600" />Kanban công việc của dự án</h3>
             <div className="flex snap-x gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-2 xl:grid-cols-4">
               {KANBAN_COLUMNS.map((column) => {
                 const columnTasks = projectTasks.filter((task) => task.status === column.value);
-                return <section key={column.value} className="w-[78vw] shrink-0 snap-start rounded-none border border-slate-200 bg-slate-50 p-3 md:w-auto">
+                return <section key={column.value} className="w-[78vw] shrink-0 snap-start rounded-lg border border-slate-200 bg-slate-50 p-3 md:w-auto">
                   <div className={`mb-3 flex items-center justify-between border-t-4 ${column.accent} rounded-t-none pt-2`}>
                     <h4 className="text-xs font-bold text-slate-700">{column.label}</h4>
                     <Badge className="bg-white text-slate-600">{columnTasks.length}</Badge>
                   </div>
                   <div className="max-h-72 space-y-2 overflow-y-auto">
-                    {columnTasks.map((task) => <article key={task.id} className="rounded-none border border-slate-200 bg-white p-3 shadow-sm">
+                    {columnTasks.map((task) => <article key={task.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
                       <p className="text-sm font-semibold text-slate-800">{task.title}</p>
                       {task.description && <p className="mt-1 line-clamp-2 text-xs text-slate-600">{task.description}</p>}
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">

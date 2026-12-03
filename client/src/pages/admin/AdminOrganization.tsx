@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Building2, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, Network, Pencil, Plus,
+  Building2, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, Pencil, Plus,
   Search, ShieldCheck, Trash2, UserCog, UserMinus, UsersRound, X,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -113,7 +113,6 @@ export function AdminOrganization() {
   const [unitScope, setUnitScope] = useState<'all' | 'attention'>('all');
   /** An don vi da ngung hoat dong khoi so do. Mac dinh HIEN, vi giau di mot don
       vi vua bam xoa se lam nguoi dung tuong no da mat han. */
-  const [hideInactive, setHideInactive] = useState(false);
   const [unitView, setUnitView] = useState<UnitView>('chart');
   /** Tab Vị trí cũng có hai kiểu xem: tuyến báo cáo, hoặc danh sách phẳng. */
   const [positionView, setPositionView] = useState<UnitView>('chart');
@@ -269,12 +268,29 @@ export function AdminOrganization() {
       group.push(unit);
       children.set(parentId, group);
     });
-    children.forEach((group) => group.sort((a, b) => a.name.localeCompare(b.name, 'vi')));
+    // Thứ tự khai ở đơn vị (như bảng lương) trước, cùng thứ tự thì theo tên.
+    children.forEach((group) => group.sort((a, b) => (a.sort_order ?? 9999) - (b.sort_order ?? 9999) || a.name.localeCompare(b.name, 'vi')));
     return children;
   }, [units, unitById]);
+  /**
+   * Don vi ngung hoat dong va toan bo con chau cua no: khong ve trong so do,
+   * danh sach hay bo dem. Nhan su / vi tri con gan vao do van hien o tab Vi
+   * tri va Phan cong de con cho chuyen di.
+   */
+  const hiddenUnitIds = useMemo(() => {
+    const hidden = new Set<string>();
+    const walk = (unit: OrganizationUnit, parentHidden: boolean) => {
+      const isHidden = parentHidden || !unit.is_active;
+      if (isHidden) hidden.add(unit.id);
+      (childUnitsByParent.get(unit.id) || []).forEach((child) => walk(child, isHidden));
+    };
+    (childUnitsByParent.get(null) || []).forEach((unit) => walk(unit, false));
+    return hidden;
+  }, [childUnitsByParent]);
+  const visibleChildren = (unitId: string) => (childUnitsByParent.get(unitId) || []).filter((unit) => !hiddenUnitIds.has(unit.id));
   const attentionUnitIds = useMemo(() => new Set(units
-    .filter((unit) => !unit.manager_id || !unit.is_active || (positionCountByUnit.get(unit.id) || 0) === 0)
-    .map((unit) => unit.id)), [units, positionCountByUnit]);
+    .filter((unit) => !hiddenUnitIds.has(unit.id) && (!unit.manager_id || (positionCountByUnit.get(unit.id) || 0) === 0))
+    .map((unit) => unit.id)), [units, positionCountByUnit, hiddenUnitIds]);
 
   /**
    * Doanh nghiệp = đơn vị ở cấp gốc.
@@ -292,7 +308,10 @@ export function AdminOrganization() {
    * tuong cong ty co ba phap nhan. Nhung cung khong loc bo chung di: an mot
    * don vi khoi man hinh duy nhat quan ly no thi khong con duong nao sua.
    */
-  const rootUnits = useMemo(() => childUnitsByParent.get(null) || [], [childUnitsByParent]);
+  const rootUnits = useMemo(
+    () => (childUnitsByParent.get(null) || []).filter((unit) => !hiddenUnitIds.has(unit.id)),
+    [childUnitsByParent, hiddenUnitIds],
+  );
 
   const companies = useMemo(
     () => rootUnits.filter((unit) => unit.unit_type === 'company' || unit.unit_type === 'group'),
@@ -359,7 +378,7 @@ export function AdminOrganization() {
     || (unitById.get(position.unit_id)?.name || '').toLowerCase().includes(keyword));
   const visibleUsers = users.filter((user) => !!user.unit_id && scopedUnitIds.has(user.unit_id)).filter((user) => !keyword
     || user.name.toLowerCase().includes(keyword)
-    || (user.employee_code || '').toLowerCase().includes(keyword)
+    || (user.id_number || '').toLowerCase().includes(keyword)
     || (unitById.get(user.unit_id || '')?.name || user.department || '').toLowerCase().includes(keyword));
 
   /**
@@ -416,7 +435,7 @@ export function AdminOrganization() {
         || unit.code.toLowerCase().includes(keyword)
         || UNIT_TYPES[unit.unit_type].toLowerCase().includes(keyword)
         || managerName.toLowerCase().includes(keyword);
-      if (hideInactive && !unit.is_active) return false;
+      if (hiddenUnitIds.has(unit.id)) return false;
       return matchesKeyword && (unitScope === 'all' || attentionUnitIds.has(unit.id));
     }).map((unit) => unit.id));
     const withAncestors = new Set(directMatches);
@@ -430,7 +449,7 @@ export function AdminOrganization() {
       }
     });
     return withAncestors;
-  }, [units, keyword, unitScope, attentionUnitIds, unitById, userById, hideInactive]);
+  }, [units, keyword, unitScope, attentionUnitIds, unitById, userById, hiddenUnitIds]);
 
   const orderedUnits = useMemo(() => {
     const result: OrganizationUnit[] = [];
@@ -466,7 +485,7 @@ export function AdminOrganization() {
 
   const selectedUnit = (() => {
     const picked = selectedUnitId ? unitById.get(selectedUnitId) : undefined;
-    if (picked && unitIdsInCompany.has(picked.id)) return picked;
+    if (picked && unitIdsInCompany.has(picked.id) && !hiddenUnitIds.has(picked.id)) return picked;
     // Không chọn gì thì lấy đơn vị đầu tiên trong doanh nghiệp. Doanh nghiệp
     // rỗng thì trả undefined để panel biến mất, nhường cả bề ngang cho ô trống.
     return orderedUnits[0];
@@ -498,7 +517,7 @@ export function AdminOrganization() {
     if (!needle) return activeUsers;
     return activeUsers.filter((user) => (
       stripTone(user.name).includes(needle)
-      || stripTone(user.employee_code || '').includes(needle)
+      || stripTone(user.id_number || '').includes(needle)
     ));
   };
 
@@ -735,7 +754,7 @@ export function AdminOrganization() {
   const managersOutsideTheirUnit = useMemo(() => {
     const out: { person: Profile; unit: OrganizationUnit }[] = [];
     for (const unit of units) {
-      if (!unit.is_active || !unitIdsInCompany.has(unit.id)) continue;
+      if (hiddenUnitIds.has(unit.id) || !unitIdsInCompany.has(unit.id)) continue;
       const ids = unitManagers[unit.id] ?? (unit.manager_id ? [unit.manager_id] : []);
       for (const id of ids) {
         const person = users.find((user) => user.id === id);
@@ -746,7 +765,7 @@ export function AdminOrganization() {
     // `unit_id` la mot cot don, khong the o hai cho.
     const seen = new Set<string>();
     return out.filter(({ person }) => !seen.has(person.id) && seen.add(person.id));
-  }, [units, users, unitManagers, unitIdsInCompany]);
+  }, [units, users, unitManagers, unitIdsInCompany, hiddenUnitIds]);
 
   const assignManagersToTheirUnits = async () => {
     const moving = managersOutsideTheirUnit;
@@ -784,9 +803,9 @@ export function AdminOrganization() {
     await load();
   };
 
-  const inactiveInCompany = useMemo(
-    () => units.filter((unit) => !unit.is_active && unitIdsInCompany.has(unit.id)).length,
-    [units, unitIdsInCompany],
+  const visibleUnitCount = useMemo(
+    () => [...unitIdsInCompany].filter((id) => !hiddenUnitIds.has(id)).length,
+    [unitIdsInCompany, hiddenUnitIds],
   );
 
   const attentionInCompany = useMemo(
@@ -1081,48 +1100,30 @@ export function AdminOrganization() {
     // Nguoi dung bam Xoa, he thong ngung hoat dong, so do ve y het nhu cu ->
     // ho ket luan la nut xoa hong. Phai noi ro con gi phai don truoc thi moi
     // xoa han duoc.
-    const childUnits = units.filter((item) => item.parent_id === unit.id);
-    const unitPositions = positions.filter((item) => item.unit_id === unit.id);
-    const unitUsers = users.filter((item) => item.unit_id === unit.id);
+    // Ngung hoat dong = an ca nhanh khoi so do. Con don vi con dang chay thi
+    // chung bien mat theo ma khong ai bao, nen bat don/chuyen chung truoc.
+    const activeChildren = visibleChildren(unit.id);
+    if (activeChildren.length > 0) {
+      toast(`Còn ${activeChildren.length} đơn vị con đang hoạt động: ${activeChildren.map((item) => item.name).join(', ')}.`, 'error');
+      return;
+    }
 
-    // Dem ca nhung thu KHOA NGOAI se xoa theo (on delete cascade).
-    //
-    // Truoc day chi dem don vi con, vi tri va nhan su. Mot phong moi lap chua
-    // co ai nhung da khai khoan luong va bo KPI thi bi ket luan la "chua co du
-    // lieu lien quan" roi xoa han - keo theo ca hai thu do, khong bao gi het.
+    // Dem phia DB: bo qua RLS (de xuat co che luong chi nguoi co quyen luong
+    // thay) va gom moi thu khoa ngoai se xoa theo hoac bang luong dang loc.
     setSubmitting(true);
-    const countOf = async (table: string) => {
-      const { count, error } = await supabase.from(table)
-        .select('id', { count: 'exact', head: true }).eq('unit_id', unit.id);
-      // Bang chua co (thieu migration) thi coi nhu khong co du lieu, thay vi
-      // chan dung ca nut xoa.
-      return error ? 0 : count || 0;
-    };
-    const [payItems, kpiSchemes, workLocations] = await Promise.all([
-      countOf('unit_pay_items'),
-      countOf('unit_kpi_schemes'),
-      supabase.from('organization_unit_work_locations')
-        .select('location_id', { count: 'exact', head: true }).eq('unit_id', unit.id)
-        .then(({ count, error }) => (error ? 0 : count || 0)),
-    ]);
+    const { data, error } = await supabase.rpc('organization_unit_blockers', { p_unit_id: unit.id });
     setSubmitting(false);
-
-    const blockers = [
-      childUnits.length > 0 ? `${childUnits.length} đơn vị con (${childUnits.map((item) => item.name).join(', ')})` : null,
-      unitPositions.length > 0 ? `${unitPositions.length} vị trí` : null,
-      unitUsers.length > 0 ? `${unitUsers.length} nhân sự` : null,
-      payItems > 0 ? `${payItems} khoản lương khai cho đơn vị` : null,
-      kpiSchemes > 0 ? `${kpiSchemes} bộ KPI gán cho đơn vị` : null,
-      workLocations > 0 ? `${workLocations} điểm chấm công` : null,
-    ].filter(Boolean) as string[];
+    if (error) {
+      toast('Không kiểm tra được đơn vị: ' + describeDbError(error), 'error');
+      return;
+    }
+    const blockers = (data as string[] | null) ?? [];
     const hasDependencies = blockers.length > 0;
     const accepted = await confirm({
       title: hasDependencies ? `Ngừng hoạt động “${unit.name}”?` : `Xóa đơn vị “${unit.name}”?`,
       message: hasDependencies
-        ? `Không xóa hẳn được vì bên dưới còn ${blockers.join(', ')}. Đơn vị sẽ được đánh dấu `
-          + 'ngừng hoạt động và vẫn hiện trong sơ đồ (có nhãn xám) để lịch sử lương và chấm công '
-          + 'không mất. Muốn xóa hẳn thì chuyển hết những thứ trên sang đơn vị khác rồi xóa lại.'
-        : 'Đơn vị chưa có dữ liệu liên quan và sẽ bị xóa hẳn.',
+        ? `Còn ${blockers.join(', ')} nên không xóa hẳn được. Đơn vị sẽ ẩn khỏi sơ đồ, lịch sử lương và chấm công giữ nguyên.`
+        : 'Đơn vị sẽ bị xóa hẳn.',
       confirmLabel: hasDependencies ? 'Ngừng hoạt động' : 'Xóa đơn vị', danger: true,
     });
     if (!accepted) return;
@@ -1131,12 +1132,8 @@ export function AdminOrganization() {
       : await supabase.from('organization_units').delete().eq('id', unit.id);
     if (result.error) toast('Không xử lý được đơn vị: ' + describeDbError(result.error), 'error');
     else {
-      toast(
-        hasDependencies
-          ? `Đã ngừng hoạt động “${unit.name}”. Vẫn hiện trong sơ đồ kèm nhãn xám — bật "Ẩn đơn vị ngừng hoạt động" để giấu đi.`
-          : 'Đã xóa đơn vị.',
-        'success',
-      );
+      toast(hasDependencies ? `Đã ngừng hoạt động “${unit.name}”.` : 'Đã xóa đơn vị.', 'success');
+      if (selectedUnitId === unit.id) setDetailOpen(false);
       await load();
     }
   };
@@ -1313,47 +1310,42 @@ export function AdminOrganization() {
   const canManagePositionPermissions = isFullAdmin(profile);
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-none border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-sky-50 px-5 py-4">
-        <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Tổ chức & nhân sự</p>
-        <h2 className="mt-1 text-xl font-bold text-slate-900">Phòng ban</h2>
-      </section>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {/* Dang dung trong mot doanh nghiep thi ba con so nay phai la cua
-            doanh nghiep do, khong phai tong toan he thong - neu khong nguoi
-            dung doi chieu voi danh sach ben duoi se thay lech ma khong hieu. */}
-        {[
-          { label: activeCompany ? `Đơn vị trong ${activeCompany.name}` : 'Doanh nghiệp', value: activeCompany ? unitIdsInCompany.size : companies.length, icon: Network, color: 'text-indigo-600 bg-indigo-50' },
-          { label: 'Vị trí/chức danh', value: activeCompany ? companyPositions.length : positions.length, icon: BriefcaseBusiness, color: 'text-violet-600 bg-violet-50' },
-          { label: 'Nhân sự đã gán đơn vị', value: activeCompany ? companyHeadcount(activeCompany) : users.filter((user) => user.unit_id).length, icon: UsersRound, color: 'text-emerald-600 bg-emerald-50' },
-        ].map((item) => (
-          <Card key={item.label}><CardContent className="flex items-center gap-4">
-            <span className={`flex h-11 w-11 items-center justify-center rounded-none ${item.color}`}><item.icon className="h-5 w-5" /></span>
-            <div><p className="text-2xl font-extrabold text-slate-900">{item.value}</p><p className="text-xs font-medium text-slate-600">{item.label}</p></div>
-          </CardContent></Card>
-        ))}
-      </div>
-
+    <div className="space-y-3">
       <Card>
-        <CardContent>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="!p-3 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {activeCompany && (
+              <Button type="button" size="sm" variant="outline" onClick={backToCompanies} className="h-11">
+                <ChevronLeft className="h-4 w-4" />Doanh nghiệp
+              </Button>
+            )}
             {/* Ba tab la ba goc nhin cua CUNG mot doanh nghiep, nen chi
                 hien sau khi da chon doanh nghiep. */}
-            {activeCompany ? (
-              <Tabs label="Quản lý cơ cấu" items={[{ key: 'units', label: 'Phòng ban & nhân sự' }, { key: 'positions', label: 'Chức danh & quyền' }, { key: 'assignments', label: 'Phân công' }] as const} value={effectiveTab} onChange={setTab} />
-            ) : (
-              <div>
-                <h3 className="text-sm font-bold text-slate-800">Doanh nghiệp</h3>
-              </div>
+            {activeCompany && (
+              <Tabs label="Quản lý cơ cấu" items={[{ key: 'units', label: 'Phòng ban & nhân sự' }, { key: 'positions', label: 'Chức danh & quyền', count: companyPositions.length }, { key: 'assignments', label: 'Phân công' }] as const} value={effectiveTab} onChange={setTab} />
             )}
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeCompany ? `Tìm trong ${activeCompany.name}...` : 'Tìm doanh nghiệp...'} className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
+            </div>
             <Button theme="admin" onClick={() => effectiveTab === 'units' ? openNewUnit() : effectiveTab === 'positions' ? openNewPosition() : openAssignment()}>
               <Plus className="h-4 w-4" />{effectiveTab === 'units' ? (activeCompany ? 'Thêm phòng ban' : 'Thêm doanh nghiệp') : effectiveTab === 'positions' ? 'Thêm chức danh' : 'Gán nhân sự'}
             </Button>
           </div>
-          <div className="relative mt-4">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeCompany ? `Tìm trong ${activeCompany.name}...` : 'Tìm doanh nghiệp...'} className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
-          </div>
+          {activeCompany && effectiveTab === 'units' && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <FilterChips label="Lọc đơn vị" value={unitScope} onChange={setUnitScope} items={[{ key: 'all', label: 'Tất cả', count: visibleUnitCount }, { key: 'attention', label: 'Cần bổ sung', icon: CircleAlert, count: attentionInCompany }] as const} />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{companyHeadcount(activeCompany)} nhân sự</span>
+                <FilterChips label="Kiểu xem cơ cấu" value={unitView} onChange={setUnitView} items={[{ key: 'chart', label: 'Sơ đồ', icon: LayoutGrid }, { key: 'list', label: 'Danh sách', icon: List }] as const} />
+                <Button type="button" size="sm" variant="outline" onClick={expandAllUnits}>Mở tất cả</Button>
+                <Button type="button" size="sm" variant="outline" onClick={collapseAllUnits}>Thu gọn</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => openEditUnit(activeCompany)}>
+                  <Pencil className="h-4 w-4" />Sửa doanh nghiệp
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -1366,27 +1358,27 @@ export function AdminOrganization() {
                       sách — nhìn hai thứ cùng lúc rất dễ tưởng mình đang sửa
                       doanh nghiệp này trong khi thao tác rơi vào cái kia. --- */}
               {!activeCompany ? (
-                <div className="rounded-none border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                   <div>
                     <h3 className="text-sm font-bold text-slate-800">Chọn doanh nghiệp</h3>
                   </div>
 
                   {companies.length === 0 ? (
-                    <p className="mt-4 rounded-none border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
+                    <p className="mt-4 rounded border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
                       Chưa có doanh nghiệp nào. Tạo pháp nhân trước, sau đó dựng chi nhánh và phòng
                       ban bên trong.
                     </p>
                   ) : (
                     <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {companies.map((company) => {
-                        const children = childUnitsByParent.get(company.id) || [];
+                        const children = visibleChildren(company.id);
                         return (
                           /* Vung bam mo so do va nut sua/xoa phai la hai nut
                              ANH EM, khong long nhau: button trong button vua
                              sai HTML vua lam ca the an theo nut ben trong. */
                           <div
                             key={company.id}
-                            className="group relative rounded-none border-2 border-slate-200 transition hover:border-indigo-400 hover:shadow-md"
+                            className="group relative rounded-lg border-2 border-slate-200 transition hover:border-indigo-400 hover:shadow-md"
                           >
                             <button
                               type="button"
@@ -1394,7 +1386,7 @@ export function AdminOrganization() {
                               className="block w-full p-4 text-left"
                             >
                               <span className="flex items-center gap-2.5 pr-16">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-indigo-100 text-indigo-700">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-indigo-100 text-indigo-700">
                                   <Building2 className="h-5 w-5" />
                                 </span>
                                 <span className="min-w-0">
@@ -1438,7 +1430,7 @@ export function AdminOrganization() {
                       Nhung cung khong xep chung voi doanh nghiep, vi nhin vao
                       se tuong cong ty co them mot phap nhan nua. */}
                   {orphanUnits.length > 0 && (
-                    <div className="mt-5 rounded-none border border-amber-200 bg-amber-50/60 p-3.5">
+                    <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50/60 p-3.5">
                       <p className="flex items-start gap-1.5 text-xs font-bold text-amber-800">
                         <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
                         {orphanUnits.length} đơn vị chưa thuộc doanh nghiệp nào
@@ -1450,7 +1442,7 @@ export function AdminOrganization() {
                       </p>
                       <div className="mt-3 space-y-2">
                         {orphanUnits.map((unit) => (
-                          <div key={unit.id} className="flex flex-wrap items-center gap-2 rounded-none border border-amber-200 bg-white px-3 py-2.5">
+                          <div key={unit.id} className="flex flex-wrap items-center gap-2  border border-grid bg-white px-3 py-2.5">
                             <span className="min-w-0 flex-1">
                               <strong className="block truncate text-xs text-slate-900">{unit.name}</strong>
                               <span className="block truncate text-[11px] text-slate-600">
@@ -1488,32 +1480,8 @@ export function AdminOrganization() {
                 </div>
               ) : (
                 <>
-                  {/* Dòng định vị: luôn thấy đang đứng trong doanh nghiệp nào. */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-slate-200 bg-white p-3 shadow-sm">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Button type="button" size="sm" variant="ghost" onClick={backToCompanies}>
-                        <ChevronLeft className="h-4 w-4" />Doanh nghiệp
-                      </Button>
-                      <span className="h-5 w-px bg-slate-200" />
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-indigo-100 text-indigo-700">
-                          <Building2 className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0">
-                          <strong className="block truncate text-sm text-slate-900">{activeCompany.name}</strong>
-                          <span className="block truncate text-[11px] text-slate-600">
-                            {activeCompany.code} · {companyHeadcount(activeCompany)} nhân sự
-                          </span>
-                        </span>
-                      </span>
-                    </div>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => openEditUnit(activeCompany)}>
-                      <Pencil className="h-4 w-4" />Sửa doanh nghiệp
-                    </Button>
-                  </div>
-
                   {activeCompany.unit_type !== 'company' && activeCompany.unit_type !== 'group' && (
-                    <p className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
+                    <p className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
                       <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
                       <span>
                         <strong>{activeCompany.name}</strong> đang khai loại là{' '}
@@ -1529,7 +1497,7 @@ export function AdminOrganization() {
                       "bang luong chia dung phong", nen no phai doi mat nguoi
                       dung chu khong de ho tu tim ra. */}
                   {managersOutsideTheirUnit.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border-2 border-amber-300 bg-amber-50 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-amber-300 bg-amber-50 p-3.5">
                       <p className="flex min-w-0 items-start gap-2.5 text-xs leading-relaxed text-amber-900">
                         <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" />
                         <span>
@@ -1559,31 +1527,6 @@ export function AdminOrganization() {
                       </Button>
                     </div>
                   )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-slate-200 bg-white p-3 shadow-sm">
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setUnitScope('all')} className={`rounded-none px-3 py-2 text-xs font-bold transition ${unitScope === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Tất cả ({unitIdsInCompany.size})</button>
-                  <button type="button" onClick={() => setUnitScope('attention')} className={`inline-flex items-center gap-1.5 rounded-none px-3 py-2 text-xs font-bold transition ${unitScope === 'attention' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}`}><CircleAlert className="h-3.5 w-3.5" />Cần bổ sung ({attentionInCompany})</button>
-                  {/* Don vi da ngung hoat dong van ve trong so do kem nhan xam.
-                      O nay de giau chung di khi khong con muon nhin. */}
-                  {inactiveInCompany > 0 && (
-                    <label className="inline-flex items-center gap-1.5 rounded-none bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={hideInactive}
-                        onChange={(event) => setHideInactive(event.target.checked)}
-                        className="h-3.5 w-3.5 rounded-none border-slate-300"
-                      />
-                      Ẩn {inactiveInCompany} đơn vị ngừng hoạt động
-                    </label>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <FilterChips label="Kiểu xem cơ cấu" value={unitView} onChange={setUnitView} items={[{ key: 'chart', label: 'Sơ đồ', icon: LayoutGrid }, { key: 'list', label: 'Danh sách', icon: List }] as const} />
-                  <Button type="button" size="sm" variant="ghost" onClick={expandAllUnits}>Mở tất cả</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={collapseAllUnits}>Thu gọn</Button>
-                </div>
-              </div>
 
               {/* So do chiem TRON be ngang, panel chi tiet xuong duoi.
                   Truoc day panel an 1/3 man hinh ke ca khi khong dung toi,
@@ -1617,18 +1560,18 @@ export function AdminOrganization() {
                     <div className="divide-y divide-slate-100">
                       {orderedUnits.map((unit) => {
                         const manager = unit.manager_id ? userById.get(unit.manager_id) : undefined;
-                        const children = childUnitsByParent.get(unit.id) || [];
+                        const children = visibleChildren(unit.id);
                         const isCollapsed = collapsedUnits.has(unit.id);
                         const isSelected = selectedUnit?.id === unit.id;
                         const needsAttention = attentionUnitIds.has(unit.id);
                         return <div key={unit.id} className={`group flex items-center gap-2 px-3 py-3 transition ${isSelected ? 'bg-indigo-50/70' : 'hover:bg-slate-50/80'}`} style={{ paddingLeft: `${12 + Math.min(unitDepth(unit), 5) * 20}px` }}>
-                          <button type="button" onClick={() => toggleUnit(unit.id)} disabled={children.length === 0} aria-label={children.length ? `${isCollapsed ? 'Mở' : 'Thu gọn'} ${unit.name}` : undefined} aria-expanded={children.length ? !isCollapsed : undefined} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-600 hover:bg-white hover:text-indigo-600 disabled:opacity-30">
+                          <button type="button" onClick={() => toggleUnit(unit.id)} disabled={children.length === 0} aria-label={children.length ? `${isCollapsed ? 'Mở' : 'Thu gọn'} ${unit.name}` : undefined} aria-expanded={children.length ? !isCollapsed : undefined} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-white hover:text-indigo-600 disabled:opacity-30">
                             {children.length === 0 ? <span className="h-1.5 w-1.5 rounded-full bg-slate-300" /> : isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                           </button>
                           <button type="button" onClick={() => { setSelectedUnitId(unit.id); setDetailOpen(true); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-none ${unit.is_active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}><Building2 className="h-5 w-5" /></span>
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-indigo-100 text-indigo-700"><Building2 className="h-5 w-5" /></span>
                             <span className="min-w-0 flex-1">
-                              <span className="flex flex-wrap items-center gap-2"><strong className="truncate text-sm text-slate-900">{unit.name}</strong><Badge className="bg-slate-100 text-slate-600">{UNIT_TYPES[unit.unit_type]}</Badge>{needsAttention && <CircleAlert className="h-4 w-4 text-amber-500" aria-label="Cần bổ sung thông tin" />}{!unit.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}</span>
+                              <span className="flex flex-wrap items-center gap-2"><strong className="truncate text-sm text-slate-900">{unit.name}</strong><Badge className="bg-slate-100 text-slate-600">{UNIT_TYPES[unit.unit_type]}</Badge>{needsAttention && <CircleAlert className="h-4 w-4 text-amber-500" aria-label="Cần bổ sung thông tin" />}</span>
                               <span className="mt-1 block truncate text-xs text-slate-600">{unit.code} · {manager ? `Phụ trách: ${manager.name}` : 'Chưa gán người phụ trách'}</span>
                             </span>
                             <span className="hidden shrink-0 items-center gap-3 text-right sm:flex">
@@ -1650,10 +1593,9 @@ export function AdminOrganization() {
                 <Modal open={detailOpen && !!selectedUnit} onClose={() => setDetailOpen(false)} title={selectedUnit?.name ?? 'Chi tiết đơn vị'} size="xl">{selectedUnit && <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div><p className="text-sm font-semibold text-slate-700">{selectedUnit.code} · {UNIT_TYPES[selectedUnit.unit_type]}</p></div>
-                    {!selectedUnit.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}
                   </div>
                   <div className="grid grid-cols-3 gap-2 sm:max-w-md">
-                    {[['Nhân sự', employeeCountByUnit.get(selectedUnit.id) || 0], ['Vị trí', positionCountByUnit.get(selectedUnit.id) || 0], ['Đơn vị con', (childUnitsByParent.get(selectedUnit.id) || []).length]].map(([label, value]) => <div key={label} className="rounded-none bg-slate-50 p-3 text-center"><strong className="block text-xl text-slate-900">{value}</strong><span className="text-[11px] text-slate-600">{label}</span></div>)}
+                    {[['Nhân sự', employeeCountByUnit.get(selectedUnit.id) || 0], ['Vị trí', positionCountByUnit.get(selectedUnit.id) || 0], ['Đơn vị con', (childUnitsByParent.get(selectedUnit.id) || []).length]].map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-3 text-center"><strong className="block text-xl text-slate-900">{value}</strong><span className="text-[11px] text-slate-600">{label}</span></div>)}
                   </div>
                   <dl className="space-y-3 text-sm">
                     <div><dt className="text-xs font-semibold text-slate-600">Đơn vị cấp trên</dt><dd className="mt-1 font-semibold text-slate-700">{selectedUnit.parent_id ? unitById.get(selectedUnit.parent_id)?.name || 'Không còn tồn tại' : 'Đơn vị gốc'}</dd></div>
@@ -1680,7 +1622,7 @@ export function AdminOrganization() {
                     const nested = users.filter((user) => user.unit_id && childIds.has(user.unit_id));
 
                     return (
-                      <div className="rounded-none border border-slate-200">
+                      <div className="rounded-lg border border-slate-200">
                         <p className="flex items-center gap-2 border-b border-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-700">
                           <UsersRound className="h-3.5 w-3.5" />
                           Nhân sự thuộc {selectedUnit.name}
@@ -1746,7 +1688,7 @@ export function AdminOrganization() {
                                   </span>
                                   <span className="block truncate text-[11px] text-slate-600">
                                     {positionById.get(person.position_id || '')?.title || 'Chưa gán vị trí'}
-                                    {person.employee_code ? ` · ${person.employee_code}` : ''}
+                                    {person.id_number ? ` · ${person.id_number}` : ''}
                                   </span>
                                 </span>
                                 {selectedUnit.manager_id === person.id && (
@@ -1756,7 +1698,7 @@ export function AdminOrganization() {
                                   type="button"
                                   onClick={() => openAssignment(person)}
                                   aria-label={`Sửa phân công của ${person.name}`}
-                                  className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
+                                  className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
                                 >
                                   <UserCog className="h-4 w-4" />
                                 </button>
@@ -1765,7 +1707,7 @@ export function AdminOrganization() {
                                   type="button"
                                   onClick={() => void removePersonFromUnit(person, selectedUnit)}
                                   aria-label={`Gỡ ${person.name} khỏi đơn vị`}
-                                  className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+                                  className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                                 >
                                   <UserMinus className="h-4 w-4" />
                                 </button>
@@ -1778,7 +1720,7 @@ export function AdminOrganization() {
                     );
                   })()}
 
-                  {attentionUnitIds.has(selectedUnit.id) && <div className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"><strong className="mb-1 block">Cần hoàn thiện</strong>{!selectedUnit.manager_id && <p>• Gán người phụ trách đơn vị.</p>}{(positionCountByUnit.get(selectedUnit.id) || 0) === 0 && <p>• Khai báo ít nhất một vị trí/chức danh.</p>}{!selectedUnit.is_active && <p>• Đơn vị đang ngừng hoạt động.</p>}</div>}
+                  {attentionUnitIds.has(selectedUnit.id) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"><strong className="mb-1 block">Cần hoàn thiện</strong>{!selectedUnit.manager_id && <p>• Gán người phụ trách đơn vị.</p>}{(positionCountByUnit.get(selectedUnit.id) || 0) === 0 && <p>• Khai báo ít nhất một vị trí/chức danh.</p>}</div>}
                   <div className="grid grid-cols-2 gap-2">
                     <Button size="sm" variant="outline" onClick={() => { setDetailOpen(false); openEditUnit(selectedUnit); }}><Pencil className="h-4 w-4" />Chỉnh sửa</Button>
                     <Button size="sm" theme="admin" onClick={() => { setDetailOpen(false); openChildUnit(selectedUnit); }}><Plus className="h-4 w-4" />Thêm cấp dưới</Button>
@@ -1798,7 +1740,7 @@ export function AdminOrganization() {
               {/* Sơ đồ ĐƠN VỊ không trả lời được "ai cấp trên của ai" — phòng
                   ban vốn ngang hàng nhau. Thứ bậc nằm ở vị trí, qua trường
                   "Báo cáo cho vị trí", nên nó phải có sơ đồ riêng. */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
                 <FilterChips label="Kiểu xem vị trí" value={positionView} onChange={setPositionView} items={[{ key: 'chart', label: 'Tuyến báo cáo', icon: LayoutGrid }, { key: 'list', label: 'Danh sách', icon: List }] as const} />
               </div>
 
@@ -1819,14 +1761,14 @@ export function AdminOrganization() {
               ) : (
             <Card><CardContent className="p-0">
               {visiblePositions.length === 0 ? <EmptyState icon={<BriefcaseBusiness className="h-8 w-8" />} title="Chưa có vị trí/chức danh" /> : (
-                <div className="divide-y divide-slate-100">{visiblePositions.map((position) => <div key={position.id} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-slate-50/70"><span className="flex h-10 w-10 items-center justify-center rounded-none bg-violet-50 text-violet-600"><BriefcaseBusiness className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{position.title}</strong>{position.is_manager && <Badge className="bg-amber-50 text-amber-700">Quản lý</Badge>}{(positionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-indigo-50 text-indigo-700">{positionPermissions[position.id].length} quyền module</Badge>}{(positionFunctionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-violet-50 text-violet-700">{positionFunctionPermissions[position.id].length} chức năng nâng cao</Badge>}{!position.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}</div><p className="mt-1 text-xs text-slate-600">{position.code} · {unitById.get(position.unit_id)?.name || 'Đơn vị không còn tồn tại'}{position.reports_to_position_id ? ` · Báo cáo cho ${positionById.get(position.reports_to_position_id)?.title || 'vị trí cấp trên'}` : ''}</p></div><div className="flex gap-1"><Button variant="secondary" onClick={() => openEditPosition(position)} aria-label={`Sửa ${position.title}`}><Pencil className="h-4 w-4" /></Button><Button variant="danger" onClick={() => void removePosition(position)} aria-label={`Xóa ${position.title}`}><Trash2 className="h-4 w-4" /></Button></div></div>)}</div>
+                <div className="divide-y divide-slate-100">{visiblePositions.map((position) => <div key={position.id} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-slate-50/70"><span className="flex h-10 w-10 items-center justify-center rounded bg-violet-50 text-violet-600"><BriefcaseBusiness className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{position.title}</strong>{position.is_manager && <Badge className="bg-amber-50 text-amber-700">Quản lý</Badge>}{(positionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-indigo-50 text-indigo-700">{positionPermissions[position.id].length} quyền module</Badge>}{(positionFunctionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-violet-50 text-violet-700">{positionFunctionPermissions[position.id].length} chức năng nâng cao</Badge>}{!position.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}</div><p className="mt-1 text-xs text-slate-600">{position.code} · {unitById.get(position.unit_id)?.name || 'Đơn vị không còn tồn tại'}{position.reports_to_position_id ? ` · Báo cáo cho ${positionById.get(position.reports_to_position_id)?.title || 'vị trí cấp trên'}` : ''}</p></div><div className="flex gap-1"><Button variant="secondary" onClick={() => openEditPosition(position)} aria-label={`Sửa ${position.title}`}><Pencil className="h-4 w-4" /></Button><Button variant="danger" onClick={() => void removePosition(position)} aria-label={`Xóa ${position.title}`}><Trash2 className="h-4 w-4" /></Button></div></div>)}</div>
               )}
             </CardContent></Card>
               )}
             </div>
           ) : (
             <Card><CardContent className="p-0">
-              {visibleUsers.length === 0 ? <EmptyState title="Không tìm thấy nhân sự" /> : <div className="divide-y divide-slate-100">{visibleUsers.map((user) => <button key={user.id} type="button" onClick={() => openAssignment(user)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50"><Avatar name={user.name} url={user.avatar_url} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{user.name}</strong>{user.employee_code && <Badge className="bg-indigo-50 text-indigo-700">{user.employee_code}</Badge>}{(() => {
+              {visibleUsers.length === 0 ? <EmptyState title="Không tìm thấy nhân sự" /> : <div className="divide-y divide-slate-100">{visibleUsers.map((user) => <button key={user.id} type="button" onClick={() => openAssignment(user)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50"><Avatar name={user.name} url={user.avatar_url} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{user.name}</strong>{user.id_number && <Badge className="bg-indigo-50 text-indigo-700">{user.id_number}</Badge>}{(() => {
                 /* Quyen cap rieng la ngoai le; khong danh dau thi vai thang
                    sau khong ai nho con ai dang giu quyen ngoai vi tri. */
                 const own = ownGrantsOf(user);
@@ -1855,7 +1797,7 @@ export function AdminOrganization() {
                duoi la nhung nguoi DA CHON. Tron hai thu vao mot danh sach
                thi muon biet don vi dang co ai phai doc het ca danh sach roi
                nhat ra nhung dong co dau tich. */}
-          <fieldset className="rounded-none border border-slate-200 p-3">
+          <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Người phụ trách</legend>
             <p className="text-xs leading-relaxed text-slate-600">
               {multiManagerSupported
@@ -1870,12 +1812,12 @@ export function AdminOrganization() {
                 onFocus={() => setManagerPickerOpen(true)}
                 onChange={(event) => { setManagerQuery(event.target.value); setManagerPickerOpen(true); }}
                 placeholder="Bấm để chọn người phụ trách…"
-                className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
               />
             </div>
 
             {managerPickerOpen && (
-              <div className="mt-2 rounded-none border border-indigo-200 bg-indigo-50/40 p-2">
+              <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2">
                 <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
                   <span className="text-[11px] font-semibold text-slate-600">Bấm vào tên để chọn</span>
                   {/* Dong bang nut chu khong phai blur: bam vao mot dong trong
@@ -1884,7 +1826,7 @@ export function AdminOrganization() {
                   <button
                     type="button"
                     onClick={() => { setManagerPickerOpen(false); setManagerQuery(''); }}
-                    className="rounded-none bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
                   >
                     Xong
                   </button>
@@ -1913,14 +1855,14 @@ export function AdminOrganization() {
                             ? [...unitForm.member_ids, user.id]
                             : unitForm.member_ids,
                         })}
-                        className={`flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
+                        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
                       >
-                        <span className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-none border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
+                        <span className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
                           {checked && <Check className="h-3 w-3" />}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{user.name}</span>
-                        {user.employee_code && (
-                          <span className="flex-shrink-0 text-xs text-slate-600">{user.employee_code}</span>
+                        {user.id_number && (
+                          <span className="flex-shrink-0 text-xs text-slate-600">{user.id_number}</span>
                         )}
                       </button>
                     );
@@ -1937,7 +1879,7 @@ export function AdminOrganization() {
                 const person = userById.get(id);
                 if (!person) return null;
                 return (
-                  <div key={id} className="flex items-center gap-2 rounded-none bg-slate-50 px-2.5 py-2 text-sm">
+                  <div key={id} className="flex items-center gap-2 rounded-md bg-slate-50 px-2.5 py-2 text-sm">
                     <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{person.name}</span>
                     {index === 0 ? (
                       <Badge className="bg-indigo-50 text-indigo-700">Phụ trách chính</Badge>
@@ -1948,7 +1890,7 @@ export function AdminOrganization() {
                           ...unitForm,
                           manager_ids: [id, ...unitForm.manager_ids.filter((item) => item !== id)],
                         })}
-                        className="flex-shrink-0 rounded-none px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-200 hover:text-slate-800"
+                        className="flex-shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-200 hover:text-slate-800"
                       >
                         Đặt làm chính
                       </button>
@@ -1960,7 +1902,7 @@ export function AdminOrganization() {
                         manager_ids: unitForm.manager_ids.filter((item) => item !== id),
                       })}
                       aria-label={`Bỏ ${person.name} khỏi danh sách phụ trách`}
-                      className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1974,7 +1916,7 @@ export function AdminOrganization() {
                Khac han khoi Nguoi phu trach ngay tren: phu trach chi la mot
                cai ten tren so do, con day moi la `profiles.unit_id` - thu
                quyet dinh khoan luong khai cho don vi co ap cho ho hay khong. */}
-          <fieldset className="rounded-none border border-slate-200 p-3">
+          <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Nhân sự thuộc đơn vị</legend>
 
             <div className="relative mt-2">
@@ -1984,18 +1926,18 @@ export function AdminOrganization() {
                 onFocus={() => setMemberPickerOpen(true)}
                 onChange={(event) => { setMemberQuery(event.target.value); setMemberPickerOpen(true); }}
                 placeholder="Bấm để thêm nhân sự vào đơn vị…"
-                className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
               />
             </div>
 
             {memberPickerOpen && (
-              <div className="mt-2 rounded-none border border-indigo-200 bg-indigo-50/40 p-2">
+              <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2">
                 <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
                   <span className="text-[11px] font-semibold text-slate-600">Bấm vào tên để chọn</span>
                   <button
                     type="button"
                     onClick={() => { setMemberPickerOpen(false); setMemberQuery(''); }}
-                    className="rounded-none bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
                   >
                     Xong
                   </button>
@@ -2017,16 +1959,16 @@ export function AdminOrganization() {
                             ? unitForm.member_ids.filter((id) => id !== user.id)
                             : [...unitForm.member_ids, user.id],
                         })}
-                        className={`flex w-full items-start gap-2 rounded-none px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
+                        className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
                       >
-                        <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-none border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
+                        <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
                           {checked && <Check className="h-3 w-3" />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate">
                             {user.name}
-                            {user.employee_code && (
-                              <span className="ml-1.5 text-xs font-normal text-slate-600">{user.employee_code}</span>
+                            {user.id_number && (
+                              <span className="ml-1.5 text-xs font-normal text-slate-600">{user.id_number}</span>
                             )}
                           </span>
                           {/* Dang o don vi khac: noi ro de nguoi dung biet minh
@@ -2072,12 +2014,12 @@ export function AdminOrganization() {
                         if (!person) return null;
                         const moving = !!person.unit_id && person.unit_id !== editingUnit?.id;
                         return (
-                          <div key={id} className="rounded-none bg-slate-50 px-2.5 py-2">
+                          <div key={id} className="rounded-md bg-slate-50 px-2.5 py-2">
                             <div className="flex items-center gap-2 text-sm">
                               <span className="min-w-0 flex-1 truncate font-medium text-slate-800">
                                 {person.name}
-                                {person.employee_code && (
-                                  <span className="ml-1.5 text-xs font-normal text-slate-600">{person.employee_code}</span>
+                                {person.id_number && (
+                                  <span className="ml-1.5 text-xs font-normal text-slate-600">{person.id_number}</span>
                                 )}
                               </span>
                               <button
@@ -2087,7 +2029,7 @@ export function AdminOrganization() {
                                   member_ids: unitForm.member_ids.filter((item) => item !== id),
                                 })}
                                 aria-label={`Bỏ ${person.name} khỏi đơn vị`}
-                                className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+                                className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -2130,13 +2072,13 @@ export function AdminOrganization() {
                keo vi tri da ton tai ve day. Nguoi dung doc hai cai tieu de
                gan giong nhau roi phai tu doan cai nao lam gi. Gio gop lam mot:
                ben tren la nhung vi tri dang co, ben duoi go them vi tri moi. */}
-          <fieldset className="rounded-none border border-slate-200 p-3">
+          <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Vị trí trong đơn vị</legend>
 
             {editingUnit && positions.filter((item) => item.unit_id === editingUnit.id && item.is_active).length > 0 && (
               <div className="mb-3 space-y-1">
                 {positions.filter((item) => item.unit_id === editingUnit.id && item.is_active).map((position) => (
-                  <div key={position.id} className="flex items-center gap-2 rounded-none bg-slate-50 px-2.5 py-2 text-sm">
+                  <div key={position.id} className="flex items-center gap-2 rounded-md bg-slate-50 px-2.5 py-2 text-sm">
                     <BriefcaseBusiness className="h-3.5 w-3.5 flex-shrink-0 text-slate-600" />
                     <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{position.title}</span>
                     {(() => {
@@ -2158,7 +2100,7 @@ export function AdminOrganization() {
                       type="button"
                       onClick={() => { setUnitModal(false); openEditPosition(position); }}
                       aria-label={`Sửa ${position.title}`}
-                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
+                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -2169,7 +2111,7 @@ export function AdminOrganization() {
                       type="button"
                       onClick={() => void removePosition(position)}
                       aria-label={`Xóa ${position.title}`}
-                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -2181,7 +2123,7 @@ export function AdminOrganization() {
 
             <div className="mt-2 space-y-3">
               {unitForm.new_positions.map((item, index) => (
-                <div key={index} className="rounded-none border border-slate-200 p-2.5">
+                <div key={index} className=" border border-grid p-2.5">
                   <div className="flex items-center gap-2">
                     <input
                       value={item.title}
@@ -2192,7 +2134,7 @@ export function AdminOrganization() {
                         )),
                       })}
                       placeholder="VD: Trưởng phòng Kho vận"
-                      className="h-10 min-w-0 flex-1 rounded-none border border-slate-200 px-3 text-sm outline-none focus:border-indigo-500"
+                      className="h-10 min-w-0 flex-1 rounded-md border border-slate-200 px-3 text-sm outline-none focus:border-indigo-500"
                     />
                     <code className="hidden w-28 shrink-0 truncate font-mono text-[11px] text-slate-600 sm:block">
                       {item.title.trim() ? positionCodeFrom(item.title, positions.map((entry) => entry.code)) : ''}
@@ -2204,7 +2146,7 @@ export function AdminOrganization() {
                         new_positions: unitForm.new_positions.filter((_, i) => i !== index),
                       })}
                       aria-label={`Bỏ vị trí thứ ${index + 1}`}
-                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -2239,11 +2181,11 @@ export function AdminOrganization() {
                             })}
                             aria-pressed={on}
                             title={PERMISSION_LABELS[permission].desc}
-                            className={`flex w-full items-start gap-2 rounded-none px-2.5 py-1.5 text-left transition ${
+                            className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left transition ${
                               on ? 'bg-indigo-50 ring-1 ring-indigo-300' : 'bg-slate-50 hover:bg-slate-100'
                             }`}
                           >
-                            <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-none border ${
+                            <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${
                               on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'
                             }`}
                             >
@@ -2295,11 +2237,11 @@ export function AdminOrganization() {
           <div className="grid grid-cols-2 gap-3"><Input label="Mã vị trí" value={positionForm.code} onChange={(event) => setPositionForm({ ...positionForm, code: event.target.value })} placeholder="VD: SALES-MGR" required /><Input label="Tên vị trí" value={positionForm.title} onChange={(event) => setPositionForm({ ...positionForm, title: event.target.value })} required /></div>
           <Select label="Thuộc đơn vị" value={positionForm.unit_id} onChange={(event) => setPositionForm({ ...positionForm, unit_id: event.target.value })} required><option value="">Chọn đơn vị</option>{unitOptions.map((row) => <option key={row.unit.id} value={row.unit.id}>{unitOptionLabel(row)}</option>)}</Select>
           <Select label="Báo cáo cho vị trí" value={positionForm.reports_to_position_id} onChange={(event) => setPositionForm({ ...positionForm, reports_to_position_id: event.target.value })}><option value="">Không có</option>{companyPositions.filter((position) => position.is_active && position.id !== editingPosition?.id).map((position) => <option key={position.id} value={position.id}>{position.title} · {unitById.get(position.unit_id)?.name}</option>)}</Select>
-          <label className="flex cursor-pointer items-center gap-3 rounded-none border border-slate-200 p-3 text-sm font-medium text-slate-700"><input type="checkbox" checked={positionForm.is_manager} onChange={(event) => setPositionForm({ ...positionForm, is_manager: event.target.checked })} className="h-4 w-4 rounded-none border-slate-300 text-indigo-600" /><ShieldCheck className="h-4 w-4 text-indigo-500" />Đây là vị trí quản lý</label>
-          <fieldset disabled={!canManagePositionPermissions || !positionPermissionsSupported} className="rounded-none border border-indigo-100 bg-indigo-50/50 p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 p-3 text-sm font-medium text-slate-700"><input type="checkbox" checked={positionForm.is_manager} onChange={(event) => setPositionForm({ ...positionForm, is_manager: event.target.checked })} className="h-4 w-4 rounded-md border-slate-300 text-indigo-600" /><ShieldCheck className="h-4 w-4 text-indigo-500" />Đây là vị trí quản lý</label>
+          <fieldset disabled={!canManagePositionPermissions || !positionPermissionsSupported} className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Quyền module mặc định</legend>
             <StaffFunctionSummary />
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">{ADMIN_PERMISSIONS.map((permission) => <label key={permission} className="flex cursor-pointer items-start gap-2 rounded-none px-2 py-1.5 text-sm text-slate-700 hover:bg-white/70"><input type="checkbox" checked={positionForm.permissions.includes(permission)} onChange={(event) => setPositionForm({ ...positionForm, permissions: event.target.checked ? [...positionForm.permissions, permission] : positionForm.permissions.filter((item) => item !== permission) })} className="mt-0.5 h-4 w-4 accent-indigo-600" /><span className="min-w-0"><span className="font-medium">{(MODULES_BY_PERMISSION[permission] ?? [PERMISSION_LABELS[permission].label]).join(' · ')}</span><span className="block text-xs text-slate-600">{PERMISSION_LABELS[permission].desc}</span><PermissionFunctionList permission={permission} compact /></span></label>)}</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{ADMIN_PERMISSIONS.map((permission) => <label key={permission} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-white/70"><input type="checkbox" checked={positionForm.permissions.includes(permission)} onChange={(event) => setPositionForm({ ...positionForm, permissions: event.target.checked ? [...positionForm.permissions, permission] : positionForm.permissions.filter((item) => item !== permission) })} className="mt-0.5 h-4 w-4 accent-indigo-600" /><span className="min-w-0"><span className="font-medium">{(MODULES_BY_PERMISSION[permission] ?? [PERMISSION_LABELS[permission].label]).join(' · ')}</span><span className="block text-xs text-slate-600">{PERMISSION_LABELS[permission].desc}</span><PermissionFunctionList permission={permission} compact /></span></label>)}</div>
             <FunctionPermissionPicker selected={positionForm.function_permissions} onChange={(function_permissions) => setPositionForm({ ...positionForm, function_permissions, permissions: Array.from(new Set([...positionForm.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) })} disabled={!canManagePositionPermissions || !positionFunctionPermissionsSupported} />
             {!canManagePositionPermissions && <p className="mt-2 text-xs text-amber-700">Chỉ Admin/CEO mới được thay đổi mẫu quyền theo vị trí.</p>}
             {!positionPermissionsSupported && <p className="mt-2 text-xs text-amber-700">Hãy chạy migration mẫu quyền theo vị trí trên Supabase để bật chức năng này.</p>}
@@ -2312,7 +2254,7 @@ export function AdminOrganization() {
       <Modal open={assignmentModal} onClose={() => setAssignmentModal(false)} title="Phân công nhân sự">
         <form onSubmit={assignEmployee} className="space-y-4">
           <Select label="Nhân sự" value={assignmentForm.user_id} onChange={(event) => chooseEmployee(event.target.value)} required><option value="">Chọn nhân sự</option>{users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</Select>
-          <div className="grid grid-cols-2 gap-3"><Input label="Mã nhân viên" value={assignmentForm.employee_code} onChange={(event) => setAssignmentForm({ ...assignmentForm, employee_code: event.target.value })} /><Input label="Ngày vào làm" type="date" value={assignmentForm.hire_date} onChange={(event) => setAssignmentForm({ ...assignmentForm, hire_date: event.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3"><Input label="Ngày vào làm" type="date" value={assignmentForm.hire_date} onChange={(event) => setAssignmentForm({ ...assignmentForm, hire_date: event.target.value })} /></div>
           <Select label="Đơn vị" value={assignmentForm.unit_id} onChange={(event) => setAssignmentForm({ ...assignmentForm, unit_id: event.target.value, position_id: '', manager_id: '' })}><option value="">Chưa gán</option>{unitOptions.map((row) => <option key={row.unit.id} value={row.unit.id}>{unitOptionLabel(row)}</option>)}</Select>
           <Select label="Vị trí/chức danh" value={assignmentForm.position_id} onChange={(event) => setAssignmentForm({ ...assignmentForm, position_id: event.target.value })}><option value="">Chưa gán</option>{positionOptions.filter((position) => position.is_active).map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}</Select>
           <div>
@@ -2324,7 +2266,7 @@ export function AdminOrganization() {
                Quyen thuong di theo VI TRI, nhung luon co nguoi can them dung
                mot chuc nang. Khong co khoi nay thi phai mo chuc nang do cho
                ca vi tri, keo theo tat ca nhung ai cung vi tri. */}
-          <fieldset disabled={!canManagePositionPermissions} className="rounded-none border border-slate-200 p-3">
+          <fieldset disabled={!canManagePositionPermissions} className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Quyền trên hệ thống</legend>
 
             {/* Thua tu vi tri dang chon o tren: khong sua duoc o day, nhung
@@ -2342,7 +2284,7 @@ export function AdminOrganization() {
                 );
               }
               return (
-                <div className="rounded-none bg-slate-50 p-2.5">
+                <div className="rounded-md bg-slate-50 p-2.5">
                   <p className="text-[11px] font-semibold text-slate-600">
                     Thừa hưởng từ vị trí <span className="text-slate-700">{positionTitle}</span>
                   </p>
@@ -2374,7 +2316,7 @@ export function AdminOrganization() {
                 return (
                   <label
                     key={permission}
-                    className={`flex items-start gap-2 rounded-none px-2 py-1.5 text-sm ${inherited ? 'opacity-60' : 'cursor-pointer hover:bg-slate-50'}`}
+                    className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-sm ${inherited ? 'opacity-60' : 'cursor-pointer hover:bg-slate-50'}`}
                   >
                     <input
                       type="checkbox"

@@ -83,7 +83,7 @@ export function AttendanceDailyReport() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return (data?.rows ?? []).filter((row) => {
-      if (q && !row.profile.name.toLowerCase().includes(q) && !(row.profile.employee_code ?? '').toLowerCase().includes(q)) return false;
+      if (q && !row.profile.name.toLowerCase().includes(q) && !(row.profile.id_number ?? '').toLowerCase().includes(q)) return false;
       if (deptFilter && row.profile.department !== deptFilter) return false;
       switch (statusFilter) {
         case 'PRESENT': case 'LEAVE': case 'ABSENT': return row.presence === statusFilter;
@@ -110,7 +110,7 @@ export function AttendanceDailyReport() {
       ? `Có mặt: ${data.present} | Nghỉ phép: ${data.onLeave} | Vắng: ${data.absent} | Đi muộn: ${data.late} | Về sớm: ${data.early}`
       : undefined,
     columns: [
-      { header: 'Mã NV', value: (r) => r.profile.employee_code ?? '' },
+      { header: 'Số CCCD', value: (r) => r.profile.id_number ?? '' },
       { header: 'Họ và tên', value: (r) => r.profile.name },
       { header: 'Phòng ban', value: (r) => r.profile.department ?? '' },
       { header: 'Trạng thái', value: (r) => r.leaveLabel ? `${DAILY_PRESENCE_LABEL[r.presence]} - ${r.leaveLabel}` : DAILY_PRESENCE_LABEL[r.presence] },
@@ -138,7 +138,7 @@ export function AttendanceDailyReport() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none no-print">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg no-print">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" aria-label="Ngày trước" onClick={() => setDate(shiftDay(date, -1))}><ChevronLeft className="h-4 w-4" /></Button>
           <input
@@ -146,7 +146,7 @@ export function AttendanceDailyReport() {
             aria-label="Chọn ngày"
             value={date}
             onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="h-8 border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-indigo-500 rounded-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-8 border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-indigo-500 rounded-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <Button variant="outline" size="sm" aria-label="Ngày sau" onClick={() => setDate(shiftDay(date, 1))}><ChevronRight className="h-4 w-4" /></Button>
           <Button variant="outline" size="sm" onClick={() => setDate(getTodayString())} disabled={date === getTodayString()}>Hôm nay</Button>
@@ -157,9 +157,9 @@ export function AttendanceDailyReport() {
       {loading ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-20 w-full !rounded-none" />)}
+            {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-20 w-full " />)}
           </div>
-          <Skeleton className="h-80 w-full !rounded-none" />
+          <Skeleton className="h-80 w-full " />
         </>
       ) : !data ? null : data.error ? (
         <ErrorState message={data.error} onRetry={() => void load()} />
@@ -173,7 +173,7 @@ export function AttendanceDailyReport() {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {cards.map((card) => (
-              <div key={card.label} className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+              <div key={card.label} className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{card.label}</span>
                 <div className={`mt-2 font-mono text-xl font-bold ${card.tone ?? 'text-slate-900 dark:text-slate-100'}`}>{card.value}</div>
                 {card.sub && <div className="mt-1 text-[11px] text-slate-600">{card.sub}</div>}
@@ -181,7 +181,7 @@ export function AttendanceDailyReport() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg no-print">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-60">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-600" />
@@ -190,7 +190,7 @@ export function AttendanceDailyReport() {
                   placeholder="Tìm theo tên hoặc mã NV…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                  className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
               <div className="w-full sm:w-52">
@@ -223,10 +223,10 @@ export function AttendanceDailyReport() {
           {filtered.length === 0 ? (
             <EmptyState title="Không có nhân sự nào" />
           ) : (
-            <div className="border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 rounded-none overflow-hidden shadow-sm">
+            <div className="border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 rounded-lg overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                  <thead className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                     <tr>
                       <th className="px-2.5 py-1.5">Nhân viên</th>
                       <th className="px-2 py-1.5 text-center">Trạng thái</th>
@@ -244,8 +244,8 @@ export function AttendanceDailyReport() {
                         <td className="px-2.5 py-1.5">
                           <div className="flex items-center gap-1.5">
                             <p className="truncate font-black text-xs text-slate-900 dark:text-slate-100">{row.profile.name}</p>
-                            {row.profile.employee_code && (
-                              <span className="border border-slate-300 bg-slate-100 px-1 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 rounded-none">{row.profile.employee_code}</span>
+                            {row.profile.id_number && (
+                              <span className="border border-slate-300 bg-slate-100 px-1 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 rounded">{row.profile.id_number}</span>
                             )}
                           </div>
                           <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{row.profile.department || '—'}</p>
@@ -269,7 +269,7 @@ export function AttendanceDailyReport() {
                           {row.requests.length === 0 ? <span className="text-slate-600">—</span> : (
                             <div className="flex flex-wrap gap-1">
                               {row.requests.map((r) => (
-                                <span key={r.type} className={`border px-1.5 py-0.5 text-[11px] font-bold rounded-none ${REQUEST_STATUS_STYLE[r.status] ?? REQUEST_STATUS_STYLE.PENDING}`}>
+                                <span key={r.type} className={`border px-1.5 py-0.5 text-[11px] font-bold rounded ${REQUEST_STATUS_STYLE[r.status] ?? REQUEST_STATUS_STYLE.PENDING}`}>
                                   {r.label}
                                   {r.minutes != null && ` ${r.minutes}p`}
                                   {r.hours != null && ` ${r.hours}h`}

@@ -169,13 +169,13 @@ export function ProjectTaskWorkflowPanel({
                         href={request.evidence_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-none text-sm font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-md text-sm font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >
                         Mở link minh chứng
                       </a>
                     )}
                     {request.evidence_file_signed_url && (
-                      <a href={request.evidence_file_signed_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-none text-sm font-medium text-indigo-700 underline underline-offset-2">
+                      <a href={request.evidence_file_signed_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-md text-sm font-medium text-indigo-700 underline underline-offset-2">
                         Mở file minh chứng: {request.evidence_file_name || 'tệp đính kèm'}
                       </a>
                     )}

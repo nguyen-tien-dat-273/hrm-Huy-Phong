@@ -24,6 +24,12 @@ export interface Profile {
   access_role_code?: string | null;
   department: string | null;
   employee_code?: string | null;
+  /** Số căn cước công dân — thay Mã NV ở mọi bảng. */
+  id_number?: string | null;
+  /** Loại hợp đồng (Full time, Thử việc, Tháng cuối…) — cột của bảng lương BL 02. */
+  contract_type?: string | null;
+  /** Thứ tự trong phòng ban — bảng lương xếp người theo số này. */
+  sort_order?: number | null;
   unit_id?: string | null;
   position_id?: string | null;
   manager_id?: string | null;
@@ -87,6 +93,8 @@ export interface OrganizationUnit {
   parent_id: string | null;
   manager_id: string | null;
   is_active: boolean;
+  /** Thứ tự hiển thị (bảng lương, sơ đồ). */
+  sort_order?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -548,7 +556,7 @@ export interface EmployeeBankAccount {
 }
 
 export type BankExportField =
-  | 'seq' | 'employee_code' | 'account_holder' | 'account_number' | 'bank_name'
+  | 'seq' | 'employee_code' | 'id_number' | 'account_holder' | 'account_number' | 'bank_name'
   | 'bank_code' | 'branch' | 'amount' | 'description';
 
 /** Mẫu file chi lương theo ngân hàng — bố cục cột là dữ liệu. */
@@ -853,7 +861,7 @@ export interface AttendanceDeviceMapping {
   device_user_id: string;
   profile_id: string;
   created_at: string;
-  profile?: Pick<Profile, 'id' | 'name' | 'employee_code' | 'department'>;
+  profile?: Pick<Profile, 'id' | 'name' | 'employee_code' | 'id_number' | 'department'>;
 }
 
 export interface AttendanceDeviceEvent {

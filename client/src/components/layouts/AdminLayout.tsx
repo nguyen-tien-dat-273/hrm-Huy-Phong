@@ -249,7 +249,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           to="/admin/overview"
           aria-label={orgName || 'HRM Huy Phong'}
           title={orgName || 'HRM Huy Phong'}
-          className="flex h-10 flex-shrink-0 items-center gap-3 rounded-none px-1.5"
+          className="flex h-10 flex-shrink-0 items-center gap-3 rounded-md px-1.5"
         >
           <img src="/logo-mark.png?v=3" alt="" aria-hidden="true" className="h-7 w-7 flex-shrink-0 object-contain" />
           <span className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{orgName || 'HRM Huy Phong'}</span>
@@ -266,13 +266,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                   to={item.to}
                   end={exactMatchPaths.has(item.to.split(/[?#]/, 1)[0])}
                   aria-label={item.label}
-                  className={`relative flex h-10 flex-shrink-0 items-center gap-3 rounded-none px-2.5 transition-colors duration-150 ${
-                    isActive ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30' : 'text-slate-600 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400'
+                  className={`relative flex h-10 flex-shrink-0 items-center gap-3 rounded-md px-2.5 transition-[background-color,color,box-shadow] duration-150 ease-out ${
+                    isActive ? 'bg-indigo-50 text-indigo-700 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
                   }`}
                 >
                   <Icon className="h-5 w-5 flex-shrink-0" />
                   <span className="truncate text-sm font-semibold">{item.label}</span>
-                  <CountBadge count={countFor(item.to)} inverted={isActive} className="ml-auto" />
+                  <CountBadge count={countFor(item.to)} className="ml-auto" />
                 </NavLink>
               );
             })
@@ -309,7 +309,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{orgName || 'HRM Huy Phong'}</p>
             </div>
           </div>
-          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Đóng menu điều hướng" className="ml-auto flex h-11 w-11 items-center justify-center rounded-none text-slate-600 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Đóng menu điều hướng" className="ml-auto flex h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -320,7 +320,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               {/* Nhac lai dang dung trong module nao: thanh ngang o tren co the
                   bi cuon khuat, va man hinh hep thi no xuong dong. */}
               <div className="mb-3 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-3 pb-3">
-                <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none ${activeGroup.iconOn}`}>
+                <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded ${activeGroup.iconOn}`}>
                   <activeGroup.icon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
@@ -340,25 +340,25 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     to={item.to}
                     onClick={() => setSidebarOpen(false)}
                     end={exactMatchPaths.has(item.to.split(/[?#]/, 1)[0])}
-                    className={`group flex items-start gap-3 rounded-none px-3 py-2.5 transition-colors duration-200 ${
+                    className={`group flex items-start gap-3 rounded-md px-3 py-2.5 transition-colors duration-200 ${
                       isActive
-                        ? 'bg-indigo-600 shadow-sm shadow-indigo-600/30'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'relative bg-indigo-50 ring-1 ring-indigo-200 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-indigo-600 dark:bg-indigo-500/15 dark:ring-indigo-500/30'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     <Icon
-                      className={`mt-0.5 h-5 w-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-110 ${
-                        isActive ? 'text-white' : 'text-indigo-500 dark:text-indigo-400'
+                      className={`mt-0.5 h-5 w-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                        isActive ? 'text-indigo-700 dark:text-indigo-300' : 'text-indigo-600 dark:text-indigo-400'
                       }`}
                     />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-semibold leading-snug ${
-                        isActive ? 'text-white' : 'text-slate-800 dark:text-slate-200'
+                        isActive ? 'text-indigo-800 dark:text-indigo-200' : 'text-slate-800 dark:text-slate-200'
                       }`}>
                         {item.label}
                       </span>
                     </span>
-                    <CountBadge count={countFor(item.to)} inverted={isActive} className="mt-0.5" />
+                    <CountBadge count={countFor(item.to)} className="mt-0.5" />
                   </NavLink>
                 );
               })}
@@ -367,7 +367,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="border-t border-slate-200 dark:border-slate-800 p-3">
-          <div className="flex items-center gap-3 rounded-none bg-slate-50 dark:bg-slate-800 px-3 py-2">
+          <div className="flex items-center gap-3 rounded-md bg-slate-50 dark:bg-slate-800 px-3 py-2">
             <Avatar name={profile?.name || ''} url={profile?.avatar_url} size="sm" />
             <div className="flex-1 min-w-0">
               <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{profile?.name}</p>
@@ -382,18 +382,18 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="app-header min-h-[4.5rem] bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-[35] backdrop-blur-xl">
+        <header className="app-header min-h-[4.5rem] bg-white/85 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-[35] backdrop-blur-xl">
           {/* `min-w-0 flex-1`: o flex mac dinh `min-width: auto` nen KHONG co
               nho hon noi dung. Khoi ben trong da co min-w-0 de cat chu, nhung
               cha khong co thi phep co khong bao gio truyen xuong - header
               phinh ra 751px trong khung 553px va day ca trang tran ngang. */}
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Mở menu điều hướng" className="flex h-11 w-11 items-center justify-center rounded-none text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:hidden">
+            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Mở menu điều hướng" className="flex h-11 w-11 items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:hidden">
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex min-w-0 flex-col">
               <div className="flex items-center gap-2">
-                {currentPage?.group && <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">{currentPage.group}</span>}
+                {currentPage?.group && <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">{currentPage.group}</span>}
                 {currentPage?.group && <span className="hidden sm:inline text-slate-600 dark:text-slate-400">/</span>}
                 <h1 className="font-display truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">{currentPage?.label || 'Khu quản trị'}</h1>
               </div>
@@ -420,7 +420,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               <button
                 onClick={() => setLauncherOpen(!launcherOpen)}
                 onFocus={openLauncherHover}
-                className={`relative flex h-11 items-center gap-2 rounded-none px-3 text-sm font-bold transition-colors ${
+                className={`relative flex h-11 items-center gap-2 rounded-md px-3 text-sm font-bold transition-colors ${
                   activeGroup
                     ? activeGroup.chip
                     : 'bg-slate-800 text-white hover:bg-slate-900'
@@ -446,7 +446,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 <div
                   onMouseEnter={openLauncherHover}
                   onMouseLeave={scheduleCloseLauncher}
-                  className="fixed inset-x-4 top-[4.5rem] z-50 rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(38rem,calc(100vw-2rem))]"
+                  className="fixed inset-x-4 top-[4.5rem] z-50 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(38rem,calc(100vw-2rem))]"
                 >
                   <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
                     {groupsWithItems.map((group) => {
@@ -459,14 +459,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                           type="button"
                           onClick={() => openModule(group.name)}
                           aria-current={isActive ? 'true' : undefined}
-                          className={`relative flex flex-col items-center gap-2 rounded-none px-2 py-3.5 text-center transition-colors ${
+                          className={`relative flex flex-col items-center gap-2 rounded-md px-2 py-3.5 text-center transition-colors ${
                             isActive ? group.tileOn : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'
                           }`}
                         >
                           {/* Mau rieng tung module: 8 o cung mau xam thi phai
                               doc ten moi phan biet, con khac mau thi nho duoc
                               bang vi tri va mau sau vai lan dung. */}
-                          <span className={`flex h-14 w-14 items-center justify-center rounded-none transition-colors ${
+                          <span className={`flex h-14 w-14 items-center justify-center rounded transition-colors ${
                             isActive ? group.iconOn : group.iconIdle
                           }`}>
                             <Icon className="h-7 w-7" strokeWidth={2.25} />
@@ -493,19 +493,19 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
-              className="hidden h-11 items-center gap-2 rounded-none border border-slate-200 dark:border-slate-700 pl-3 pr-2 text-slate-600 dark:text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600 dark:hover:border-slate-600 dark:hover:text-slate-300 md:flex"
+              className="hidden h-11 items-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 pl-3 pr-2 text-slate-600 dark:text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600 dark:hover:border-slate-600 dark:hover:text-slate-300 md:flex"
               aria-label="Mở tìm nhanh"
             >
               <Search className="w-4 h-4" />
               <span className="text-sm">Tìm nhanh</span>
-              <kbd className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800 rounded-none px-1.5 py-0.5">Ctrl K</kbd>
+              <kbd className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800 rounded px-1.5 py-0.5">Ctrl K</kbd>
             </button>
 
             {/* Chuyển sáng/tối */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-11 w-11 items-center justify-center rounded-none text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="flex h-11 w-11 items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
             >
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
@@ -515,20 +515,20 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => { setNotifOpen(!notifOpen); setAvatarOpen(false); setLauncherOpen(false); }}
-                className="relative p-2.5 rounded-none hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="relative p-2.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 aria-label={unreadCount > 0 ? `Mở thông báo, ${unreadCount} thông báo mới` : 'Mở thông báo'}
                 aria-expanded={notifOpen}
               >
                 <Bell className="w-5 h-5 text-slate-600 dark:text-slate-300" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-gradient-to-br from-red-500 to-rose-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                  <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-600 text-white text-[11px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
                     {unreadCount}
                   </span>
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-12 w-80 bg-white dark:bg-slate-800 rounded-none shadow-lifted border border-slate-100 dark:border-slate-700 z-40 modal-in overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
+                <div className="pop-in absolute right-0 top-12 w-80 bg-white dark:bg-slate-800 rounded-xl shadow-lifted border border-slate-100 dark:border-slate-700 z-40 modal-in overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-800">
                     <span className="font-display font-semibold text-sm text-slate-800 dark:text-slate-100">Thông báo</span>
                     {unreadCount > 0 && (
                       <button onClick={markAllRead} className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700">Đánh dấu đã đọc</button>
@@ -557,7 +557,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <div className="relative" ref={avatarRef}>
               <button
                 onClick={() => { setAvatarOpen(!avatarOpen); setNotifOpen(false); setLauncherOpen(false); }}
-                className="flex items-center gap-2 p-1.5 pr-2.5 rounded-none hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center gap-2 p-1.5 pr-2.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 aria-label="Mở menu tài khoản"
                 aria-expanded={avatarOpen}
               >
@@ -565,8 +565,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 <ChevronDown className={`w-4 h-4 text-slate-600 transition-transform duration-200 ${avatarOpen ? 'rotate-180' : ''}`} />
               </button>
               {avatarOpen && (
-                <div className="absolute right-0 top-12 w-56 bg-white dark:bg-slate-800 rounded-none shadow-lifted border border-slate-100 dark:border-slate-700 z-40 modal-in py-1.5 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
+                <div className="pop-in absolute right-0 top-12 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lifted border border-slate-100 dark:border-slate-700 z-40 modal-in py-1.5 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{profile?.name}</p>
                     <p className="text-xs text-slate-600 dark:text-slate-400 truncate">{profile?.email}</p>
                   </div>
@@ -574,28 +574,28 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     onClick={() => { setAvatarOpen(false); navigate('/profile'); }}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors text-left"
                   >
-                    <span className="w-7 h-7 rounded-none bg-slate-100 dark:bg-slate-700 flex items-center justify-center"><UserCircle className="w-4 h-4 text-slate-600 dark:text-slate-300" /></span>
+                    <span className="w-7 h-7 rounded bg-slate-100 dark:bg-slate-700 flex items-center justify-center"><UserCircle className="w-4 h-4 text-slate-600 dark:text-slate-300" /></span>
                     Hồ sơ cá nhân
                   </button>
                   <button
                     onClick={handleSwitchToStaff}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors text-left"
                   >
-                    <span className="w-7 h-7 rounded-none bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center"><Eye className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /></span>
+                    <span className="w-7 h-7 rounded bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center"><Eye className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /></span>
                     Nhân Viên - Admin
                   </button>
                   <button
                     onClick={() => { setAvatarOpen(false); navigate('/change-password'); }}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors text-left"
                   >
-                    <span className="w-7 h-7 rounded-none bg-violet-50 dark:bg-violet-500/15 flex items-center justify-center"><KeyRound className="w-4 h-4 text-violet-600 dark:text-violet-400" /></span>
+                    <span className="w-7 h-7 rounded bg-violet-50 dark:bg-violet-500/15 flex items-center justify-center"><KeyRound className="w-4 h-4 text-violet-600 dark:text-violet-400" /></span>
                     Đổi mật khẩu
                   </button>
                   <button
                     onClick={handleSignOut}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors text-left"
                   >
-                    <span className="w-7 h-7 rounded-none bg-red-50 dark:bg-red-500/15 flex items-center justify-center"><LogOut className="w-4 h-4" /></span>
+                    <span className="w-7 h-7 rounded bg-red-50 dark:bg-red-500/15 flex items-center justify-center"><LogOut className="w-4 h-4" /></span>
                     Đăng xuất
                   </button>
                 </div>
@@ -605,7 +605,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main id="main-content" tabIndex={-1} className="page-content flex-1 p-4 sm:p-6 lg:p-8 xl:p-10 max-w-[1520px] w-full mx-auto page-fade-in">
+        <main id="main-content" tabIndex={-1} className="page-content flex-1 p-2 sm:p-3 lg:p-4 max-w-[2200px] w-full mx-auto page-fade-in">
           {/* Lưới an toàn: một trang ném lỗi thì chỉ trang đó hiện báo lỗi,
               thanh điều hướng và đầu trang vẫn còn để đi chỗ khác. Không có
               nó thì React gỡ cả cây và màn hình trắng trơn. */}

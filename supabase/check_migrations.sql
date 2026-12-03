@@ -23,6 +23,19 @@
 with probe as (
   select * from (values
 
+    ('20261127110000_merge_overtime_sheet',
+     not exists (select 1 from public.payroll_sheets where lower(trim(name)) = 'làm thêm giờ vc'),
+     'Gop bang lam them gio'),
+
+    ('20261127100000_print_signers_totals_notes',
+     to_regclass('public.payroll_sheet_notes') is not null,
+     'Nguoi ky theo tung chung tu, dong tong bang luong, ghi chu cuoi bang'),
+
+    ('20261126110000_document_signers',
+     exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'app_settings' and column_name = 'document_signers'),
+     'Ho ten nguoi ky dung chung tren ban in'),
+
     -- --- Luong van hanh loi (thang 9, dot dau) -----------------------------
     -- Hai file nay truoc day khong duoc do, nen production co the dut giua
     -- file ma bang kiem tra van im lang. Do TAT CA object quan trong o cuoi

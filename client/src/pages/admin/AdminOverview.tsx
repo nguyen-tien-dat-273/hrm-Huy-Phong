@@ -146,7 +146,7 @@ export function AdminOverview() {
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* ============ Mở đầu & hành động nhanh ============ */}
-      <section className="dashboard-hero relative overflow-hidden rounded-none border border-slate-200/70 px-5 py-6 shadow-card sm:px-7 sm:py-7 lg:px-8" aria-labelledby="overview-heading">
+      <section className="dashboard-hero relative overflow-hidden rounded-lg border border-slate-200/70 px-5 py-6 shadow-card sm:px-7 sm:py-7 lg:px-8" aria-labelledby="overview-heading">
         <div className="dashboard-hero-orb" aria-hidden="true" />
         <div className="relative z-10 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
@@ -167,7 +167,7 @@ export function AdminOverview() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3 rounded-none border border-white/80 bg-white/72 px-4 py-3 shadow-sm backdrop-blur">
+            <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white/72 px-4 py-3 shadow-sm backdrop-blur">
               <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-sm font-extrabold text-emerald-700 ring-1 ring-emerald-100">
                 {healthyRate}%
               </div>
@@ -177,10 +177,10 @@ export function AdminOverview() {
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => navigate('/admin/projects')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-none border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:flex-none">
+              <button onClick={() => navigate('/admin/projects')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:flex-none">
                 <Plus className="h-4 w-4" /> Dự án
               </button>
-              <button onClick={() => navigate('/admin/reports')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-none bg-slate-950 px-4 text-sm font-semibold text-white shadow-lg shadow-slate-900/15 transition hover:-translate-y-0.5 hover:bg-slate-800 sm:flex-none">
+              <button onClick={() => navigate('/admin/reports')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white shadow-lg shadow-slate-900/15 transition hover:-translate-y-0.5 hover:bg-slate-800 sm:flex-none">
                 <BarChart3 className="h-4 w-4" /> Báo cáo
               </button>
             </div>
@@ -351,7 +351,7 @@ function KpiCard({ icon, value, label, hint, tone = 'blue' }: {
     <Card className="group relative overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lifted">
       <span className={`absolute inset-x-0 top-0 h-0.5 ${tones.line}`} />
       <CardContent className="flex items-start gap-4 px-5 py-5">
-        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none ring-1 ${tones.icon}`}>{icon}</span>
+        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded ring-1 ${tones.icon}`}>{icon}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-semibold leading-tight text-slate-600">{label}</p>
@@ -372,15 +372,15 @@ function ProjectHealthRow({ ph, onClick }: { ph: ProjectHealth; onClick: () => v
   const behind = ph.timeElapsed - ph.progress >= 0.2;
 
   return (
-    <button onClick={onClick} aria-label={`Mở dự án ${ph.project.name}`} className="group w-full border-b border-slate-100 px-4 py-5 text-left transition-colors last:border-0 hover:bg-indigo-50/45 sm:px-6">
+    <button onClick={onClick} aria-label={`Mở dự án ${ph.project.name}`} className="group w-full border-b border-grid px-4 py-5 text-left transition-colors last:border-0 hover:bg-indigo-50/45 sm:px-6">
       <div className="flex items-start gap-4">
         <div className={`mt-1 h-10 w-1 flex-shrink-0 rounded-full transition-transform group-hover:scale-y-110 ${cfg.dot}`} />
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-3 mb-2">
             <span className="text-[11px] font-bold text-slate-600 uppercase tracking-widest">PRJ-{ph.project.id.slice(0,4).toUpperCase()}</span>
             <span className="text-sm font-bold text-slate-800 truncate">{ph.project.name}</span>
-            <span className={`px-1.5 py-0.5 rounded-none text-[11px] font-bold uppercase tracking-widest ${cfg.color}`}>{cfg.label}</span>
-            <span className={`px-1.5 py-0.5 rounded-none text-[11px] font-semibold ${status.color}`}>{status.label}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-widest ${cfg.color}`}>{cfg.label}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${status.color}`}>{status.label}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
@@ -432,7 +432,7 @@ function MilestoneRow({ m }: { m: Milestone }) {
   const soon = m.daysUntil <= 3;
   return (
     <div className="flex items-start gap-3 px-5 py-3">
-      <div className={`w-8 h-8 rounded-none flex items-center justify-center flex-shrink-0 ${color}`}>{icon}</div>
+      <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ${color}`}>{icon}</div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-slate-800 truncate">{m.title}</p>
         <p className="text-xs text-slate-600 truncate">{m.projectName}</p>

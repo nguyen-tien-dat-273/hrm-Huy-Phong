@@ -224,10 +224,10 @@ export function StaffWorklog() {
       {/* Chọn ngày */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <button onClick={() => shiftDate(-1)} className="p-2 rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Ngày trước">
+          <button onClick={() => shiftDate(-1)} className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Ngày trước">
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <button onClick={() => shiftDate(1)} disabled={date >= getTodayString()} className="p-2 rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-40" aria-label="Ngày sau">
+          <button onClick={() => shiftDate(1)} disabled={date >= getTodayString()} className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-40" aria-label="Ngày sau">
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -237,7 +237,7 @@ export function StaffWorklog() {
           value={date}
           onChange={(e) => { if (e.target.value) setDate(e.target.value > getTodayString() ? getTodayString() : e.target.value); }}
           max={getTodayString()}
-          className="h-11 px-3 rounded-none border border-slate-300 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          className="h-11 px-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
         />
 
         <p className="text-sm text-slate-600">
@@ -343,7 +343,7 @@ export function StaffWorklog() {
                     disabled={lockedProjectIds.has(entry.task.project_id)}
                     placeholder="0"
                     aria-label={`Số giờ cho ${entry.task.title}`}
-                    className="w-20 h-11 px-3 text-center rounded-none border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    className="w-20 h-11 px-3 text-center rounded-md border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
                   <span className="text-sm text-slate-600 -ml-1.5">giờ</span>
 
@@ -354,7 +354,7 @@ export function StaffWorklog() {
                     disabled={lockedProjectIds.has(entry.task.project_id)}
                     placeholder="Ghi chú (không bắt buộc)"
                     aria-label={`Ghi chú cho ${entry.task.title}`}
-                    className="w-full sm:w-56 h-11 px-3 rounded-none border border-slate-300 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full sm:w-56 h-11 px-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               ))}
@@ -379,7 +379,7 @@ export function StaffWorklog() {
                     {attendanceShifts.length > 0 ? 'Chưa check-out nên chưa tính được giờ có mặt.' : 'Không có dữ liệu chấm công ngày này.'}
                   </p>
                 ) : gap !== null && gap > UNLOGGED_TOLERANCE_HOURS ? (
-                  <p className="flex items-start gap-2 text-amber-700 bg-amber-50 border border-amber-200 rounded-none px-3.5 py-2.5">
+                  <p className="flex items-start gap-2 text-amber-700 bg-amber-50 border border-amber-200 rounded px-3.5 py-2.5">
                     <TriangleAlert className="w-4.5 h-4.5 flex-shrink-0 mt-0.5" />
                     <span>
                       Chấm công ghi nhận <strong>{formatHours(presentHours)}</strong> có mặt, nhật ký mới khai{' '}
@@ -387,7 +387,7 @@ export function StaffWorklog() {
                     </span>
                   </p>
                 ) : gap !== null && gap < -UNLOGGED_TOLERANCE_HOURS ? (
-                  <p className="flex items-start gap-2 text-blue-700 bg-blue-50 border border-blue-200 rounded-none px-3.5 py-2.5">
+                  <p className="flex items-start gap-2 text-blue-700 bg-blue-50 border border-blue-200 rounded px-3.5 py-2.5">
                     <TriangleAlert className="w-4.5 h-4.5 flex-shrink-0 mt-0.5" />
                     <span>
                       Khai <strong>{formatHours(Math.abs(gap))}</strong> nhiều hơn giờ có mặt ({formatHours(presentHours)}).

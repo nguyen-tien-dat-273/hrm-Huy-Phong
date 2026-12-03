@@ -16,7 +16,7 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import {
-  LEAVE_TYPE_CONFIG, leaveStatusLabel, leaveRequestDetail, countWorkingDays, calculateLedgerBalance, defaultLeaveDate,
+  LEAVE_TYPE_CONFIG, LEAVE_TYPE_OPTIONS, leaveStatusLabel, leaveRequestDetail, countWorkingDays, calculateLedgerBalance, defaultLeaveDate,
 } from '@/lib/leave';
 import { formatDate } from '@/lib/utils';
 import { EMPTY_SCHEDULES, fetchWorkSchedules, type ScheduleSet } from '@/lib/workSchedule';
@@ -332,7 +332,7 @@ export function StaffLeave() {
 
       {/* ---- Quỹ phép năm ------------------------------------------------- */}
       <Card className="overflow-hidden border-2 border-slate-300 dark:border-slate-700 shadow-sm">
-        <div className="h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+        <div className="h-0.5 bg-indigo-600" />
         <CardContent>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -362,16 +362,16 @@ export function StaffLeave() {
             />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-            <span className="rounded-none bg-emerald-50 px-3 py-2 font-medium text-emerald-700"><span className="mb-1 block h-2 w-2 rounded-full bg-emerald-500" />Đã dùng <strong className="block text-base">{balance.used}</strong></span>
-            <span className="rounded-none bg-amber-50 px-3 py-2 font-medium text-amber-700"><span className="mb-1 block h-2 w-2 rounded-full bg-amber-400" />Chờ duyệt <strong className="block text-base">{balance.pending}</strong></span>
-            <span className="rounded-none bg-slate-100 px-3 py-2 font-medium text-slate-600"><span className="mb-1 block h-2 w-2 rounded-full bg-slate-300" />Còn lại <strong className="block text-base">{balance.remaining}</strong></span>
+            <span className="rounded bg-emerald-50 px-3 py-2 font-medium text-emerald-700"><span className="mb-1 block h-2 w-2 rounded-full bg-emerald-500" />Đã dùng <strong className="block text-base">{balance.used}</strong></span>
+            <span className="rounded bg-amber-50 px-3 py-2 font-medium text-amber-700"><span className="mb-1 block h-2 w-2 rounded-full bg-amber-400" />Chờ duyệt <strong className="block text-base">{balance.pending}</strong></span>
+            <span className="rounded bg-slate-100 px-3 py-2 font-medium text-slate-600"><span className="mb-1 block h-2 w-2 rounded-full bg-slate-300" />Còn lại <strong className="block text-base">{balance.remaining}</strong></span>
           </div>
           {ledger.length > 0 && (
             <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-3">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"><History className="h-3.5 w-3.5" />Phát sinh gần nhất</p>
               <div className="flex flex-wrap gap-2">
                 {ledger.slice(0, 4).map((entry) => (
-                  <span key={entry.id} className="rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                  <span key={entry.id} className="rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-semibold">
                     {entry.note || entry.entry_type}: <strong className={Number(entry.days) > 0 ? 'text-emerald-700' : 'text-red-600'}>{Number(entry.days) > 0 ? '+' : ''}{Number(entry.days)}</strong>
                   </span>
                 ))}
@@ -423,7 +423,7 @@ export function StaffLeave() {
                       </p>
                       {request.reason && <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{request.reason}</p>}
                       {request.status === 'pending' && request.approval_stage === 'HR' && (
-                        <p className="text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1 rounded-none mt-1.5 flex items-center gap-1.5 font-bold w-fit">
+                        <p className="text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1 rounded mt-1.5 flex items-center gap-1.5 font-bold w-fit">
                           <Sparkles className="w-3.5 h-3.5 flex-shrink-0 text-indigo-600" />
                           Đã qua duyệt của quản lý trực tiếp · Đang chờ Nhân sự/HR chốt
                         </p>
@@ -445,14 +445,14 @@ export function StaffLeave() {
                         <button
                           onClick={() => openEdit(request)}
                           title="Sửa đơn"
-                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(request)}
                           title="Hủy đơn"
-                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -493,7 +493,7 @@ export function StaffLeave() {
             value={form.leave_type}
             onChange={(e) => setForm({ ...form, leave_type: e.target.value as LeaveType })}
           >
-            {(Object.keys(LEAVE_TYPE_CONFIG) as LeaveType[]).map((t) => (
+            {LEAVE_TYPE_OPTIONS.map((t) => (
               <option key={t} value={t}>
                 {LEAVE_TYPE_CONFIG[t].label}
                 {!LEAVE_TYPE_CONFIG[t].paid ? ' (không hưởng lương)' : ''}
@@ -540,7 +540,7 @@ export function StaffLeave() {
             />
           )}
 
-          <div className="flex items-start gap-3 text-slate-600 bg-slate-50 border border-slate-200 rounded-none p-3.5 text-sm leading-relaxed">
+          <div className="flex items-start gap-3 text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-sm leading-relaxed">
             <CalendarOff className="w-4.5 h-4.5 text-slate-600 flex-shrink-0 mt-0.5" />
             <span>
               Số ngày tính công: <strong className="text-slate-800">{requestedDays}</strong>
@@ -561,7 +561,7 @@ export function StaffLeave() {
           {/* Chặn sớm ngay trên nút thay vì để bấm rồi mới báo lỗi — cho người
               dùng biết TẠI SAO chưa gửi được. */}
           {requestedDays <= 0 && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-none px-3 py-2">
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
               Khoảng đã chọn không có ngày làm việc nào (toàn thứ Bảy/Chủ nhật). Chọn lại ngày để gửi đơn.
             </p>
           )}

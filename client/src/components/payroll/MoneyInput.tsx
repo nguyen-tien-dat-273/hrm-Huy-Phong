@@ -140,7 +140,7 @@ export function MoneyInput({
         }
       }}
       className={`w-full border-2 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-600 text-right font-mono text-sm font-bold tabular-nums outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50 dark:disabled:bg-slate-900/50 disabled:text-slate-600 dark:disabled:text-slate-400 ${
-        large ? 'h-11 rounded-none px-3.5 shadow-sm' : 'h-9 rounded-none px-2.5'
+        large ? 'h-11 rounded-md px-3.5 shadow-sm' : 'h-9 rounded-md px-2.5'
       } ${invalid ? 'border-red-400 dark:border-red-500' : 'hover:border-slate-400 dark:hover:border-slate-500'} ${className}`}
     />
   );

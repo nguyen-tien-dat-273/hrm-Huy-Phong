@@ -14,7 +14,7 @@ export function ExportButtons<T>({
   className = '',
 }: {
   options: () => ExportOptions<T>;
-  /** Chữ ký điện tử + con dấu in ở chân bản in (chứng từ lương). */
+  /** Khối ký in ở chân bản in (chứng từ lương). */
   signOff?: () => PrintSignOff;
   disabled?: boolean;
   square?: boolean;
@@ -27,7 +27,9 @@ export function ExportButtons<T>({
     setBusy(true);
     try {
       const built = options();
-      await (mode === 'excel' ? exportExcel(signOff ? { ...built, footerLines: signOffLines(signOff()) } : built) : printTable(built, signOff?.()));
+      if (mode === 'excel' && built.customExcel) await built.customExcel();
+      else if (mode === 'print' && built.customPrint) await built.customPrint();
+      else await (mode === 'excel' ? exportExcel(signOff ? { ...built, footerLines: signOffLines(signOff()) } : built) : printTable(built, signOff?.()));
     } catch (error) {
       toast((mode === 'excel' ? 'Xuất dữ liệu' : 'In') + ' thất bại: ' + (error instanceof Error ? error.message : String(error)), 'error');
     }

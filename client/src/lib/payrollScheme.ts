@@ -144,7 +144,7 @@ export const SCHEME_STATUS_TONE: Record<SchemeRequestStatus, string> = {
   SUBMITTED: 'bg-amber-50 text-amber-700',
   APPROVED: 'bg-emerald-50 text-emerald-700',
   REJECTED: 'bg-red-50 text-red-700',
-  CANCELLED: 'bg-slate-100 text-slate-400',
+  CANCELLED: 'bg-slate-100 text-slate-600',
 };
 
 /** Đề xuất còn mở (nháp / chờ duyệt / bị từ chối) của một đối tượng — mỗi đối tượng tối đa một. */

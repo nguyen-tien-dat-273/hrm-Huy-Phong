@@ -24,7 +24,7 @@ export interface ExportOptions<T> {
   subtitle?: string;
   columns: ExportColumn<T>[];
   rows: readonly T[];
-  /** Các dòng chữ ở cuối sheet (Excel) — vd. chữ ký điện tử của chứng từ lương. */
+  /** Các dòng chữ ở cuối sheet (Excel) — vd. khối ký của chứng từ lương. */
   footerLines?: string[];
   /**
    * Tiêu đề hai tầng: mỗi phần tử phủ `span` cột liên tiếp (tổng span = số cột).
@@ -39,6 +39,9 @@ export interface ExportOptions<T> {
   preface?: string[];
   /** Dòng "Tổng cộng" cuối bảng, cùng số ô với `columns`. */
   totalRow?: (string | number | null)[];
+  /** Bảng có khuôn riêng (bảng lương theo mẫu Excel): nút Xuất / In gọi thẳng hai hàm này. */
+  customExcel?: () => Promise<void>;
+  customPrint?: () => Promise<void>;
 }
 
 export interface Letterhead {

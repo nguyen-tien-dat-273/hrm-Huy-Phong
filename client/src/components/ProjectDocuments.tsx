@@ -214,7 +214,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
           setModalOpen(true);
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`rounded-none border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${
+        className={`rounded-lg border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${
           dragging ? 'border-blue-400 bg-blue-50/60' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
         }`}
       >
@@ -239,22 +239,22 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
       {loading ? (
         <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
       ) : loadError ? (
-        <div className="bg-white border border-slate-200 rounded-none"><ErrorState message={loadError} onRetry={load} /></div>
+        <div className="bg-white border border-slate-200 rounded-lg"><ErrorState message={loadError} onRetry={load} /></div>
       ) : documents.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-none">
+        <div className="bg-white border border-slate-200 rounded-lg">
           <EmptyState
             icon={<FileText className="w-8 h-8" />}
             title="Chưa có tài liệu"
           />
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-none divide-y divide-slate-50 overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-50 overflow-hidden">
           {pg.rows.map((doc) => {
             const type = DOCUMENT_TYPE_CONFIG[doc.doc_type];
             const isLink = !!doc.external_url;
             return (
               <div key={doc.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-slate-50/70 transition-colors">
-                <div className={`w-10 h-10 rounded-none flex items-center justify-center flex-shrink-0 ${isLink ? 'bg-cyan-50 text-cyan-600' : 'bg-slate-100 text-slate-600'}`}>
+                <div className={`w-10 h-10 rounded-md flex items-center justify-center flex-shrink-0 ${isLink ? 'bg-cyan-50 text-cyan-600' : 'bg-slate-100 text-slate-600'}`}>
                   {isLink ? <Link2 className="w-5 h-5" /> : <FileText className="w-5 h-5" />}
                 </div>
 
@@ -283,7 +283,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
                     onClick={() => handleOpen(doc, false)}
                     disabled={busyId === doc.id}
                     title={isLink ? 'Mở liên kết' : 'Xem'}
-                    className="p-2 rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-50"
+                    className="p-2 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-50"
                   >
                     {busyId === doc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <ExternalLink className="w-4 h-4" />}
                   </button>
@@ -291,7 +291,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
                     <button
                       onClick={() => handleOpen(doc, true)}
                       title="Tải về"
-                      className="p-2 rounded-none text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                      className="p-2 rounded-md text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
                     >
                       <Download className="w-4 h-4" />
                     </button>
@@ -299,7 +299,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
                   <button
                     onClick={() => handleDelete(doc)}
                     title="Xóa"
-                    className="p-2 rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+                    className="p-2 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -322,7 +322,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
                 key={opt.key}
                 type="button"
                 onClick={() => setSource(opt.key)}
-                className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-none text-sm font-medium border transition-colors ${
+                className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-md text-sm font-medium border transition-colors ${
                   source === opt.key
                     ? 'border-blue-300 bg-blue-50 text-blue-700'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -340,7 +340,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center gap-3 p-3.5 rounded-none border border-slate-200 hover:bg-slate-50 transition-colors text-left"
+                className="w-full flex items-center gap-3 p-3.5 rounded-md border border-slate-200 hover:bg-slate-50 transition-colors text-left"
               >
                 <FileText className="w-5 h-5 text-slate-600 flex-shrink-0" />
                 <span className="min-w-0 flex-1">
@@ -394,12 +394,12 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
               tick, họ sẽ MẤT LUÔN quyền xem tài liệu mình vừa tải — policy
               `documents_select` đòi quyền `projects` mới đọc được tài liệu mật. */}
           {canManage && (
-            <label className="flex items-start gap-2.5 cursor-pointer select-none p-3 rounded-none border border-slate-200">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none p-3 rounded-md border border-slate-200">
               <input
                 type="checkbox"
                 checked={form.confidential}
                 onChange={(e) => setForm({ ...form, confidential: e.target.checked })}
-                className="mt-0.5 w-4 h-4 rounded-none border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-0.5 w-4 h-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
               />
               <span>
                 <span className="block text-sm font-medium text-slate-800">Tài liệu mật</span>

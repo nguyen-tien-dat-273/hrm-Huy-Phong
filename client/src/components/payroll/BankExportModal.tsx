@@ -21,7 +21,7 @@ import { fetchBankAccounts, fetchBankTemplates, recordBankExport } from '@/lib/p
 import type { BankExportField, EmployeeBankAccount, PayrollBankTemplate, PayrollRun, Profile } from '@/types';
 
 export interface BankExportRow {
-  profile: Pick<Profile, 'id' | 'name' | 'employee_code'>;
+  profile: Pick<Profile, 'id' | 'name' | 'employee_code' | 'id_number'>;
   net: number;
 }
 
@@ -68,7 +68,8 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
     const text = (value: string) => (template?.strip_diacritics ? stripVietnamese(value) : value);
     switch (field) {
       case 'seq': return index + 1;
-      case 'employee_code': return row.profile.employee_code ?? '';
+      case 'employee_code':
+      case 'id_number': return row.profile.id_number ?? '';
       case 'account_holder': return text(account.account_holder).toUpperCase();
       case 'account_number': return account.account_number;
       case 'bank_name': return text(account.bank_name);
@@ -157,7 +158,7 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
         <div className="space-y-4" role="status" aria-busy="true">
           <span className="sr-only">Đang tải mẫu ngân hàng…</span>
           <div className="space-y-1.5">
-            <Skeleton className="h-4 w-36 !rounded-none" />
+            <Skeleton className="h-4 w-36 " />
             <Skeleton className="h-11 w-full" />
           </div>
           <Skeleton className="h-28 w-full" />
@@ -166,19 +167,19 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
         <p className="py-8 text-center text-sm text-slate-600">Chưa có mẫu file ngân hàng nào đang dùng.</p>
       ) : (
         <div className="space-y-4">
-          <Select className="!rounded-none" label="Mẫu file ngân hàng" required value={code} onChange={(event) => setCode(event.target.value)}>
+          <Select className="" label="Mẫu file ngân hàng" required value={code} onChange={(event) => setCode(event.target.value)}>
             {templates.map((row) => <option key={row.code} value={row.code}>{row.name}</option>)}
           </Select>
           {template?.note && <p className="text-xs leading-relaxed text-slate-600">{template.note}</p>}
 
-          <div className="grid grid-cols-3 gap-2 rounded-none bg-slate-50 p-3 text-xs">
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
             <div><p className="font-bold uppercase tracking-wider text-slate-600">Số dòng</p><p className="text-sm font-bold text-slate-800">{ready.length}</p></div>
             <div><p className="font-bold uppercase tracking-wider text-slate-600">Tổng chuyển</p><p className="text-sm font-bold text-indigo-700">{formatVND(total)}</p></div>
             <div><p className="font-bold uppercase tracking-wider text-slate-600">Cột</p><p className="text-sm font-bold text-slate-800">{template?.columns.length ?? 0}</p></div>
           </div>
 
           {missing.length > 0 && (
-            <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
               <span>
                 {missing.length} người chưa khai tài khoản nhận lương nên KHÔNG có trong file:{' '}
@@ -188,11 +189,11 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
           )}
 
           {template && ready.length > 0 && (
-            <div className="max-h-64 overflow-auto rounded-none border border-slate-300 dark:border-slate-700 shadow-sm">
+            <div className="max-h-64 overflow-auto rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm">
               <table className="w-full text-xs border-collapse">
-                <thead className="sticky top-0 bg-[#fdf2f4] dark:bg-[#201114] border-b-2 border-[#bf1f2b] dark:border-[#e66a76] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                <thead className="sticky top-0 bg-[#f6f8fb] dark:bg-[#1e293b] border-b-2 border-[#2563eb] dark:border-[#93c5fd] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                   <tr>{template.columns.map((column) => (
-                    <th key={column.header} className="px-3 py-2 text-left font-black text-[#5c0f16] dark:text-[#fde8ea] uppercase tracking-wider text-[11px] border-l border-[#eed5d8] dark:border-[#4a1c22] first:border-l-0">
+                    <th key={column.header} className="px-3 py-2 text-left font-black text-[#1e293b] dark:text-[#e2e8f0] uppercase tracking-wider text-[11px] border-l border-[#eed5d8] dark:border-[#4a1c22] first:border-l-0">
                       {column.header}
                     </th>
                   ))}</tr>

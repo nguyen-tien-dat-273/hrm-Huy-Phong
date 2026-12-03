@@ -72,6 +72,8 @@ export interface PayrollWorkspace {
   payslipLayouts: PayslipLayout[];
   /** Bảng lương cấu hình được (BL 01, BL 02, Lương cắt lô…) — chỉ để xem / nhập. */
   sheets: PayrollSheet[];
+  /** Chức danh (id → tên) — cột Chức vụ của bảng lương. */
+  positionTitles: Record<string, string>;
   inputs: PayrollInput[];
   attendance: Attendance[];
   leaves: LeaveRequest[];
@@ -115,7 +117,7 @@ export async function loadPayrollWorkspace(
 ): Promise<PayrollWorkspace> {
   const empty: PayrollWorkspace = {
     profiles: [], units: [], categories: [], components: [], paramVersions: [],
-    items: [], schemes: [], schemeItems: [], payslipLayouts: [], sheets: [], inputs: [],
+    items: [], schemes: [], schemeItems: [], payslipLayouts: [], sheets: [], positionTitles: {}, inputs: [],
     attendance: [], leaves: [], attendanceRequests: [], holidays: [], schedules: EMPTY_SCHEDULES,
     adjustments: [], schemeRequests: [], run: null, runEvents: [], payslips: [], payslipLines: [],
     readiness: null, kpiCodes: [], timesheetCodes: [], timesheetLocked: false, engineReady: false, specReady: false, error: null,
@@ -126,14 +128,14 @@ export async function loadPayrollWorkspace(
     versions, schedules,
     profilesRes, unitsRes, categoriesRes, componentsRes, itemsRes, schemesRes, schemeItemsRes, inputsRes,
     attendanceRes, leavesRes, attendanceRequestsRes, runRes, periodRes, requestsRes, holidaysRes, adjustmentsRes,
-    layoutsRes, sheets,
+    layoutsRes, sheets, positionsRes,
   ] = await Promise.all([
     fetchParamVersions(),
     // Ca làm việc: cho công chuẩn theo tháng (BR-PAY-001) và đo đi muộn.
     fetchWorkSchedules(),
     // Cả người đã khoá tài khoản — lọc lại bên dưới theo cơ chế lương của tháng.
     supabase.from('profiles_directory').select('*').order('name'),
-    supabase.from('organization_units').select('id, code, name, unit_type, parent_id, manager_id, is_active, created_at, updated_at').order('name'),
+    supabase.from('organization_units').select('*').order('name'),
     supabase.from('payroll_component_categories').select('*').order('sort_order'),
     supabase.from('payroll_components').select('*').order('sort_order'),
     // Nạp mọi phiên bản (cả tháng sau): cơ chế sửa được từ một tháng muộn hơn tháng đang xem.
@@ -176,6 +178,7 @@ export async function loadPayrollWorkspace(
     supabase.from('payslip_layouts').select('unit_id, form_code, title, header, before_total, updated_at'),
     // Bảng có thể chưa tồn tại (migration chưa chạy) — Bảng lương chỉ còn kiểu xem mọi đầu mục.
     fetchPayrollSheets(),
+    supabase.from("job_positions").select("id, title"),
   ]);
 
   // Bảng của bộ máy lương chưa tồn tại nghĩa là migration chưa chạy. Đây là
@@ -243,6 +246,7 @@ export async function loadPayrollWorkspace(
     schemeItems: schemeItemsRes.error ? [] : (schemeItemsRes.data || []) as PaySchemeItem[],
     payslipLayouts: layoutsRes.error ? [] : (layoutsRes.data || []) as PayslipLayout[],
     sheets,
+    positionTitles: Object.fromEntries(((positionsRes.data || []) as Array<{ id: string; title: string }>).map((row) => [row.id, row.title])),
     inputs: (inputsRes.data || []) as PayrollInput[],
     attendance: (attendanceRes.data || []) as Attendance[],
     leaves: ((leavesRes.data || []) as LeaveRequest[]).filter((leave) => !leave.is_cancelled),

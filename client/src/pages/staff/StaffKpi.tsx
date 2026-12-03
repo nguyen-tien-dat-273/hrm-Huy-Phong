@@ -111,14 +111,14 @@ export function StaffKpi() {
 
       {loading ? (
         <div className="space-y-2 border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-10 w-full !rounded-none" />)}
+          {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-10 w-full " />)}
         </div>
       ) : tab === 'mine' ? (
         <div className="space-y-4">
           {sales && (
-            <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+            <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
               <CardContent className="space-y-3 py-3">
-                <div className="grid grid-cols-1 gap-px bg-slate-300 dark:bg-slate-700 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-px bg-grid sm:grid-cols-3">
                   {([
                     ['Doanh số cắt mã', sales.sales_actual, sales.sales_target],
                     ['Doanh số thu', sales.collect_actual, sales.collect_target],
@@ -147,14 +147,14 @@ export function StaffKpi() {
             </Card>
           )}
           {mySheet ? (
-            <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+            <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
               <CardContent className="py-4">
                 <KpiSheetView sheetId={mySheet.id} viewer={viewer} settings={monthSettings} locked={locked}
                   personName={profile?.name ?? ''} nameOf={nameOf} onChanged={() => void load(true)} />
               </CardContent>
             </Card>
           ) : (
-            <Card className="!rounded-none border-2 border-slate-300 dark:border-slate-700">
+            <Card className=" border-2 border-slate-300 dark:border-slate-700">
               <EmptyState icon={<Target className="h-8 w-8" />} title={`Chưa có phiếu KPI tháng ${monthLabelOf(month)}`}
                 description={period ? 'Bạn chưa được gán bộ KPI hoặc không thuộc diện đánh giá.' : 'Kỳ đánh giá tháng này chưa mở.'} />
             </Card>
@@ -178,7 +178,7 @@ export function StaffKpi() {
 
       <Modal square open={disputeOpen} onClose={() => setDisputeOpen(false)} title="Khiếu nại số liệu kinh doanh" size="sm">
         <div className="space-y-3">
-          <Textarea className="!rounded-none" label="Nội dung" required rows={3} value={dispute} onChange={(event) => setDispute(event.target.value)}
+          <Textarea className="" label="Nội dung" required rows={3} value={dispute} onChange={(event) => setDispute(event.target.value)}
             placeholder="Số nào sai, số đúng là bao nhiêu" autoFocus />
           <div className="flex justify-end gap-2">
             <Button variant="outline" theme="staff" onClick={() => setDisputeOpen(false)}>Huỷ</Button>
@@ -194,16 +194,16 @@ function SheetList({ sheets, nameOf, onOpen, empty, highlight, showMonth = false
   sheets: KpiSheet[]; nameOf: (id: string | null) => string; onOpen: (sheet: KpiSheet) => void; empty: string;
   highlight?: Set<string>; showMonth?: boolean;
 }) {
-  if (sheets.length === 0) return <Card className="!rounded-none"><CardContent className="py-10 text-center text-sm font-semibold text-slate-600">{empty}</CardContent></Card>;
+  if (sheets.length === 0) return <Card className=""><CardContent className="py-10 text-center text-sm font-semibold text-slate-600">{empty}</CardContent></Card>;
   const sorted = [...sheets].sort((a, b) => (showMonth
     ? b.period_month.localeCompare(a.period_month)
     : Number(highlight?.has(b.id)) - Number(highlight?.has(a.id)) || nameOf(a.user_id).localeCompare(nameOf(b.user_id), 'vi')));
   return (
-    <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+    <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
           <thead>
-            <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+            <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
               <th className="px-3 py-1.5 text-left">{showMonth ? 'Tháng' : 'Nhân viên'}</th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 text-center">Trạng thái</th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 text-center">Tự chấm</th>
@@ -215,7 +215,7 @@ function SheetList({ sheets, nameOf, onOpen, empty, highlight, showMonth = false
               <tr key={sheet.id} onClick={() => onOpen(sheet)} className={`cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/60 ${highlight?.has(sheet.id) ? 'bg-rose-50/60 dark:bg-rose-950/30' : ''}`}>
                 <td className="px-3 py-1.5 font-black text-xs text-slate-900 dark:text-slate-100">{showMonth ? monthLabelOf(sheet.period_month) : nameOf(sheet.user_id)}</td>
                 <td className="border-l border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-center">
-                  <span className={`inline-flex rounded-none px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>{SHEET_STATUS_LABEL[sheet.status]}</span>
+                  <span className={`inline-flex rounded px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>{SHEET_STATUS_LABEL[sheet.status]}</span>
                 </td>
                 <td className="border-l border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-center font-bold text-xs">{fmtPct(sheet.self_pct)}</td>
                 <td className="border-l border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-center font-black text-xs text-indigo-700 dark:text-indigo-400">

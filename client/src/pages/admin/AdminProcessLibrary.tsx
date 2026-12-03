@@ -183,7 +183,7 @@ export function AdminProcessLibrary() {
         <p className="flex items-start gap-2.5 text-sm leading-relaxed text-amber-800">
           <TriangleAlert className="mt-0.5 h-5 w-5 flex-shrink-0" />
           Chưa chạy migration{' '}
-          <code className="rounded-none bg-amber-50 px-1.5 py-0.5 font-mono text-xs">
+          <code className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-xs">
             20260930120000_process_library.sql
           </code>.
         </p>
@@ -215,7 +215,7 @@ export function AdminProcessLibrary() {
       ) : visible.length === 0 ? (
         <Card><CardContent>
           <div className="flex flex-col items-center gap-2 py-10 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-none bg-slate-50 text-slate-600">
+            <span className="flex h-11 w-11 items-center justify-center rounded bg-slate-50 text-slate-600">
               <BookOpen className="h-5 w-5" />
             </span>
             <p className="text-sm font-semibold text-slate-600">Thư viện chưa có tài liệu nào</p>
@@ -232,7 +232,7 @@ export function AdminProcessLibrary() {
               const status = STATUS_STYLE[doc.status];
               return (
                 <li key={doc.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none bg-indigo-50 text-indigo-600">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-indigo-50 text-indigo-600">
                     <FileText className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -265,7 +265,7 @@ export function AdminProcessLibrary() {
       <Modal open={!!selectedDoc} onClose={() => setSelectedDoc(null)} title={selectedDoc?.title || 'Chi tiết quy trình'} size="lg">
         {selectedDoc && <div className="space-y-4">
           <div className="flex flex-wrap gap-2"><Badge className="bg-slate-100 text-slate-700">{CATEGORY_LABEL[selectedDoc.category]}</Badge><Badge className={STATUS_STYLE[selectedDoc.status].color}>{STATUS_STYLE[selectedDoc.status].label}</Badge><Badge className="bg-indigo-50 text-indigo-700">{selectedDoc.version_label}</Badge></div>
-          <dl className="grid gap-3 rounded-none bg-slate-50 p-4 text-sm sm:grid-cols-3"><div><dt className="text-xs text-slate-600">Mã tài liệu</dt><dd className="mt-1 font-mono font-semibold">{selectedDoc.code}</dd></div><div><dt className="text-xs text-slate-600">Phạm vi</dt><dd className="mt-1 font-medium">{unitName(selectedDoc.unit_id)}</dd></div><div><dt className="text-xs text-slate-600">Ngày hiệu lực</dt><dd className="mt-1 font-medium">{formatDate(selectedDoc.effective_from)}</dd></div></dl>
+          <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3"><div><dt className="text-xs text-slate-600">Mã tài liệu</dt><dd className="mt-1 font-mono font-semibold">{selectedDoc.code}</dd></div><div><dt className="text-xs text-slate-600">Phạm vi</dt><dd className="mt-1 font-medium">{unitName(selectedDoc.unit_id)}</dd></div><div><dt className="text-xs text-slate-600">Ngày hiệu lực</dt><dd className="mt-1 font-medium">{formatDate(selectedDoc.effective_from)}</dd></div></dl>
           <div><h3 className="text-sm font-semibold text-slate-800">Nội dung / tóm tắt</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{selectedDoc.summary || 'Chưa có phần tóm tắt.'}</p></div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="text-xs text-slate-600">{selectedDoc.file_name || 'Chưa đính kèm file'}</span>{selectedDoc.file_path && <Button variant="outline" onClick={() => void openFile(selectedDoc)}><FileText className="h-4 w-4" />Mở tài liệu đầy đủ</Button>}</div>
         </div>}
@@ -322,7 +322,7 @@ export function AdminProcessLibrary() {
               type="file"
               accept=".pdf,.doc,.docx"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-none file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700"
+              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700"
             />
             {file && (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">

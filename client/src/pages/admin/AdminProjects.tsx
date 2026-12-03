@@ -213,7 +213,7 @@ export function AdminProjects() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm dự án..."
-              className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
             />
           </div>
           <Dropdown
@@ -261,11 +261,11 @@ export function AdminProjects() {
               return (
 <div
               key={project.id}
-              className="bg-white dark:bg-slate-900 rounded-none border border-slate-200/80 dark:border-slate-800 shadow-card p-5 hover:shadow-lifted hover:-translate-y-0.5 transition-all duration-300 group"
+              className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800 shadow-card p-5 hover:shadow-lifted hover:-translate-y-0.5 transition-all duration-300 group"
             >
               <div>
                 <div className="flex items-start justify-between mb-3">
-                  <div className="w-11 h-11 rounded-none bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-100 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition-colors group-hover:bg-indigo-100 dark:group-hover:bg-indigo-500/25">
+                  <div className="w-11 h-11 rounded-md bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-100 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition-colors group-hover:bg-indigo-100 dark:group-hover:bg-indigo-500/25">
                     <FolderKanban className="w-5 h-5" />
                   </div>
                   <div className="flex items-center gap-1">
@@ -289,13 +289,13 @@ export function AdminProjects() {
                     <span className="font-medium text-slate-600 dark:text-slate-300">{formatVND(project.budget)}</span>
                   </div>
                 </div>
-                <div className="mt-4 rounded-none border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-3">
+                <div className="mt-4 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-700 dark:text-slate-200">Tiến độ tác vụ</span>
                     <span className="font-bold text-indigo-700 dark:text-indigo-400">{progress}% <span className="font-normal text-slate-600 dark:text-slate-400">({completed}/{projectTasks.length})</span></span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                    <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all" style={{ width: `${progress}%` }} />
+                    <div className="h-full rounded-full bg-indigo-500 transition-[width] duration-500" style={{ width: `${progress}%` }} />
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {TASK_STATUSES.map((status) => {
@@ -309,7 +309,7 @@ export function AdminProjects() {
                     <Clock3 className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />Lịch trình tác vụ
                   </div>
                   {scheduleTasks.length ? <div className="space-y-1.5">
-                    {scheduleTasks.map((task) => <div key={task.id} className="flex items-center gap-2 rounded-none border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-800/60 px-2.5 py-2">
+                    {scheduleTasks.map((task) => <div key={task.id} className="flex items-center gap-2  border border-grid bg-white dark:bg-slate-800/60 px-2.5 py-2">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${task.status === 'done' ? 'bg-emerald-500' : task.status === 'in_review' ? 'bg-amber-500' : task.status === 'in_progress' ? 'bg-blue-500' : 'bg-slate-400'}`} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{task.title}</p>
@@ -321,7 +321,7 @@ export function AdminProjects() {
                       </div>
                     </div>)}
                     {projectTasks.filter((task) => task.start_date || task.due_date).length > scheduleTasks.length && <p className="text-right text-[11px] text-slate-600">+{projectTasks.filter((task) => task.start_date || task.due_date).length - scheduleTasks.length} mốc khác</p>}
-                  </div> : <p className="rounded-none bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs text-slate-600">Chưa có tác vụ được xếp lịch.</p>}
+                  </div> : <p className="rounded bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs text-slate-600">Chưa có tác vụ được xếp lịch.</p>}
                 </div>
                 {/* Actions */}
                 <div className="flex items-center gap-1.5 pt-4 mt-4 border-t border-slate-100 dark:border-slate-800">
@@ -337,14 +337,14 @@ export function AdminProjects() {
                   {portfolioManager && <button
                     onClick={() => openEdit(project)}
                     title="Sửa dự án"
-                    className="p-2 rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
+                    className="p-2 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>}
                   {portfolioManager && <button
                     onClick={() => handleDelete(project)}
                     title="Xóa dự án"
-                    className="p-2 rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                    className="p-2 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>}

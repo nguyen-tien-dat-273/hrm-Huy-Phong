@@ -93,6 +93,7 @@ export function AdminUsers() {
     access_role_code: 'staff',
     department: '',
     employee_code: '',
+    id_number: '', contract_type: '', sort_order: '',
     phone: '', hometown: '', permanent_address: '', current_address: '',
     education_level: '' as Profile['education_level'] | '', school_name: '', major: '', graduation_year: '',
     unit_id: '', position_id: '', manager_id: '', hire_date: '',
@@ -109,7 +110,7 @@ export function AdminUsers() {
     setSelectedCompanyId('');
     setForm({
       name: '', identifier: '', role: 'staff', access_role_code: 'staff', department: '',
-      employee_code: '', phone: '', hometown: '', permanent_address: '', current_address: '',
+      employee_code: '', id_number: '', contract_type: '', sort_order: '', phone: '', hometown: '', permanent_address: '', current_address: '',
       education_level: '', school_name: '', major: '', graduation_year: '',
       unit_id: '', position_id: '', manager_id: '', hire_date: '', employment_status: 'active', training_audience: '', permissions: [],
     });
@@ -201,7 +202,7 @@ export function AdminUsers() {
       || user.name.toLowerCase().includes(normalizedSearch)
       || user.email.toLowerCase().includes(normalizedSearch)
       || (user.department || '').toLowerCase().includes(normalizedSearch)
-      || (user.employee_code || '').toLowerCase().includes(normalizedSearch)
+      || (user.id_number || '').toLowerCase().includes(normalizedSearch)
       || (user.phone || '').toLowerCase().includes(normalizedSearch)
       || (user.hometown || '').toLowerCase().includes(normalizedSearch)
       || (user.phone || '').toLowerCase().includes(normalizedSearch);
@@ -256,6 +257,9 @@ export function AdminUsers() {
       access_role_code: user.access_role_code || user.role,
       department: user.department || '',
       employee_code: user.employee_code || '',
+      id_number: user.id_number || '',
+      contract_type: user.contract_type || '',
+      sort_order: user.sort_order == null ? '' : String(user.sort_order),
       phone: user.phone || '',
       hometown: user.hometown || '',
       permanent_address: user.permanent_address || '',
@@ -312,6 +316,9 @@ export function AdminUsers() {
         // that su doi — gui lai gia tri cu cho moi lan luu la tu dam vao
         // chinh minh khi database so sanh khong phan biet hoa thuong.
         ...(codeChanged ? { employee_code: nextCode || null } : {}),
+        id_number: form.id_number.replace(/\s+/g, '') || null,
+        contract_type: form.contract_type.trim() || null,
+        sort_order: form.sort_order.trim() ? Number(form.sort_order) : null,
         phone: form.phone.trim() || null,
         hometown: form.hometown.trim() || null,
         permanent_address: form.permanent_address.trim() || null,
@@ -506,17 +513,17 @@ export function AdminUsers() {
         </div>
       </div>
 
-      <div className="rounded-none border border-slate-200 bg-white p-4 shadow-card">
+      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_15rem_auto] sm:items-center">
           <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã nhân viên, email hoặc số điện thoại" className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã nhân viên, email hoặc số điện thoại" className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
           </div>
           <Select aria-label="Lọc theo phòng ban" value={department} onChange={(event) => setDepartment(event.target.value)}>
             <option value="Tất cả">Tất cả phòng ban</option>
             {departments.map((item) => <option key={item} value={item}>{item}</option>)}
           </Select>
-          <button type="button" onClick={() => setAssignmentFilter((current) => current === 'all' ? 'unassigned' : 'all')} aria-pressed={assignmentFilter === 'unassigned'} className={`whitespace-nowrap rounded-none px-3.5 py-1.5 text-xs font-semibold border transition-colors ${assignmentFilter === 'unassigned' ? 'border-amber-500 bg-amber-500 text-white shadow-sm' : 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300'}`}>
+          <button type="button" onClick={() => setAssignmentFilter((current) => current === 'all' ? 'unassigned' : 'all')} aria-pressed={assignmentFilter === 'unassigned'} className={`whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-semibold border transition-colors ${assignmentFilter === 'unassigned' ? 'border-amber-500 bg-amber-500 text-white shadow-sm' : 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300'}`}>
             Chưa phân công ({unassignedCount})
           </button>
         </div>
@@ -532,7 +539,7 @@ export function AdminUsers() {
             <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-xs">
-                <thead className="bg-[#fdf2f4] dark:bg-[#201114] text-xs uppercase tracking-wider font-black text-[#5c0f16] dark:text-[#fde8ea] border-b-2 border-[#bf1f2b] dark:border-[#e66a76] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                <thead className="bg-[#f6f8fb] dark:bg-[#1e293b] text-xs uppercase tracking-wider font-black text-[#1e293b] dark:text-[#e2e8f0] border-b-2 border-[#2563eb] dark:border-[#93c5fd] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                   <tr><th className="px-3 py-1.5 font-black">Nhân sự</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Phòng ban</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Điện thoại</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Ngày vào làm</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Thâm niên</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Tình trạng</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-1.5 text-right font-black">Hồ sơ</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -622,23 +629,22 @@ export function AdminUsers() {
             disabled={!!editingUser?.unit_id}
             placeholder="Sẽ đồng bộ sau khi gán cơ cấu"
           />
-          {editingUser && <div className="space-y-4 rounded-none border border-slate-200 bg-slate-50/60 p-4">
+          {editingUser && <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
             <div><p className="text-sm font-bold text-slate-800">Thông tin cá nhân & học vấn</p></div>
             <div className="grid gap-4 sm:grid-cols-2"><div>
                 <Input
-                  label="Mã nhân viên"
-                  value={fullAdmin ? form.employee_code : (editingUser.employee_code || 'Hệ thống tự cấp')}
-                  onChange={fullAdmin ? (e) => setForm({ ...form, employee_code: e.target.value }) : undefined}
-                  disabled={!fullAdmin}
-                  placeholder={fullAdmin ? 'Để trống nếu chưa cấp mã' : undefined}
+                  label="Số CCCD"
+                  inputMode="numeric"
+                  value={form.id_number}
+                  onChange={(e) => setForm({ ...form, id_number: e.target.value.replace(/[^\d]/g, '').slice(0, 12) })}
                 />
-                              </div><Input label="Số điện thoại" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /><Input label="Quê quán" value={form.hometown} onChange={(e) => setForm({ ...form, hometown: e.target.value })} /><Input label="Nơi ở hiện tại" value={form.current_address} onChange={(e) => setForm({ ...form, current_address: e.target.value })} /></div>
+                              </div><Input label="Loại hợp đồng" value={form.contract_type} placeholder="Full time" onChange={(e) => setForm({ ...form, contract_type: e.target.value })} /><Input label="Thứ tự trong phòng" type="number" min="1" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} /><Input label="Số điện thoại" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /><Input label="Quê quán" value={form.hometown} onChange={(e) => setForm({ ...form, hometown: e.target.value })} /><Input label="Nơi ở hiện tại" value={form.current_address} onChange={(e) => setForm({ ...form, current_address: e.target.value })} /></div>
             <Input label="Địa chỉ thường trú" value={form.permanent_address} onChange={(e) => setForm({ ...form, permanent_address: e.target.value })} />
             <div className="grid gap-4 sm:grid-cols-2"><Select label="Trình độ học vấn" value={form.education_level || ''} onChange={(e) => setForm({ ...form, education_level: e.target.value as Profile['education_level'] | '' })}><option value="">Chưa cập nhật</option><option value="HIGH_SCHOOL">THPT</option><option value="VOCATIONAL">Trung cấp / Nghề</option><option value="COLLEGE">Cao đẳng</option><option value="UNIVERSITY">Đại học</option><option value="POSTGRADUATE">Sau đại học</option><option value="OTHER">Khác</option></Select><Input label="Trường / Cơ sở đào tạo" value={form.school_name} onChange={(e) => setForm({ ...form, school_name: e.target.value })} /><Input label="Chuyên ngành" value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })} /><Input label="Năm tốt nghiệp" type="number" min="1950" max="2100" value={form.graduation_year} onChange={(e) => setForm({ ...form, graduation_year: e.target.value })} /></div>
           </div>}
 
           {editingUser ? (
-            <div className="rounded-none border border-indigo-100 bg-indigo-50/60 p-4">
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-800">Cơ cấu tổ chức & tuyến quản lý</p>
@@ -646,9 +652,9 @@ export function AdminUsers() {
                 <Building2 className="h-5 w-5 shrink-0 text-indigo-500" />
               </div>
               <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-                <div className="rounded-none bg-white/80 p-2.5"><dt className="text-slate-600">Đơn vị</dt><dd className="mt-0.5 font-semibold text-slate-700">{unitName(editingUser.unit_id)}</dd></div>
-                <div className="rounded-none bg-white/80 p-2.5"><dt className="text-slate-600">Vị trí</dt><dd className="mt-0.5 font-semibold text-slate-700">{positionName(editingUser.position_id)}</dd></div>
-                <div className="rounded-none bg-white/80 p-2.5"><dt className="text-slate-600">Quản lý trực tiếp</dt><dd className="mt-0.5 font-semibold text-slate-700">{managerName(editingUser.manager_id)}</dd></div>
+                <div className="rounded-lg bg-white/80 p-2.5"><dt className="text-slate-600">Đơn vị</dt><dd className="mt-0.5 font-semibold text-slate-700">{unitName(editingUser.unit_id)}</dd></div>
+                <div className="rounded-lg bg-white/80 p-2.5"><dt className="text-slate-600">Vị trí</dt><dd className="mt-0.5 font-semibold text-slate-700">{positionName(editingUser.position_id)}</dd></div>
+                <div className="rounded-lg bg-white/80 p-2.5"><dt className="text-slate-600">Quản lý trực tiếp</dt><dd className="mt-0.5 font-semibold text-slate-700">{managerName(editingUser.manager_id)}</dd></div>
               </dl>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 pt-3 border-t border-indigo-100">
                 <Input label="Ngày vào làm" type="date" value={form.hire_date} onChange={(event) => setForm({ ...form, hire_date: event.target.value })} />
@@ -665,7 +671,7 @@ export function AdminUsers() {
               </Button>
             </div>
           ) : (
-            <div className="space-y-3 rounded-none border border-indigo-100 bg-indigo-50/60 p-4">
+            <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-4">
               <div className="flex items-start gap-3">
                 <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-indigo-500" />
                 <div>
@@ -757,7 +763,7 @@ export function AdminUsers() {
             )}
             <StaffFunctionSummary />
             {form.access_role_code === 'teamlead' || form.access_role_code === DEPARTMENT_HEAD_ROLE_CODE ? null : selectedAccessRole && form.access_role_code !== 'staff' ? (
-              <div className="flex items-start gap-3 text-blue-700 bg-blue-50 border border-blue-200 rounded-none p-3.5 text-sm leading-relaxed">
+              <div className="flex items-start gap-3 text-blue-700 bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-sm leading-relaxed">
                 <ShieldCheck className="w-4.5 h-4.5 text-blue-600 flex-shrink-0 mt-0.5" />
                 <span>
                   Vai trò <strong>{selectedAccessRole.name}</strong> được cấp sẵn:{' '}
@@ -776,7 +782,7 @@ export function AdminUsers() {
               // mot cho khong go duoc quyen do - nguoi go tuong xong roi ma
               // thuc te van con. Gio chi con MOT cho cap: vi tri.
               <div className="space-y-3">
-                <div className="rounded-none border border-indigo-200 bg-indigo-50/60 p-3">
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
                   <p className="flex items-start gap-2 text-xs leading-relaxed text-indigo-900">
                     <ShieldCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-indigo-600" />
                   </p>
@@ -796,7 +802,7 @@ export function AdminUsers() {
                     RA cho go duoc, thay vi an di roi de no am tham cap quyen
                     ma khong man hinh nao noi toi. */}
                 {form.permissions.length > 0 && (
-                  <div className="rounded-none border border-amber-200 bg-amber-50 p-3">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
                     <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-900">
                       <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" />
                       <span>
@@ -810,7 +816,7 @@ export function AdminUsers() {
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, permissions: [] })}
-                      className="mt-2 rounded-none border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
+                      className="mt-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
                     >
                       Gỡ hết quyền lẻ
                     </button>
@@ -821,7 +827,7 @@ export function AdminUsers() {
           </div>
 
           {editingUser && currentUser && editingUser.id === currentUser.id && (
-            <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-none p-3.5 text-sm leading-relaxed">
+            <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3.5 text-sm leading-relaxed">
               <ShieldAlert className="w-4.5 h-4.5 text-amber-600 flex-shrink-0 mt-0.5" />
               <span>
                 Đây là tài khoản bạn đang đăng nhập. Không thể tự đổi vai trò hoặc quyền của
@@ -845,7 +851,7 @@ export function AdminUsers() {
         title={`Cấp mật khẩu tạm - ${resetTarget?.name || ''}`}
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-none p-4 text-sm leading-relaxed">
+          <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm leading-relaxed">
             <ShieldAlert className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold mb-0.5">Mật khẩu hiện tại sẽ bị vô hiệu ngay lập tức</p>
@@ -870,7 +876,7 @@ export function AdminUsers() {
         title={issued?.kind === 'create' ? 'Tài khoản đã được tạo' : 'Đã cấp mật khẩu tạm mới'}
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-none p-4 text-sm leading-relaxed">
+          <div className="flex items-start gap-3 text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm leading-relaxed">
             <ShieldAlert className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <span>
               Mật khẩu này chỉ hiển thị <strong>một lần duy nhất</strong>. Hãy copy và gửi cho{' '}
@@ -878,7 +884,7 @@ export function AdminUsers() {
             </span>
           </div>
 
-          <div className="rounded-none border border-slate-200 bg-slate-50 divide-y divide-slate-200">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 divide-y divide-slate-200">
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <span className="text-xs font-medium text-slate-600 uppercase tracking-wider">
                 {issued && isInternalEmail(issued.email) ? 'Tên đăng nhập' : 'Email'}

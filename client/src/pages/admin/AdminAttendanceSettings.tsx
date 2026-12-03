@@ -54,7 +54,7 @@ function NumberField({
               onChange(next);
             }
           }}
-          className={`h-9 w-24 rounded-none border-2 bg-white dark:bg-slate-800 px-2.5 text-sm font-black tabular-nums focus:outline-none focus:ring-2 ${
+          className={`h-9 w-24 rounded-md border-2 bg-white dark:bg-slate-800 px-2.5 text-sm font-black tabular-nums focus:outline-none focus:ring-2 ${
             invalid
               ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
               : 'border-slate-400 dark:border-slate-600 focus:border-indigo-500 focus:ring-indigo-500/20'
@@ -135,7 +135,7 @@ export function AdminAttendanceSettings() {
     <div className="space-y-4">
       {/* Hai ô số chung nằm cùng một hàng với nút Lưu; giờ làm và công chuẩn
           từng tháng bên dưới tự lưu riêng vì là danh mục nhiều dòng. */}
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
         <CardContent className="flex flex-wrap items-end gap-x-8 gap-y-3 !py-3">
           <NumberField
             label="Giờ làm chuẩn / ngày"

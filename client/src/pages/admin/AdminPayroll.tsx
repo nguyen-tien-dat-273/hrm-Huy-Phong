@@ -161,7 +161,7 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
 
   if (!canView) {
     return (
-      <Card className="!rounded-none">
+      <Card className="">
         <CardContent>
           <p className="flex items-start gap-2.5 py-4 text-sm leading-relaxed text-slate-600">
             <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-500" />
@@ -205,14 +205,14 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
   }
   if (data?.error) {
     return (
-      <div className="rounded-none border border-slate-200 bg-white">
+      <div className="rounded-lg border border-slate-200 bg-white">
         <ErrorState message={data.error} onRetry={() => loadData()} />
       </div>
     );
   }
   if (data && !data.engineReady) {
     return (
-      <Card className="!rounded-none">
+      <Card className="">
         <CardContent className="py-10 text-center">
           <Calculator className="mx-auto h-11 w-11 text-slate-600" />
           <h2 className="mt-3 text-lg font-bold text-slate-800">Chưa bật phần tính lương</h2>

@@ -736,6 +736,22 @@ check('lễ rơi vào thứ Bảy nửa ngày vẫn hưởng 0,5 công',
 check('lễ rơi vào Chủ nhật không hưởng công nào',
   summarisePeriod([], [], new Date(2026, 7, 1), 8, ['2026-08-09'], lichT7Nua).holidayDays, 0);
 
+// Nghỉ sáng, chiều vẫn đi làm (BCC T08: quẹt 13:26): Excel ghi 0,5 công + 0,5
+// phép. Trước đây ngày đó thành 1 công + 0,5 phép = trả 1,5 ngày.
+const diChieu = [{ id: 'a1', user_id: 'u1', date: '2026-08-28', check_in_time: '2026-08-28T06:26:00Z',
+  check_out_time: '2026-08-28T10:30:00Z', status: 'completed', approved_by_lead: true }] as unknown as Attendance[];
+const nghiSang = [{ user_id: 'u1', start_date: '2026-08-28', end_date: '2026-08-28', half_day: true,
+  half_day_period: 'morning', status: 'approved', leave_type: 'annual', days: 0.5 } as unknown as LeaveRequest];
+const nuaBuoi = summarisePeriod(diChieu, nghiSang, new Date(2026, 7, 1), 8, [], lichT7Nua);
+check('nghỉ phép nửa buổi, đi làm buổi kia: 0,5 công', nuaBuoi.workDays, 0.5);
+check('… và 0,5 phép, tổng hưởng đúng 1 ngày', nuaBuoi.paidDays, 1);
+check('nghỉ sáng, vào 13:26 không tính đi muộn', nuaBuoi.lateCount, 0);
+check('… còn không có đơn thì vẫn là đi muộn',
+  summarisePeriod(diChieu, [], new Date(2026, 7, 1), 8, [], lichT7Nua).lateCount, 1);
+const nghiCaNgayVanDiLam = summarisePeriod(diChieu, [{ ...nghiSang[0], half_day: false, half_day_period: null }],
+  new Date(2026, 7, 1), 8, [], lichT7Nua);
+check('đơn nghỉ cả ngày mà vẫn quẹt máy: không trả hai lần', nghiCaNgayVanDiLam.paidDays, 1);
+
 // --- Công thức: IF chỉ tính nhánh được chọn, ROUND(x, -3), biểu bậc thang ----
 check('IF không nổ chia 0 ở nhánh không chọn',
   evaluateFormula('IF(KHOAN > 0, DS / KHOAN, 0)', { KHOAN: 0, DS: 5 }).value, 0);

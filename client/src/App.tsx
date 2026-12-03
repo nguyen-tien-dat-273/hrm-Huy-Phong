@@ -32,7 +32,6 @@ const AdminOrganization = lazyRoute('AdminOrganization', () => import('@/pages/a
 const AdminProjects = lazyRoute('AdminProjects', () => import('@/pages/admin/AdminProjects').then((m) => ({ default: m.AdminProjects })));
 const AdminProjectDetail = lazyRoute('AdminProjectDetail', () => import('@/pages/admin/AdminProjectDetail').then((m) => ({ default: m.AdminProjectDetail })));
 const AdminReports = lazyRoute('AdminReports', () => import('@/pages/admin/AdminReports').then((m) => ({ default: m.AdminReports })));
-const AdminAttendance = lazyRoute('AdminAttendance', () => import('@/pages/admin/AdminAttendance').then((m) => ({ default: m.AdminAttendance })));
 const AdminAttendanceDevices = lazyRoute('AdminAttendanceDevices', () => import('@/pages/admin/AdminAttendanceDevices').then((m) => ({ default: m.AdminAttendanceDevices })));
 const AdminTimesheet = lazyRoute('AdminTimesheet', () => import('@/pages/admin/AdminTimesheet').then((m) => ({ default: m.AdminTimesheet })));
 const AdminAttendanceReports = lazyRoute('AdminAttendanceReports', () => import('@/pages/admin/AdminAttendanceReports').then((m) => ({ default: m.AdminAttendanceReports })));
@@ -211,7 +210,7 @@ function AppRoutes() {
       <Route path="/admin/projects/:id" element={admin('projects', <AdminProjectDetail />)} />
       <Route path="/admin/reports" element={admin('reports', <AdminReports />)} />
       <Route path="/admin/assignments" element={admin('attendance', <AdminAssignments />)} />
-      <Route path="/admin/attendance" element={admin('attendance', <AdminAttendance />)} />
+      <Route path="/admin/attendance" element={<Navigate to="/admin/timesheet" replace />} />
       <Route path="/admin/attendance-devices" element={admin('attendance', <AdminAttendanceDevices />, { fullAdminOnly: true })} />
       <Route path="/admin/timesheet" element={admin('attendance', <AdminTimesheet />, { denyTeamlead: true })} />
       <Route path="/admin/attendance/reports" element={adminAny(['attendance', 'reports'], <AdminAttendanceReports />)} />

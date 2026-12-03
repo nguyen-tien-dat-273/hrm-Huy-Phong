@@ -13,51 +13,43 @@
 @theme {
   --font-sans: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-display: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  --font-weight-black: 700;
+  --font-weight-extrabold: 700;
 
-  /* --- Mau chinh cua he thong ---------------------------------------------
-     Do thuong hieu Huy Phong (#BF1F2B, lay thang tu file logo cong ty).
+    /* --- Màu chính: xanh dương (thang `indigo` của Tailwind được định nghĩa lại,
+     mọi lớp bg-indigo-600, text-indigo-700… đổi theo). Trắng trên bậc 600 ≈ 5,2:1.
+     red-* / rose-* chỉ dùng cho cảnh báo, xoá, khoản trừ. */
+  --color-indigo-50: #eff6ff;
+  --color-indigo-100: #dbeafe;
+  --color-indigo-200: #bfdbfe;
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #2563eb;
+  --color-indigo-700: #1d4ed8;
+  --color-indigo-800: #1e40af;
+  --color-indigo-900: #1e3a8a;
+  --color-indigo-950: #172554;
 
-     Ma nguon co gan 550 cho viet `indigo-*` trai tren 52 file. KHONG sed hang
-     loat: sed se dung ca nhung cho co y dung indigo lam mau phu, va mot lan
-     doi y la phai sed nguoc lai. Tailwind 4 cho dinh nghia lai chinh bang mau
-     `indigo` o day - moi lop `bg-indigo-600`, `text-indigo-700`... deu lay
-     gia tri moi, doi mau ca app bang mot cho, va doi y thi xoa khoi nay di
-     la ve nhu cu.
-
-     Bac 600 la mau logo. Tren nen trang no dat 6.0:1 - du chuan AA cho chu
-     thuong. Cac bac con lai dung chung sac do do, chi doi do sang.
-
-     LUU Y: `red-*` cua Tailwind van la mau canh bao/xoa (#DC2626 o bac 600).
-     Do thuong hieu dam hon han nen van phan biet duoc, nhung khi dat mot nut
-     chinh canh mot nut Xoa thi nen de nut Xoa o kieu vien thay vi nen dac. */
-  --color-indigo-50:  #fef2f3;
-  --color-indigo-100: #fde1e3;
-  --color-indigo-200: #fac5c9;
-  --color-indigo-300: #f39aa1;
-  --color-indigo-400: #e66a76;
-  --color-indigo-500: #d23d4b;
-  --color-indigo-600: #bf1f2b;
-  --color-indigo-700: #a01420;
-  --color-indigo-800: #85141d;
-  --color-indigo-900: #6f151c;
-  --color-indigo-950: #3d080c;
-
-  --color-admin-primary: #BF1F2B;
-  --color-admin-primary-hover: #A01420;
-  --color-admin-bg: #F8FAFC;
+  --color-admin-primary: #2563EB;
+  --color-admin-primary-hover: #1D4ED8;
+  --color-admin-bg: #f5f7fa;
   --color-admin-sidebar: #0F172A;
-  --color-admin-text: #1E293B;
-  --color-admin-muted: #64748B;
-  --color-content-surface: #F8FAFC;
+  --color-admin-text: #1e293b;
+  --color-admin-muted: #64748b;
+  --color-content-surface: #f5f7fa;
+
+  /* Đường kẻ bảng / danh sách: xám nhạt (nền tối đổi ở .dark). Bản in vẫn kẻ đen. */
+  --color-grid: #e5e7eb;
 
   /* Staff palette */
-  --color-staff-primary: #BF1F2B;
-  --color-staff-primary-hover: #A01420;
-  --color-staff-bg: #F8FAFC;
+  --color-staff-primary: #2563EB;
+  --color-staff-primary-hover: #1D4ED8;
+  --color-staff-bg: #f5f7fa;
   --color-staff-sidebar: #0F172A;
   --color-staff-text: #0F172A;
   --color-staff-muted: #64748B;
-  --color-staff-active-bg: #BF1F2B;
+  --color-staff-active-bg: #2563EB;
   --color-staff-active-text: #FFFFFF;
 
   /* Semantic */
@@ -68,9 +60,9 @@
 
   /* Custom shadows - Subtle & Professional */
   --shadow-soft: 0 1px 2px 0 rgb(10 10 11 / 0.02);
-  --shadow-card: 0 1px 3px 0 rgb(10 10 11 / 0.04), 0 2px 8px -2px rgb(10 10 11 / 0.02);
-  --shadow-lifted: 0 10px 20px -5px rgb(10 10 11 / 0.05), 0 4px 6px -2px rgb(10 10 11 / 0.02);
-  --shadow-glow-blue: 0 8px 24px -6px rgb(191 31 43 / 0.35); /* Do thuong hieu */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 2px 6px -2px rgb(15 23 42 / 0.04);
+  --shadow-lifted: 0 8px 18px -6px rgb(15 23 42 / 0.12), 0 3px 6px -2px rgb(15 23 42 / 0.06);
+  --shadow-glow-blue: 0 8px 24px -6px rgb(37 99 235 / 0.3);
   --shadow-glow-emerald: 0 8px 24px -6px rgb(16 185 129 / 0.4);
 }
 
@@ -82,7 +74,7 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  background: #f8fafc;
+  background: var(--color-content-surface);
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -109,15 +101,6 @@ body {
 }
 
 @layer base {
-  /* Đường kẻ đậm hơn và rõ nét cho tất cả các bảng */
-  table {
-    border-collapse: collapse;
-    border-color: #cbd5e1;
-  }
-  table th,
-  table td {
-    border-color: #cbd5e1;
-  }
   table thead th,
   table th {
     white-space: normal;
@@ -125,16 +108,6 @@ body {
     overflow-wrap: break-word;
     word-break: normal;
   }
-  table thead th,
-  table thead tr {
-    border-bottom-color: #94a3b8;
-  }
-  table tfoot th,
-  table tfoot td,
-  table tfoot tr {
-    border-top-color: #94a3b8;
-  }
-
   /* Đường kẻ rõ ràng hơn cho tất cả form điền */
   :where(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
     border-color: #cbd5e1;
@@ -143,29 +116,7 @@ body {
     border-color: #94a3b8;
   }
 
-  /* Đường kẻ phân cách cho tất cả các danh sách (lists / divide-y) */
-  :where(ul, ol).divide-y > *,
-  :where(.divide-y) > * {
-    border-color: #cbd5e1;
-  }
-
   /* Dark mode */
-  :where(.dark) table {
-    border-color: #334155;
-  }
-  :where(.dark) table th,
-  :where(.dark) table td {
-    border-color: #334155;
-  }
-  :where(.dark) table thead th,
-  :where(.dark) table thead tr {
-    border-bottom-color: #475569;
-  }
-  :where(.dark) table tfoot th,
-  :where(.dark) table tfoot td,
-  :where(.dark) table tfoot tr {
-    border-top-color: #475569;
-  }
   :where(.dark) :where(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
     background-color: #0f172a;
     color: #e2e8f0;
@@ -177,46 +128,10 @@ body {
   :where(.dark) :where(input, textarea)::placeholder { color: #64748b; }
   :where(.dark) option { background-color: #0f172a; color: #e2e8f0; }
   :where(.dark) :where(th) { color: #cbd5e1; }
-  :where(.dark) :where(ul, ol).divide-y > *,
-  :where(.dark) :where(.divide-y) > * {
-    border-color: #334155;
-  }
 }
 
 /* ===========================================================================
-   TĂNG CƯỜNG ĐỘ ĐẬM ĐƯỜNG KẺ CHO BẢNG, FORM VÀ DANH SÁCH (TOÀN HỆ THỐNG)
-   =========================================================================== */
-table .border-slate-100,
-table .border-slate-200,
-table .border-slate-300,
-table .border-gray-100,
-table .border-gray-200,
-ul.divide-slate-50 > :not(:last-child),
-ul.divide-slate-100 > :not(:last-child),
-ul.divide-slate-200 > :not(:last-child),
-.divide-slate-50 > :not(:last-child),
-.divide-slate-100 > :not(:last-child),
-.divide-slate-200 > :not(:last-child) {
-  border-color: #cbd5e1;
-}
-
-.dark table .border-slate-100,
-.dark table .border-slate-200,
-.dark table .border-slate-300,
-.dark table .border-slate-700,
-.dark ul.divide-slate-50 > :not(:last-child),
-.dark ul.divide-slate-100 > :not(:last-child),
-.dark ul.divide-slate-200 > :not(:last-child),
-.dark ul.divide-slate-800 > :not(:last-child),
-.dark .divide-slate-50 > :not(:last-child),
-.dark .divide-slate-100 > :not(:last-child),
-.dark .divide-slate-200 > :not(:last-child),
-.dark .divide-slate-800 > :not(:last-child) {
-  border-color: #3b4a61;
-}
-
-/* ===========================================================================
-   ĐỘ ĐẬM ĐƯỜNG KẺ VÀ HIỂN THỊ NÉN GỌN (CAO MẬT ĐỘ) CHO BẢNG & DANH SÁCH
+   HIỂN THỊ NÉN GỌN (CAO MẬT ĐỘ) CHO BẢNG & DANH SÁCH
    =========================================================================== */
 .payroll-module,
 .kpi-module,
@@ -291,7 +206,7 @@ table thead th:not([class*='w-']):not([class*='min-w-']):not(.col-narrow),
 }
 
 /* ===========================================================================
-   ĐẦU MỤC CÁC BẢNG THEO TÔNG ĐỎ THƯƠNG HIỆU HUY PHONG (#BF1F2B) - NÉN GỌN
+   ĐẦU MỤC CÁC BẢNG: NỀN XÁM ẤM, CHỮ ĐẬM - NÉN GỌN
    =========================================================================== */
 table thead tr,
 table thead th,
@@ -303,13 +218,10 @@ table thead th,
 [data-module='kpi'] table thead th,
 [data-module='timesheet'] table thead th,
 [data-module='attendance'] table thead th {
-  background-color: #fdf2f4 !important; /* Tông kem hồng ngọc thanh lịch */
-  color: #5c0f16 !important;            /* Chữ đỏ thẫm / mận chín sắc nét */
-  border-bottom: 2px solid #bf1f2b !important; /* Gạch đỏ thương hiệu #BF1F2B */
-  border-color: #eed5d8;
-  box-shadow: inset 0 -2px 0 #bf1f2b !important;
+  background-color: #f6f8fb !important;
+  color: #1e293b !important;
   font-size: 0.75rem !important; /* 12px gọn gàng */
-  font-weight: 800 !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em;
   padding: 0.375rem 0.45rem !important; /* Padding gọn hơn nhiều */
   white-space: normal !important;
@@ -326,7 +238,7 @@ table thead th div:not([class*='bg-']) {
   color: inherit;
 }
 
-/* Chế độ Dark mode theo tông đỏ rượu vang / burgundy cao cấp */
+/* Dark mode */
 .dark table thead tr,
 .dark table thead th,
 .dark .payroll-module table thead th,
@@ -337,21 +249,18 @@ table thead th div:not([class*='bg-']) {
 .dark [data-module='kpi'] table thead th,
 .dark [data-module='timesheet'] table thead th,
 .dark [data-module='attendance'] table thead th {
-  background-color: #201114 !important; /* Đỏ than thẫm sang trọng */
-  color: #fde8ea !important;            /* Chữ trắng ánh hồng ngọc */
-  border-bottom: 2.5px solid #e66a76 !important; /* Gạch đỏ ruby */
-  border-color: #4a1c22 !important;
-  box-shadow: inset 0 -2px 0 #e66a76 !important;
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
 }
 
 /* Cột dính cố định (sticky column như Nhân sự / Nhân viên) ăn khớp nền */
 table thead th.sticky,
 table thead th[class*='sticky'] {
-  background-color: #fdf2f4 !important;
+  background-color: #f6f8fb !important;
 }
 .dark table thead th.sticky,
 .dark table thead th[class*='sticky'] {
-  background-color: #201114 !important;
+  background-color: #1e293b !important;
 }
 
 /* Các ô dữ liệu trong bảng Lương, KPI, Công: chữ gọn gàng, chiều cao ngắn để hiển thị nhiều dòng */
@@ -366,19 +275,7 @@ table thead th[class*='sticky'] {
   font-size: 0.8125rem !important; /* 13px sắc nét, gọn gàng */
   padding-top: 0.35rem !important;
   padding-bottom: 0.35rem !important;
-  font-weight: 600;
-  border-color: #cbd5e1;
-}
-
-.dark .payroll-module table tbody td,
-.dark .kpi-module table tbody td,
-.dark .timesheet-module table tbody td,
-.dark .attendance-module table tbody td,
-.dark [data-module='payroll'] table tbody td,
-.dark [data-module='kpi'] table tbody td,
-.dark [data-module='timesheet'] table tbody td,
-.dark [data-module='attendance'] table tbody td {
-  border-color: #3b4a61;
+  font-weight: 500;
 }
 
 /* Dòng tổng cộng tfoot trong Lương, KPI, Công */
@@ -390,18 +287,6 @@ table thead th[class*='sticky'] {
 [data-module='attendance'] table tfoot td {
   font-size: 0.875rem !important; /* 14px */
   font-weight: 800 !important;
-  border-top: 2px solid #94a3b8 !important;
-  border-color: #94a3b8;
-}
-
-.dark .payroll-module table tfoot td,
-.dark .timesheet-module table tfoot td,
-.dark .attendance-module table tfoot td,
-.dark [data-module='payroll'] table tfoot td,
-.dark [data-module='timesheet'] table tfoot td,
-.dark [data-module='attendance'] table tfoot td {
-  border-top: 2px solid #64748b !important;
-  border-color: #475569;
 }
 
 /* Ô nhập liệu trong Lương, KPI, Công: viền đậm hơn, chữ to đậm */
@@ -436,8 +321,7 @@ table thead th[class*='sticky'] {
    Giu mot vet xanh rat nhat o goc tren de mang sidebar khong phang lì. */
 .app-sidebar {
   background-image:
-    radial-gradient(460px 280px at 12% -8%, rgb(59 130 246 / 0.09), transparent 64%),
-    linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    linear-gradient(#ffffff, #ffffff);
   box-shadow: 14px 0 40px -38px rgb(15 23 42 / 0.35);
 }
 
@@ -468,12 +352,38 @@ table thead th[class*='sticky'] {
   transition: background-color 160ms ease;
 }
 
-.page-content table tbody tr:hover {
-  background-color: rgb(248 250 252 / 0.85);
+.page-content table tbody tr:hover,
+.page-content table tbody tr:hover > :is(td, th):is(:not([class*='bg-']), [class*='bg-white'], [class*='bg-slate-50']) {
+  background-color: #f3f7fd;
 }
 
-.dark .page-content table tbody tr:hover {
-  background-color: rgb(30 41 59 / 0.6);
+.dark .page-content table tbody tr:hover,
+.dark .page-content table tbody tr:hover > :is(td, th):is(:not([class*='bg-']), [class*='bg-white'], [class*='bg-slate-50'], [class*='bg-slate-900']) {
+  background-color: #1c2a3b;
+}
+
+/* Danh sách dạng dòng (divide-y): cùng màu rê chuột với bảng. */
+.page-content [class*='divide-y'] > :is(a, button, [role='button']):hover {
+  background-color: #f3f7fd;
+}
+.dark .page-content [class*='divide-y'] > :is(a, button, [role='button']):hover {
+  background-color: #1c2a3b;
+}
+
+/* Liên kết trong nội dung: gạch chân khi rê chuột. */
+.page-content a:not([class*='bg-']):not([role]):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Người dùng bật "giảm chuyển động" thì tắt hiệu ứng trượt / phóng. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Giữ thanh thao tác/filter có thể cuộn ngang nhưng không lộ scrollbar thô. */
@@ -493,7 +403,7 @@ table thead th[class*='sticky'] {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 0;
+  border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -515,7 +425,7 @@ table thead th[class*='sticky'] {
   100% { background-position: 1000px 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e9eef5 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
   background-size: 1000px 100%;
   animation: shimmer 2s infinite linear;
 }
@@ -661,8 +571,9 @@ table thead th[class*='sticky'] {
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .card-lift:hover {
-  transform: translateY(-3px);
+  transform: translateY(-1px);
   box-shadow: var(--shadow-lifted);
+  border-color: var(--color-indigo-200);
 }
 
 /* ===== Hover underline nav ===== */
@@ -675,8 +586,8 @@ table thead th[class*='sticky'] {
 .table-row-hover {
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
-.table-row-hover:hover { background-color: #f8fafc; }
-.dark .table-row-hover:hover { background-color: #1e293b; }
+.table-row-hover:hover { background-color: #f3f7fd; }
+.dark .table-row-hover:hover { background-color: #1c2a3b; }
 
 /* ===========================================================================
    Điều hướng bàn phím
@@ -693,9 +604,8 @@ button:focus-visible,
 summary:focus-visible,
 [role='button']:focus-visible,
 [tabindex]:not([tabindex='-1']):focus-visible {
-  outline: 2px solid #bf1f2b;
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
-  border-radius: 0;
 }
 
 /* Nút trên nền tối (sidebar admin, cột trái trang đăng nhập) cần viền sáng. */
@@ -711,7 +621,7 @@ summary:focus-visible,
   top: -4rem;
   z-index: 100;
   padding: 0.625rem 1rem;
-  border-radius: 0;
+  border-radius: 6px;
   background: #1e293b;
   color: #fff;
   font-size: 0.875rem;
@@ -732,8 +642,8 @@ summary:focus-visible,
     position: sticky;
     top: 0;
     z-index: 10;
-    background: #f8fafc;
-    box-shadow: inset 0 -1px 0 #e2e8f0;
+    background: #f6f8fb;
+    box-shadow: inset 0 -1px 0 var(--color-grid);
   }
 
   .dark .table-cards thead th {
@@ -804,14 +714,13 @@ a,
     width: 100%;
   }
   .table-cards tr {
-    border: 1px solid var(--color-slate-200, #e2e8f0);
-    border-radius: 0;
+    border: 1px solid var(--color-grid);
+    border-radius: 8px;
     padding: 0.25rem 0;
     margin-bottom: 0.75rem;
-    background: #fff;
+    background: var(--color-white);
   }
   .dark .table-cards tr {
-    border-color: #334155;
     background: #1e293b;
   }
   .table-cards td {
@@ -982,5 +891,223 @@ a,
 }
 
 ::selection {
-  background: rgb(59 130 246 / 0.22);
+  background: rgb(37 99 235 / 0.2);
+}
+
+/* ===========================================================================
+   ĐƯỜNG KẺ NHƯ EXCEL — BẢNG VÀ DANH SÁCH TOÀN HỆ THỐNG
+   Nét 1px, màu `--color-grid`, giữa mọi ô, cột, dòng. Không đặt màu viền riêng
+   trong trang: các luật dưới đây đè lên mọi class viền của bảng và danh sách.
+
+   Bảng dùng `border-collapse: separate`: với `collapse`, viền không đi theo ô
+   dính (sticky) nên cuộn bảng là mất đường kẻ. Bảng vẽ cạnh trên + trái, mỗi ô
+   vẽ cạnh phải + dưới nên không bao giờ thành nét đôi, kể cả ô gộp.
+   =========================================================================== */
+.dark { --color-grid: #334155; }
+
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border-style: solid !important;
+  border-color: var(--color-grid) !important;
+  border-width: 1px 0 0 1px !important;
+}
+table th,
+table td {
+  border-style: solid !important;
+  border-color: var(--color-grid) !important;
+  border-width: 0 1px 1px 0 !important;
+}
+/* Bóng đổ giả làm đường kẻ (gạch đỏ đầu bảng, gạch xám dòng tổng) làm nét bị đậm đôi. */
+table thead th,
+table tfoot th,
+table tfoot td,
+table .sticky {
+  box-shadow: none !important;
+}
+/* Tương tự, hàng tiêu đề thứ hai dính đè lên hàng trên. */
+/* Dòng tổng dính đáy đè lên các dòng đang cuộn nên cần cạnh trên. Vẽ bằng bóng 1px
+   ra ngoài ô: cuộn tới cuối thì trùng khít viền dưới dòng trước, không thành nét đôi. */
+table thead tr + tr > th,
+table tfoot tr:first-child > :is(td, th) {
+  box-shadow: 0 -1px 0 var(--color-grid) !important;
+}
+
+/* Danh sách: kẻ giữa các dòng / cột và đóng khung ngoài. */
+[class*='divide-y'] > *,
+[class*='divide-x'] > * {
+  border-color: var(--color-grid) !important;
+}
+[class*='divide-y']:not(table, thead, tbody, tfoot) {
+  border: 1px solid var(--color-grid) !important;
+}
+/* Dòng chưa có đệm ngang thì thêm, để chữ không dính vào khung. */
+[class*='divide-y']:not(table, thead, tbody, tfoot) > :not([class*='px-'], [class^='p-'], [class*=' p-']) {
+  padding-inline: 0.75rem;
+}
+/* Danh sách nằm sát khung thẻ: thẻ đã là khung ngoài. */
+.border > [class*='divide-y'],
+.border-2 > [class*='divide-y'],
+.p-0 > [class*='divide-y'],
+.p-0[class*='divide-y'] {
+  border-width: 0 !important;
+}
+.border > * + [class*='divide-y'],
+.border-2 > * + [class*='divide-y'],
+.p-0 > * + [class*='divide-y'],
+.border > * + .p-0 > [class*='divide-y'] {
+  border-top-width: 1px !important;
+}
+
+/* Khung bao quanh bảng / danh sách cùng một màu, cùng nét mảnh. */
+.border:has(table, [class*='divide-y']),
+.border-2:has(table, [class*='divide-y']) {
+  border-color: var(--color-grid) !important;
+}
+.border-2:has(table, [class*='divide-y']) {
+  border-width: 1px !important;
+}
+/* Khung chỉ bọc đúng một bảng: bỏ viền khung, bảng tự đóng khung. */
+div:is(.border, .border-2):has(> table:only-child),
+div:is(.border, .border-2):has(> .overflow-x-auto:only-child > table:only-child) {
+  border-width: 1px !important;
+  overflow: hidden;
+}
+div:is(.border, .border-2) > table:only-child,
+div:is(.border, .border-2) > .overflow-x-auto:only-child > table:only-child {
+  border-width: 0 !important;
+}
+div:is(.border, .border-2) > table:only-child tr > :last-child,
+div:is(.border, .border-2) > .overflow-x-auto:only-child > table:only-child tr > :last-child {
+  border-right-width: 0 !important;
+}
+div:is(.border, .border-2) > table:only-child > :last-child > tr:last-child > *,
+div:is(.border, .border-2) > .overflow-x-auto:only-child > table:only-child > :last-child > tr:last-child > * {
+  border-bottom-width: 0 !important;
+}
+/* Bảng đi cùng tiêu đề trong một thẻ: dùng viền trái / phải của thẻ. */
+:is(.border, .border-2) > table:not(:only-child) {
+  border-left-width: 0 !important;
+}
+:is(.border, .border-2) > table:not(:only-child) tr > :last-child {
+  border-right-width: 0 !important;
+}
+/* Khung bảng công / bảng lương (TableShell) đã có viền ngoài và vạch dưới thanh công cụ. */
+.table-shell {
+  border: 1px solid var(--color-grid) !important;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.fixed .table-shell,
+.table-shell.flex-1 {
+  border-radius: 0;
+}
+.table-shell > .no-print {
+  border-color: var(--color-grid) !important;
+}
+.table-shell table {
+  border-top-width: 0 !important;
+  border-left-width: 0 !important;
+}
+
+@media (max-width: 767px) {
+  table.table-cards {
+    border-width: 0 !important;
+  }
+  .table-cards td {
+    border-width: 0 0 1px !important;
+  }
+  .table-cards tr > td:last-child {
+    border-bottom-width: 0 !important;
+  }
+}
+
+/* ===========================================================================
+   BIỂU ĐỒ — tông trầm, lưới mảnh, chú thích nổi nhẹ, rê chuột làm mờ phần còn lại
+   (CSS thắng thuộc tính màu viết trong JSX, nên mọi biểu đồ đổi theo một chỗ).
+   =========================================================================== */
+.recharts-cartesian-grid line { stroke: #eef1f5; stroke-dasharray: 0; }
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line { stroke: #cbd5e1; }
+.recharts-cartesian-axis-tick text { fill: #64748b; font-size: 11px; }
+.recharts-legend-item-text { color: #334155 !important; font-size: 12px; }
+.recharts-default-tooltip {
+  background: rgb(255 255 255 / 0.97) !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 12px 28px -12px rgb(15 23 42 / 0.28) !important;
+  padding: 8px 12px !important;
+  font-size: 12px !important;
+}
+.recharts-tooltip-label { color: #0f172a !important; font-weight: 700; margin-bottom: 4px !important; }
+.recharts-tooltip-item { padding: 1px 0 !important; }
+.recharts-tooltip-cursor { fill: rgb(68 103 127 / 0.06); stroke: rgb(68 103 127 / 0.3); }
+.recharts-line-curve { stroke-width: 2.5px; stroke-linecap: round; }
+.recharts-area-curve { stroke-width: 2px; }
+.recharts-bar-rectangle path,
+.recharts-pie-sector { transition: opacity 180ms ease; }
+.recharts-bar-rectangles:hover .recharts-bar-rectangle path { opacity: 0.55; }
+.recharts-bar-rectangles .recharts-bar-rectangle:hover path { opacity: 1; }
+.recharts-pie:hover .recharts-pie-sector { opacity: 0.6; }
+.recharts-pie .recharts-pie-sector:hover { opacity: 1; }
+.recharts-sector { stroke: var(--color-white); stroke-width: 2px; }
+
+.dark .recharts-cartesian-grid line { stroke: #243046; }
+.dark .recharts-cartesian-axis-line,
+.dark .recharts-cartesian-axis-tick-line { stroke: #334155; }
+.dark .recharts-cartesian-axis-tick text { fill: #a3b0c4; }
+.dark .recharts-legend-item-text { color: #cbd5e1 !important; }
+.dark .recharts-default-tooltip { background: rgb(15 23 42 / 0.96) !important; border-color: #334155 !important; }
+.dark .recharts-tooltip-label { color: #f1f5f9 !important; }
+.dark .recharts-sector { stroke: #0f172a; }
+
+/* ===========================================================================
+   XUẤT HIỆN MỀM — khối nội dung trượt lên lần lượt khi mở trang; menu thả xuống
+   mở ra nhẹ. Chỉ chạy khi mới hiện (không lặp), không giữ transform sau khi xong.
+   =========================================================================== */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.page-content > * > :not(.fixed) {
+  animation: rise-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.page-content > * > :nth-child(2) { animation-delay: 50ms; }
+.page-content > * > :nth-child(3) { animation-delay: 100ms; }
+.page-content > * > :nth-child(4) { animation-delay: 150ms; }
+.page-content > * > :nth-child(n + 5) { animation-delay: 200ms; }
+.pop-in {
+  animation: pop-in 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: top;
+}
+/* Trang đã có hiệu ứng riêng cho từng khối — không chồng thêm hiệu ứng mờ cả trang. */
+.page-content.page-fade-in { animation: none; }
+
+/* Thẻ và ô thống kê rê chuột: bóng mềm, không nhảy. */
+.page-content :is(.shadow-card, .shadow-sm):is(a, button):hover {
+  box-shadow: var(--shadow-lifted);
+}
+
+/* ===========================================================================
+   TRANG BẢNG RỘNG (bảng lương, bảng công): khung bảng tràn sát thanh bên và đầu
+   trang — bỏ lề trang, bỏ viền / bo / bóng của khung (thanh bên và đầu trang đã
+   có đường kẻ). Thông báo phía trên khung vẫn giữ lề.
+   =========================================================================== */
+.page-content:has(.table-shell) {
+  padding: 0;
+}
+.page-content:has(.table-shell) .table-shell {
+  border-width: 0 !important;
+  border-radius: 0;
+  box-shadow: none;
+}
+.page-content:has(.table-shell) :is(.space-y-4, .space-y-5) > :not(:has(.table-shell)):not(.table-shell) {
+  margin-inline: 0.75rem;
+}
+.page-content:has(.table-shell) :is(.space-y-4, .space-y-5) > :first-child:not(:has(.table-shell)):not(.table-shell) {
+  margin-top: 0.75rem;
 }

@@ -80,7 +80,7 @@ export function PhoneNotificationCard() {
       <CardContent>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-none ${state === 'on' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${state === 'on' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
               {state === 'on' ? <BellRing className="h-5 w-5" /> : <Smartphone className="h-5 w-5" />}
             </div>
             <div>

@@ -8,7 +8,6 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileUp, Save, Search, TriangleAlert, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Dropdown } from '@/components/ui/Dropdown';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Input';
 import { Banner } from '@/components/payroll/PayrollRegister';
@@ -32,7 +31,6 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
   const { toast } = useToast();
   const [edits, setEdits] = useState<Record<string, Partial<RowDraft>>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [extra, setExtra] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [changesOpen, setChangesOpen] = useState(false);
@@ -47,17 +45,8 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
   const personById = useMemo(() => new Map(data.profiles.map((person) => [person.id, person])), [data.profiles]);
   const targetByUser = useMemo(() => new Map(data.sales.map((row) => [row.user_id, row])), [data.sales]);
 
-  // Người trong khối Kinh doanh: có phiếu khối KD tháng này, đã có chỉ tiêu, hoặc vừa thêm tay.
-  const userIds = useMemo(() => {
-    const ids = new Set<string>();
-    data.sheets.filter((sheet) => sheet.block === 'KINH_DOANH').forEach((sheet) => ids.add(sheet.user_id));
-    data.sales.forEach((row) => ids.add(row.user_id));
-    extra.forEach((id) => ids.add(id));
-    return [...ids];
-  }, [data.sheets, data.sales, extra]);
-
-  // Thêm nhân viên chỉ chọn được người khối Kinh doanh — khác thì cơ chế lương
-  // không có dòng nào đọc số, nhập vào cũng không tác dụng tới lương.
+  // Chỉ người khối Kinh doanh mới có chỉ tiêu — khác thì cơ chế lương không có
+  // dòng nào đọc số, nhập vào cũng không tác dụng tới lương.
   const unitById = useMemo(() => new Map(data.units.map((unit) => [unit.id, unit])), [data.units]);
   const isKinhDoanh = useMemo(() => {
     const cache = new Map<string, boolean>();
@@ -72,6 +61,15 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
       return result;
     };
   }, [data.sets, month, unitById]);
+
+  // Bảng liệt kê sẵn cả khối Kinh doanh (cùng người đã có phiếu / chỉ tiêu) để gõ số ngay.
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    data.profiles.filter(isKinhDoanh).forEach((person) => ids.add(person.id));
+    data.sheets.filter((sheet) => sheet.block === 'KINH_DOANH').forEach((sheet) => ids.add(sheet.user_id));
+    data.sales.forEach((row) => ids.add(row.user_id));
+    return [...ids];
+  }, [data.profiles, data.sheets, data.sales, isKinhDoanh]);
 
   const keyword = fold(query);
   const rows = userIds
@@ -94,15 +92,20 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
 
   const changedTargets = Object.entries(edits).filter(([userId, edit]) =>
     targetEditable(targetByUser.get(userId) ?? null) && (edit.sales_target !== undefined || edit.collect_target !== undefined || edit.customers_target !== undefined));
-  const changedActuals = Object.entries(edits).filter(([userId, edit]) =>
-    targetByUser.has(userId) && (edit.sales_actual !== undefined || edit.collect_actual !== undefined || edit.customers_actual !== undefined));
+  const changedActuals = Object.entries(edits).filter(([, edit]) =>
+    actualEditable && (edit.sales_actual !== undefined || edit.collect_actual !== undefined || edit.customers_actual !== undefined));
 
   const num = (userId: string, field: keyof RowDraft) => parseNum(valueOf(userId, field, targetByUser.get(userId) ?? null));
 
   const handleSave = async () => {
     setBusy('save');
-    if (changedTargets.length) {
-      const { error } = await saveSalesTargets(month, changedTargets.map(([userId]) => ({
+    // Người chưa có chỉ tiêu mà đã nhập số thực hiện: tạo dòng chỉ tiêu trước rồi mới ghi số.
+    const targetUsers = [...new Set([
+      ...changedTargets.map(([userId]) => userId),
+      ...changedActuals.map(([userId]) => userId).filter((userId) => !targetByUser.has(userId)),
+    ])];
+    if (targetUsers.length) {
+      const { error } = await saveSalesTargets(month, targetUsers.map((userId) => ({
         user_id: userId,
         sales_target: num(userId, 'sales_target') ?? 0,
         collect_target: num(userId, 'collect_target') ?? 0,
@@ -139,9 +142,9 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
   const downloadTemplate = async () => {
     const XLSX = await import('xlsx');
     const sheetData = [
-      ['Mã NV', 'Họ tên', 'Doanh số khoán', 'Chỉ tiêu thu', 'Số KH phụ trách', 'Doanh số cắt mã', 'Thu tiền', 'Số KH có đơn'],
+      ['Số CCCD', 'Họ tên', 'Doanh số khoán', 'Chỉ tiêu thu', 'Số KH phụ trách', 'Doanh số cắt mã', 'Thu tiền', 'Số KH có đơn'],
       ...rows.map((row) => [
-        row.person?.employee_code ?? '', row.person?.name ?? '',
+        row.person?.id_number ?? '', row.person?.name ?? '',
         row.target?.sales_target ?? '', row.target?.collect_target ?? '', row.target?.customers_target ?? '',
         row.target?.sales_actual ?? '', row.target?.collect_actual ?? '', row.target?.customers_actual ?? '',
       ]),
@@ -170,16 +173,18 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
     const table = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: '' });
     const errors: string[] = [];
     const next: Record<string, Partial<RowDraft>> = { ...edits };
-    const added: string[] = [];
+    // Khớp theo Số CCCD (Excel hay bỏ số 0 đầu nên so phần chữ số, đệm đủ 12); file cũ ghi mã NV vẫn đọc được.
+    const idKey = (value: string) => value.replace(/\D/g, '').padStart(12, '0');
+    const byIdNumber = new Map(data.profiles.filter((person) => person.id_number).map((person) => [idKey(String(person.id_number)), person]));
     const byCode = new Map(data.profiles.filter((person) => person.employee_code).map((person) => [String(person.employee_code).trim().toLowerCase(), person]));
     const byName = new Map(data.profiles.map((person) => [fold(person.name), person]));
     table.slice(1).forEach((cells, index) => {
       const line = index + 2;
       const [code, name, ...values] = cells.map((cell) => String(cell ?? '').trim());
       if (!code && !name) return;
-      const person = byCode.get(code.toLowerCase()) ?? byName.get(fold(name));
+      const person = (/^\d{6,12}$/.test(code) ? byIdNumber.get(idKey(code)) : undefined) ?? byCode.get(code.toLowerCase()) ?? byName.get(fold(name));
       if (!person) { errors.push(`Dòng ${line}: không tìm thấy nhân viên “${code || name}”.`); return; }
-      if (!userIds.includes(person.id) && !isKinhDoanh(person)) {
+      if (!userIds.includes(person.id)) {
         errors.push(`Dòng ${line}: ${person.name} không thuộc khối Kinh doanh — bỏ qua.`); return;
       }
       const draft: Partial<RowDraft> = {};
@@ -193,10 +198,8 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
       });
       if (bad) return;
       next[person.id] = { ...next[person.id], ...draft };
-      if (!userIds.includes(person.id)) added.push(person.id);
     });
     setEdits(next);
-    setExtra((current) => [...current, ...added]);
     setImportErrors(errors);
     toast(errors.length ? `Đã đọc tệp, ${errors.length} dòng lỗi bị bỏ qua — kiểm tra rồi bấm Lưu.` : 'Đã đọc tệp — kiểm tra rồi bấm Lưu.', errors.length ? 'warning' : 'success');
   };
@@ -206,7 +209,7 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
   const disputes = data.sales.filter((row) => row.confirm_status === 'DISPUTED');
 
   const getCellClass = (isEdited: boolean) =>
-    `h-8 w-full min-w-[6.5rem] rounded-none border px-2 text-center text-sm tabular-nums font-bold transition-all duration-150 outline-none shadow-xs ${
+    `h-8 w-full min-w-[6.5rem] rounded-md border px-2 text-center text-sm tabular-nums font-bold transition-all duration-150 outline-none shadow-xs ${
       isEdited
         ? 'border-indigo-400 bg-indigo-50/60 text-indigo-950 ring-1 ring-indigo-400/30 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-100'
         : 'border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-750'
@@ -220,25 +223,17 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
           {disputes.map((row) => `${personById.get(row.user_id)?.name ?? '—'} (${row.dispute_note ?? ''})`).join('; ')}
         </Banner>
       )}
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-300 dark:border-slate-700 px-4 py-3 no-print">
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc theo tên nhân viên…" aria-label="Lọc theo tên"
-              className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
+              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
           </div>
-          {canConfirm && (
-            <div className="w-full sm:w-56">
-              <Dropdown aria-label="Thêm nhân viên kinh doanh" value="" searchable
-                placeholder={data.profiles.some((person) => !userIds.includes(person.id) && isKinhDoanh(person)) ? 'Thêm nhân viên…' : 'Không còn ai ở khối KD'}
-                options={data.profiles.filter((person) => !userIds.includes(person.id) && isKinhDoanh(person)).map((person) => ({ value: person.id, label: person.name }))}
-                onChange={(value) => setExtra((current) => [...current, value])} />
-            </div>
-          )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void downloadTemplate()}><Download className="h-3.5 w-3.5" /> Tải mẫu</Button>
             {canConfirm && (
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-none border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50">
                 <FileUp className="h-3.5 w-3.5" /> Nhập Excel
                 <input type="file" accept=".xlsx,.xls" className="hidden"
                   onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ''; }} />
@@ -334,7 +329,7 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
                         const isEdited = edits[id]?.[field] !== undefined;
                         return (
                           <td key={field} className="border-l border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-semibold">
-                            {actualEditable && target ? (
+                            {actualEditable ? (
                               <input
                                 value={valueOf(id, field, target)}
                                 inputMode="decimal"
@@ -357,7 +352,7 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
                       <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center">
                         {target ? (
                           <>
-                            <span className={`inline-flex rounded-none px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SALES_STATUS_TONE[target.status]}`}>
+                            <span className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SALES_STATUS_TONE[target.status]}`}>
                               {SALES_STATUS_LABEL[target.status]}
                             </span>
                             {target.confirm_status && (
@@ -381,7 +376,7 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
 
       <Modal square open={changesOpen} onClose={() => setChangesOpen(false)} title="Mở lại chỉ tiêu để sửa" size="sm">
         <div className="space-y-3">
-          <Textarea className="!rounded-none" label="Lý do" required rows={3} value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
+          <Textarea className="" label="Lý do" required rows={3} value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setChangesOpen(false)}>Huỷ</Button>
             <Button onClick={() => void act('CHANGES')} disabled={reason.trim().length < 3 || !!busy}>Mở lại</Button>

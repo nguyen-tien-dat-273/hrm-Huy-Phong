@@ -14,7 +14,7 @@ export const KIND_CHIP_TONE: Record<PayComponentKind, string> = {
 export function KindChip({ kind, className = '' }: { kind: PayComponentKind; className?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-none px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${KIND_CHIP_TONE[kind]} ${className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${KIND_CHIP_TONE[kind]} ${className}`}
     >
       {KIND_SHORT[kind]}
     </span>

@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { fetchWorkSchedules, scheduleForDate, halfDayWindow, dayWeight, monthStandardDays, type ScheduleSet } from '@/lib/workSchedule';
 import { toDateString } from '@/lib/utils';
+import { leaveShareOn } from '@/lib/payroll';
 import type { Attendance, LeaveRequest, LeaveType, LeaveStatus, Profile } from '@/types';
 
 /** Các loại đơn tính vào giờ làm thêm; đơn ca đêm tính theo công nên không nằm đây. */
@@ -291,7 +292,7 @@ export async function loadAttendanceReportWorkspace(
 
     const attendances = attendanceRes.data || [];
     const requests = requestsRes.data || [];
-    const leaves = leavesRes.data || [];
+    const leaves = (leavesRes.data || []).filter((l) => !l.is_cancelled);
 
     // Tính công chuẩn tháng
     const standardDaysCalculated = monthStandardDays(schedules, monthStart, Array.from(holidayDates));
@@ -433,8 +434,10 @@ export async function loadAttendanceReportWorkspace(
       const withCheckIn = pAttendance.filter((a) => a.check_in_time);
       const workedDates = new Set(withCheckIn.map((a) => a.date));
       let workDays = 0;
+      const approvedLeaves = pLeaves.filter((l) => l.status === 'approved');
       for (const d of workedDates) {
-        workDays += schedules.supported ? dayWeight(schedules, d, holidayDates) : 1;
+        const weight = schedules.supported ? dayWeight(schedules, d, holidayDates) : 1;
+        workDays += weight - leaveShareOn(approvedLeaves, d, weight);
       }
       workDays = Math.round(workDays * 10) / 10;
 
@@ -469,7 +472,7 @@ export async function loadAttendanceReportWorkspace(
         if (dayWeight(schedules, a.date, holidayDates) === 0) continue; // Ngày nghỉ
 
         // Ngày nghỉ nửa buổi: đo theo buổi còn lại, không theo cả ca.
-        const halfLeave = pLeaves.find((l) => l.half_day && l.half_day_period && l.start_date <= a.date && l.end_date >= a.date);
+        const halfLeave = approvedLeaves.find((l) => l.half_day && l.half_day_period && l.start_date <= a.date && l.end_date >= a.date);
         const win = halfLeave?.half_day_period ? halfDayWindow(schedule, halfLeave.half_day_period) : null;
 
         // Đo đi muộn
@@ -966,7 +969,7 @@ export async function loadDailyAttendanceReport(dateStr: string): Promise<DailyA
     const reqByUser = new Map<string, any[]>();
     for (const r of requestsRes.data) reqByUser.set(r.user_id, [...(reqByUser.get(r.user_id) ?? []), r]);
     const leaveByUser = new Map<string, LeaveRequest>();
-    for (const l of leavesRes.data) leaveByUser.set(l.user_id, l);
+    for (const l of leavesRes.data) if (!l.is_cancelled) leaveByUser.set(l.user_id, l);
 
     const rows: DailyAttendanceRow[] = [];
     for (const person of profiles) {

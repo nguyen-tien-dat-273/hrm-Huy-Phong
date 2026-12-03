@@ -131,7 +131,7 @@ const QUOTA_TYPES: RequestType[] = ['LATE_ARRIVAL', 'EARLY_LEAVE'];
 
 /** `square`: kiểu vuông góc của khu Lương & Đãi ngộ — màn duyệt ở Trung tâm đơn từ dùng; màn nhân viên giữ nguyên. */
 export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' | 'review'; square?: boolean }) {
-  const sq = square ? '!rounded-none' : '';
+  const sq = square ? '' : '';
   const { profile, users } = useAuth();
   const { toast } = useToast();
 
@@ -284,7 +284,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
       <Card><CardContent>
         <p className="flex items-start gap-2.5 text-sm leading-relaxed text-amber-800">
           <TriangleAlert className="mt-0.5 h-5 w-5 flex-shrink-0" />
-          Chưa chạy migration <code className="rounded-none bg-amber-50 px-1.5 py-0.5 font-mono text-xs">
+          Chưa chạy migration <code className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-xs">
             20260930110000_attendance_requests.sql
           </code> nên chưa dùng được đơn đi muộn/về sớm/làm thêm.
         </p>
@@ -375,7 +375,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
             </p>
           ) : (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-none bg-slate-50 text-slate-600">
+              <span className="flex h-11 w-11 items-center justify-center rounded bg-slate-50 text-slate-600">
                 <CalendarClock className="h-5 w-5" />
               </span>
               <p className="text-sm font-bold text-slate-600">
@@ -385,10 +385,10 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
           )
         ) : square ? (
           <>
-            <div className="overflow-x-auto rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+            <div className="overflow-x-auto rounded-lg border-2 border-slate-400 dark:border-slate-600 shadow-sm">
               <table className="w-full min-w-[900px] text-sm border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                  <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                     <th className="px-4 py-3 min-w-[170px]"><div className="min-w-[170px] line-clamp-3">Nhân sự</div></th>
                     <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 min-w-[120px]"><div className="min-w-[120px] line-clamp-3">Loại đơn</div></th>
                     <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 min-w-[95px]"><div className="min-w-[95px] line-clamp-3">Ngày</div></th>
@@ -447,7 +447,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
               const status = STATUS_STYLE[row.status];
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-3 py-3.5">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 ${square ? 'rounded-none' : 'rounded-none'}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 ${square ? 'rounded' : 'rounded'}`}>
                     <Clock3 className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -531,7 +531,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
           </div>
 
           {QUOTA_TYPES.includes(draft.request_type) && usedInMonth >= quota && (
-            <p className="flex items-start gap-1.5 rounded-none bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-700">
+            <p className="flex items-start gap-1.5 rounded bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-700">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
               Tháng {draft.work_date.slice(5, 7)} đã dùng hết {quota} lượt. Đơn này sẽ bị hệ thống
               từ chối khi gửi.

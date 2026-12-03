@@ -61,7 +61,7 @@ export function notificationRoute(type: string, message?: string): string {
     case 'reminder_att_missing_checkout':
       return '/staff/attendance';
     case 'reminder_att_approval':
-      return '/admin/attendance';
+      return '/admin/timesheet';
     case 'reminder_att_request_pending':
     case 'reminder_leave_pending':
       return '/admin/leave';

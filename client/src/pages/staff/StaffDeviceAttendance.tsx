@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { formatDate, formatTime, getTodayString, toDateString } from '@/lib/utils';
 import { LEAVE_TYPE_CONFIG } from '@/lib/leave';
-import { EMPTY_SCHEDULES, fetchWorkSchedules, dayWeight, monthStandardDays, scheduleForDate, halfDayWindow, type ScheduleSet } from '@/lib/workSchedule';
+import { EMPTY_SCHEDULES, fetchWorkSchedules, dayWeight, monthStandardDays, scheduleForDate, halfDayWindow, measurePunctuality, type ScheduleSet } from '@/lib/workSchedule';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/Button';
 import { MonthNav } from '@/components/ui/MonthNav';
 import type { Attendance, LeaveRequest } from '@/types';
 import { Tabs } from '@/components/ui/Tabs';
+import { Modal } from '@/components/ui/Modal';
+import { CONG_SYMBOL, CONG_TONE, type CongTone } from '@/lib/congTone';
 
 interface StaffAttendanceRequestRow {
   id: string;
@@ -65,6 +67,9 @@ interface CalendarDayInfo {
   statusKind: 'worked_full' | 'worked_half' | 'missing_checkout' | 'missing_checkin' | 'leave' | 'holiday' | 'absent' | 'off' | 'future';
 }
 
+/** Số công kiểu bảng công: 1 · 0,5 · 21,5. */
+const congText = (value: number) => String(Math.round(value * 10) / 10).replace('.', ',');
+
 const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const VI_WEEKDAYS_LONG = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const VI_WEEKDAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -88,26 +93,18 @@ const sourceLabel = (record: Attendance) => {
   return 'Dữ liệu kế thừa';
 };
 
-// Hai nguồn, hai luật: giờ vào từ máy được nhận ngay, giờ vào tự khai trên HRM
-// phải chờ quản lý xác nhận. Ngày công chỉ tính khi đã có giờ ra.
+// Ngày công được tính khi đủ cả giờ vào và giờ ra.
 const statusLabel = (record: Attendance): string => {
-  const fromDevice = String(record.check_in_method || '').toUpperCase() === 'DEVICE';
-  if (record.approved_by_lead) return 'Đã tính công';
-  if (!record.check_in_time && record.check_out_time) {
-    return 'Đã checkout · chưa check-in (chờ máy chấm công)';
-  }
-  if (!record.check_out_time) {
-    return fromDevice
-      ? 'Máy đã ghi giờ vào · chờ bạn checkout'
-      : 'Đã check-in trên HRM · chờ checkout, rồi quản lý xác nhận';
-  }
-  return fromDevice ? 'Đã checkout · đang tính công' : 'Đã checkout · chờ quản lý xác nhận';
+  if (!record.check_in_time) return 'Thiếu check-in';
+  if (!record.check_out_time) return 'Chưa check-out';
+  return 'Đã tính công';
 };
 
 const TABS = [
   { key: 'today', label: 'Hôm nay' },
   { key: 'calendar', label: 'Lịch công' },
   { key: 'log', label: 'Nhật ký' },
+  { key: 'report', label: 'Báo cáo' },
 ] as const;
 
 export function StaffDeviceAttendance() {
@@ -117,7 +114,8 @@ export function StaffDeviceAttendance() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'today' | 'calendar' | 'log'>('today');
+  const [statTab, setStatTab] = useState<'incurred' | 'normal'>('incurred');
+  const [tab, setTab] = useState<'today' | 'calendar' | 'log' | 'report'>('today');
 
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()));
   const [monthRecords, setMonthRecords] = useState<Attendance[]>([]);
@@ -126,6 +124,7 @@ export function StaffDeviceAttendance() {
   const [monthRequests, setMonthRequests] = useState<StaffAttendanceRequestRow[]>([]);
   const [schedules, setSchedules] = useState<ScheduleSet>(EMPTY_SCHEDULES);
   const [holidays, setHolidays] = useState<CompanyHolidayRow[]>([]);
+  const [dayModalOpen, setDayModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayString());
 
   const today = getTodayString();
@@ -253,6 +252,8 @@ export function StaffDeviceAttendance() {
     let lateCount = 0;
     let lateMinutesTotal = 0;
     let missingCheckoutCount = 0;
+    let missingCheckInCount = 0;
+    let absentCount = 0;
 
     for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
       const iso = `${monthKey}-${String(dayNum).padStart(2, '0')}`;
@@ -338,6 +339,7 @@ export function StaffDeviceAttendance() {
       totalWorkHours += hoursWorked;
       totalOtHours += otHoursApproved;
       if (missingCheckout) missingCheckoutCount++;
+      if (missingCheckIn) missingCheckInCount++;
       if (leave && weight > 0) {
         totalLeaveDays += leave.half_day ? weight / 2 : weight;
       }
@@ -348,8 +350,8 @@ export function StaffDeviceAttendance() {
       else if (earliestIn) statusKind = workCredit >= 1 ? 'worked_full' : 'worked_half';
       else if (leave) statusKind = 'leave';
       else if (holidayName) statusKind = 'holiday';
-      else if (isFuture) statusKind = weight > 0 ? 'future' : 'off';
-      else if (weight > 0) statusKind = 'absent';
+      else if (isFuture || isToday) statusKind = weight > 0 ? 'future' : 'off';
+      else if (weight > 0) { statusKind = 'absent'; absentCount++; }
       else statusKind = 'off';
 
       days.push({
@@ -384,9 +386,15 @@ export function StaffDeviceAttendance() {
     const firstDayDow = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1).getDay();
     const leadingBlanks = (firstDayDow + 6) % 7;
 
+    const early = measurePunctuality(schedules, monthRecords, Array.from(holidaySet));
+
     return {
       days,
       leadingBlanks,
+      earlyCount: early.earlyCount,
+      earlyMinutes: early.earlyMinutes,
+      missingCheckInCount,
+      absentCount,
       standardDays,
       totalWorkDays: Math.round(totalWorkDays * 10) / 10,
       totalWorkHours: Math.round(totalWorkHours * 10) / 10,
@@ -397,6 +405,33 @@ export function StaffDeviceAttendance() {
       missingCheckoutCount,
     };
   }, [holidays, monthRecords, monthRequests, monthLeaves, schedules, monthStart, daysInMonth, monthKey, today]);
+
+  const weeklyReport = useMemo(() => {
+    const weeks: Array<{ label: string; credit: number; hours: number; late: number; absent: number; ot: number }> = [];
+    let current: (typeof weeks)[number] | null = null;
+    let first = '';
+    for (const d of calendarData.days) {
+      if (!current || d.weekdayIdx === 1) {
+        if (current) current.label = `${first} - ${current.label}`;
+        first = String(d.dayNum).padStart(2, '0');
+        current = { label: '', credit: 0, hours: 0, late: 0, absent: 0, ot: 0 };
+        weeks.push(current);
+      }
+      current.label = `${String(d.dayNum).padStart(2, '0')}/${monthKey.slice(5)}`;
+      current.credit += d.workCredit;
+      current.hours += d.hoursWorked;
+      if (d.lateMinutes > 0) current.late += 1;
+      if (d.statusKind === 'absent') current.absent += 1;
+      current.ot += d.otHoursApproved;
+    }
+    if (current) current.label = `${first}/${monthKey.slice(5)} - ${current.label}`;
+    return weeks.map((w) => ({ ...w, hours: Math.round(w.hours * 10) / 10, ot: Math.round(w.ot * 10) / 10 }));
+  }, [calendarData.days, monthKey]);
+
+  const exceptionDays = useMemo(
+    () => calendarData.days.filter((d) => d.lateMinutes > 0 || d.statusKind === 'absent' || d.statusKind === 'missing_checkout' || d.statusKind === 'missing_checkin'),
+    [calendarData.days],
+  );
 
   const selectedDayInfo = useMemo(
     () => calendarData.days.find((d) => d.date === selectedDate) ?? calendarData.days[0] ?? null,
@@ -424,6 +459,7 @@ export function StaffDeviceAttendance() {
         }
         toast('Đã bổ sung giờ check-in.', 'success');
         await loadData(true);
+        setTab('calendar');
       }
       return;
     }
@@ -444,6 +480,7 @@ export function StaffDeviceAttendance() {
     }
     toast('Đã check-in. Nhớ bấm Check-out khi về.', 'success');
     await loadData(true);
+    setTab('calendar');
   };
 
   const handleCheckOut = async (targetId?: string) => {
@@ -475,6 +512,7 @@ export function StaffDeviceAttendance() {
         toast('Checkout thành công. Giờ ra đã được ghi nhận.', 'success');
       }
       await loadData(true);
+      setTab('calendar');
       return;
     }
 
@@ -503,9 +541,10 @@ export function StaffDeviceAttendance() {
     }
     toast('Checkout thành công. Giờ vào sẽ được bổ sung sau.', 'success');
     await loadData(true);
+    setTab('calendar');
   };
 
-  if (loading) return <div className="space-y-5"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full rounded-none" /><Skeleton className="h-80 w-full rounded-none" /></div>;
+  if (loading) return <div className="space-y-5"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full rounded-md" /><Skeleton className="h-80 w-full rounded-md" /></div>;
   if (loadError) return <Card><ErrorState message={loadError} onRetry={() => loadData()} /></Card>;
 
   return (
@@ -514,10 +553,10 @@ export function StaffDeviceAttendance() {
         <Tabs items={TABS.map((item) => ({ key: item.key, label: item.label, count: item.key === 'log' ? monthRecords.length : undefined }))} value={tab} onChange={setTab} />
         <div className="flex flex-wrap items-center gap-2">
           {tab !== 'today' && <MonthNav value={monthStart} onChange={setMonthStart} theme="staff" />}
-          <Link to="/staff/leave" className="inline-flex min-h-11 items-center gap-2 rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-700">
+          <Link to="/staff/leave" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-700">
             <Briefcase className="h-4 w-4" /> Đơn từ & Nghỉ phép
           </Link>
-          <Link to="/staff/assignments" className="inline-flex min-h-11 items-center gap-2 rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-emerald-300 hover:text-emerald-700">
+          <Link to="/staff/assignments" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-emerald-300 hover:text-emerald-700">
             <ClipboardList className="h-4 w-4" /> Việc được giao
           </Link>
         </div>
@@ -526,7 +565,7 @@ export function StaffDeviceAttendance() {
       {tab === 'today' && (
         <>
           {!todayRecord && focusRecord && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-slate-200 bg-white px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5">
             <p className="text-sm font-semibold text-slate-900">Chưa có giờ vào hôm nay</p>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <Button theme="staff" onClick={handleCheckIn} disabled={checkingIn || checkingOut}>
@@ -542,13 +581,13 @@ export function StaffDeviceAttendance() {
         )}
 
         <Card className="overflow-hidden">
-          <div className="border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-white px-4 py-3.5 sm:px-6 sm:py-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><CalendarDays className="h-4 w-4" />{focusRecord?.date === today ? 'Hôm nay' : 'Ca cần checkout'} · {formatDate(focusRecord?.date || today)}</div>
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-6 sm:py-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900"><CalendarDays className="h-4 w-4" />{focusRecord?.date === today ? 'Hôm nay' : 'Ca cần checkout'} · {formatDate(focusRecord?.date || today)}</div>
           </div>
           <CardContent className="p-4 sm:p-6">
             {!focusRecord ? (
               <div className="py-8 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-slate-100 text-slate-600"><Fingerprint className="h-8 w-8" /></div>
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-md bg-slate-100 text-slate-600"><Fingerprint className="h-8 w-8" /></div>
                 <h2 className="mt-4 font-display text-lg font-bold text-slate-800">Chưa có giờ vào hôm nay</h2>
                 <div className="mt-5 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center sm:gap-3">
                   <Button theme="staff" onClick={handleCheckIn} disabled={checkingIn || checkingOut}>
@@ -563,7 +602,7 @@ export function StaffDeviceAttendance() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-                <div className={`min-w-0 rounded-none border p-4 sm:p-5 ${!focusRecord.check_in_time && focusRecord.check_out_time ? 'border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/70' : 'border-emerald-200 bg-emerald-50/60'}`}>
+                <div className={`min-w-0 rounded-lg border p-4 sm:p-5 ${!focusRecord.check_in_time && focusRecord.check_out_time ? 'border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/70' : 'border-emerald-200 bg-emerald-50/60'}`}>
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <div className="min-w-0">
                       <p className={`text-xs font-bold uppercase tracking-widest ${!focusRecord.check_in_time && focusRecord.check_out_time ? 'text-slate-600 dark:text-slate-400' : 'text-emerald-700'}`}>
@@ -608,217 +647,145 @@ export function StaffDeviceAttendance() {
       )}
 
       {tab === 'calendar' && (
-        <Card className="overflow-hidden border border-slate-300 dark:border-slate-700">
-          <CardContent className="p-4 sm:p-6 space-y-5">
-            {/* Thẻ chỉ số tổng quan trong tháng */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-              <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-bold">Ngày công</span>
-                  <CalendarDays className="h-4 w-4 text-emerald-600" />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {[
+              { icon: CalendarDays, label: 'Tổng công của tháng', value: String(calendarData.standardDays), tone: 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300' },
+              { icon: CheckCircle2, label: 'Tổng công đã đi làm', value: congText(calendarData.totalWorkDays), tone: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' },
+              { icon: Clock, label: 'Số giờ làm thêm', value: congText(calendarData.totalOtHours), tone: 'bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' },
+              { icon: Flame, label: 'Số lần đi muộn, về sớm', value: String(calendarData.lateCount + calendarData.earlyCount), tone: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
+              { icon: Briefcase, label: 'Số ngày nghỉ', value: congText(calendarData.totalLeaveDays), tone: 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' },
+            ].map((item) => (
+              <div key={item.label} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex items-center justify-between">
+                  <item.icon className="h-5 w-5 text-slate-700 dark:text-slate-300" />
+                  <span className={`px-2 py-0.5 text-sm font-bold tabular-nums ${item.tone}`}>{item.value}</span>
                 </div>
-                <p className="mt-1.5 font-display text-xl font-black tabular-nums text-slate-900 dark:text-slate-100">
-                  {calendarData.totalWorkDays}
-                  <span className="ml-1 text-xs font-semibold text-slate-600">/ {calendarData.standardDays} công</span>
-                </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  Đạt {calendarData.standardDays > 0 ? Math.round((calendarData.totalWorkDays / calendarData.standardDays) * 100) : 0}% công chuẩn
-                </p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.label}</p>
               </div>
+            ))}
+          </div>
 
-              <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-bold">Tổng giờ làm</span>
-                  <Clock className="h-4 w-4 text-blue-600" />
-                </div>
-                <p className="mt-1.5 font-display text-xl font-black tabular-nums text-slate-900 dark:text-slate-100">
-                  {calendarData.totalWorkHours}
-                  <span className="ml-1 text-xs font-semibold text-slate-600">giờ</span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                  Tổng giờ các ngày đã có đủ giờ vào/ra
-                </p>
-              </div>
-
-              <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-bold">Nghỉ phép</span>
-                  <Briefcase className="h-4 w-4 text-violet-600" />
-                </div>
-                <p className="mt-1.5 font-display text-xl font-black tabular-nums text-slate-900 dark:text-slate-100">
-                  {calendarData.totalLeaveDays}
-                  <span className="ml-1 text-xs font-semibold text-slate-600">ngày</span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                  Đơn nghỉ đã được duyệt
-                </p>
-              </div>
-
-              <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-bold">Làm thêm (OT)</span>
-                  <Flame className="h-4 w-4 text-orange-600" />
-                </div>
-                <p className="mt-1.5 font-display text-xl font-black tabular-nums text-slate-900 dark:text-slate-100">
-                  {calendarData.totalOtHours}
-                  <span className="ml-1 text-xs font-semibold text-slate-600">giờ</span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                  Giờ tăng ca đã duyệt
-                </p>
-              </div>
-
-            </div>
-
-            {/* Chú thích màu sắc trên quyển lịch */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-none border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 px-3.5 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-none bg-emerald-400" /> Đủ công
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-none bg-yellow-400" /> Thiếu checkout / Chờ máy
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-none bg-violet-500" /> Nghỉ phép (P)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-none bg-red-500" /> Vắng mặt
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-none border border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-800" /> Ngày nghỉ / Chủ nhật
-              </span>
-            </div>
-
-            {/* Lưới lịch tháng 7 cột (Thứ 2 -> Chủ nhật) như tờ lịch treo tường */}
-            <div className="overflow-hidden rounded-none border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
-              <div className="grid grid-cols-7 border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-center text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                {WEEKDAY_HEADERS.map((label, idx) => (
-                  <div
-                    key={label}
-                    className={`py-2.5 ${idx > 0 ? 'border-l border-slate-200 dark:border-slate-700' : ''} ${idx === 6 ? 'text-rose-600 dark:text-rose-400' : idx === 5 ? 'text-amber-700 dark:text-amber-400' : ''}`}
-                  >
-                    {label}
-                  </div>
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+              <div className="grid grid-cols-7 border-l border-t border-grid">
+                {WEEKDAY_HEADERS.map((label) => (
+                  <div key={label} className="border-b border-r border-grid bg-slate-100 py-2 text-center text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{label}</div>
                 ))}
-              </div>
 
-              <div className="grid grid-cols-7 divide-x divide-y divide-slate-200 dark:divide-slate-800">
                 {Array.from({ length: calendarData.leadingBlanks }).map((_, idx) => (
-                  <div key={`blank-${idx}`} className="min-h-[74px] sm:min-h-[96px] bg-slate-50/60 dark:bg-slate-900/40" />
+                  <div key={`blank-${idx}`} className="min-h-[96px] border-b border-r border-grid sm:min-h-[104px]" />
                 ))}
 
                 {calendarData.days.map((d) => {
                   const isSelected = d.date === selectedDayInfo?.date;
-                  let cellBg = 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60';
-                  let badgeEl: ReactNode = null;
+                  const worked = d.statusKind === 'worked_full' || d.statusKind === 'worked_half';
+                  const late = d.lateMinutes > 0 && (worked || d.statusKind === 'missing_checkout');
+                  let tone: CongTone = 'future';
+                  let credit: string | null = null;
+                  let label: string | null = null;
 
-                  if (d.statusKind === 'worked_full') {
-                    cellBg = 'bg-emerald-200 dark:bg-emerald-900/60 hover:bg-emerald-300';
-                    badgeEl = <span className="rounded-none bg-emerald-600 px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums text-white">1</span>;
-                  } else if (d.statusKind === 'worked_half') {
-                    cellBg = 'bg-emerald-200 dark:bg-emerald-900/60 hover:bg-emerald-300';
-                    badgeEl = <span className="rounded-none bg-teal-600 px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums text-white">0.5</span>;
-                  } else if (d.statusKind === 'missing_checkout') {
-                    cellBg = 'bg-yellow-200 dark:bg-yellow-900/60 hover:bg-yellow-300';
-                  } else if (d.statusKind === 'missing_checkin') {
-                    cellBg = 'bg-yellow-200 dark:bg-yellow-900/60 hover:bg-yellow-300';
-                    badgeEl = <span className="rounded-none bg-slate-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">Chờ máy</span>;
-                  } else if (d.statusKind === 'leave') {
-                    cellBg = 'bg-violet-50/80 dark:bg-violet-950/35 hover:bg-violet-100/70';
-                    badgeEl = (
-                      <span className="rounded-none bg-violet-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">
-                        {d.leave?.half_day ? (d.leave.half_day_period === 'morning' ? 'Nghỉ sáng' : d.leave.half_day_period === 'afternoon' ? 'Nghỉ chiều' : 'P/2') : 'Phép'}
-                      </span>
-                    );
+                  if (d.statusKind === 'off') {
+                    tone = 'off';
                   } else if (d.statusKind === 'holiday') {
-                    cellBg = 'bg-pink-50/70 dark:bg-pink-950/30 hover:bg-pink-100/70';
-                    badgeEl = <span className="rounded-none bg-pink-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">Lễ</span>;
+                    tone = 'holiday'; credit = '1'; label = 'Nghỉ lễ';
+                  } else if (d.statusKind === 'leave') {
+                    if (d.leave?.leave_type === 'unpaid') { tone = 'warn'; credit = '0'; label = 'Nghỉ KL'; }
+                    else { tone = 'leave'; credit = congText(d.leave?.half_day ? d.weight / 2 : d.weight); label = 'Nghỉ phép'; }
                   } else if (d.statusKind === 'absent') {
-                    cellBg = 'bg-red-200 dark:bg-red-900/60 hover:bg-red-300';
-                    badgeEl = <span className="rounded-none bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">Vắng</span>;
-                  } else if (d.statusKind === 'off') {
-                    cellBg = 'bg-slate-50/90 dark:bg-slate-800/40 hover:bg-slate-100/80';
+                    tone = 'absent'; credit = '0';
+                  } else if (d.isToday && !worked) {
+                    tone = 'today'; credit = congText(d.workCredit);
+                  } else if (late || d.statusKind === 'missing_checkout' || d.statusKind === 'missing_checkin') {
+                    tone = 'warn'; credit = congText(d.workCredit);
+                  } else if (worked) {
+                    tone = 'work'; credit = congText(d.workCredit);
+                  } else if (d.isFuture) {
+                    credit = '0';
                   }
+
+                  const { cell, num } = CONG_TONE[tone];
+                  const sub = tone === 'absent' || tone === 'holiday'
+                    ? CONG_TONE.absent.num
+                    : tone === 'future' ? 'text-slate-600 dark:text-slate-400' : 'text-slate-800 dark:text-slate-200';
+
+                  // Giờ nào chưa có thì để trống như bảng công chung.
+                  const inOut = d.checkInTime || d.checkOutTime
+                    ? `${d.checkInTime ? formatTime(d.checkInTime) : ''} - ${d.checkOutTime ? formatTime(d.checkOutTime) : ''}`
+                    : null;
 
                   return (
                     <button
                       key={d.date}
                       type="button"
-                      onClick={() => setSelectedDate(d.date)}
-                      className={`group relative flex min-h-[74px] sm:min-h-[96px] flex-col justify-between p-1.5 sm:p-2.5 text-left transition-all focus:outline-none ${cellBg} ${
-                        isSelected
-                          ? 'ring-2 ring-inset ring-indigo-600 dark:ring-indigo-400 z-10'
-                          : d.isToday
-                          ? 'ring-2 ring-inset ring-emerald-500'
-                          : ''
-                      }`}
+                      onClick={() => { setSelectedDate(d.date); setDayModalOpen(true); }}
+                      className={`relative flex min-h-[96px] flex-col items-center  border-b border-r border-grid px-1 pb-1.5 pt-1 text-center transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:min-h-[104px] ${cell} ${isSelected ? 'ring-2 ring-inset ring-indigo-600' : ''}`}
                     >
-                      <div className="flex w-full items-start justify-between gap-1">
-                        <span
-                          className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] sm:text-xs font-bold tabular-nums ${
-                            d.isToday
-                              ? 'bg-indigo-600 text-white shadow-xs'
-                              : d.weekdayIdx === 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : d.weekdayIdx === 6
-                              ? 'text-amber-700 dark:text-amber-400'
-                              : 'text-slate-800 dark:text-slate-100'
-                          }`}
-                        >
+                      <span className="flex w-full items-start justify-between">
+                        <span className={`inline-flex min-w-5 items-center justify-center px-1 text-xs font-semibold tabular-nums ${d.isToday ? 'bg-blue-600 text-white' : d.weekdayIdx === 0 ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-300'}`}>
                           {d.dayNum}
                         </span>
-                        <div className="hidden sm:block">{badgeEl}</div>
-                      </div>
-
-                      {/* Giờ vào / ra hoặc trạng thái tóm tắt ngay trên ô lịch */}
-                      <div className="mt-1 space-y-0.5 w-full">
-                        <div className="sm:hidden">{badgeEl}</div>
-
-                        {d.checkInTime && (
-                          <p className="truncate font-mono text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-100">
-                            <span className="text-emerald-700 dark:text-emerald-400">{formatTime(d.checkInTime)}</span>
-                            {d.checkOutTime && (
-                              <span className="text-slate-600 dark:text-slate-400"> → {formatTime(d.checkOutTime)}</span>
-                            )}
-                          </p>
-                        )}
-
-                        {!d.checkInTime && d.checkOutTime && (
-                          <p className="truncate font-mono text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300">
-                            ? → {formatTime(d.checkOutTime)}
-                          </p>
-                        )}
-
-                        {!d.checkInTime && !d.checkOutTime && d.leave && (
-                          <p className="truncate text-[11px] sm:text-[11px] font-bold text-violet-700 dark:text-violet-300">
-                            {LEAVE_TYPE_CONFIG[d.leave.leave_type]?.label ?? 'Nghỉ phép'}
-                          </p>
-                        )}
-
-                        {!d.checkInTime && !d.checkOutTime && !d.leave && d.holidayName && (
-                          <p className="truncate text-[11px] sm:text-[11px] font-bold text-pink-700 dark:text-pink-300">
-                            {d.holidayName}
-                          </p>
-                        )}
-
-                        {/* Chấm cảnh báo đi muộn hoặc có OT */}
-                        {d.otHoursApproved > 0 && (
-                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                            <span className="inline-block rounded-none bg-orange-100 dark:bg-orange-900/60 px-1 py-0 text-[11px] font-bold text-orange-800 dark:text-orange-200">
-                              +{d.otHoursApproved}h OT
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                        <span className={`flex items-center gap-1 text-[11px] font-extrabold uppercase ${CONG_SYMBOL}`}>
+                          {d.leave && d.weight > 0 ? `${d.leave.leave_type === 'unpaid' ? 'KL' : 'P'}${d.leave.half_day ? '/2' : ''}` : null}
+                          {d.otHoursApproved > 0 ? `+${d.otHoursApproved}h` : null}
+                        </span>
+                      </span>
+                      {credit && <span className={`mt-0.5 text-lg font-extrabold leading-tight tabular-nums sm:text-xl ${num}`}>{credit}</span>}
+                      {label && <span className={`text-[11px] font-semibold ${sub}`}>{label}</span>}
+                      {inOut && <span className={`text-[10px] font-medium tabular-nums sm:text-[11px] ${sub}`}>{inOut}</span>}
                     </button>
                   );
                 })}
               </div>
             </div>
 
+            <aside className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Thống kê T{monthStart.getMonth() + 1}, {monthStart.getFullYear()}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                  <CalendarDays className="h-4 w-4 text-slate-700 dark:text-slate-300" />
+                  <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">Đạt công chuẩn</p>
+                  <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-300">{calendarData.standardDays > 0 ? Math.round((calendarData.totalWorkDays / calendarData.standardDays) * 100) : 0}%</p>
+                </div>
+                <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                  <Clock className="h-4 w-4 text-slate-700 dark:text-slate-300" />
+                  <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">Giờ công thực tế</p>
+                  <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-300">{calendarData.totalWorkHours}<span className="text-xs font-semibold text-slate-700 dark:text-slate-300">/{Math.round(calendarData.standardDays * 8)}</span></p>
+                </div>
+              </div>
+              <Tabs
+                className="mt-3"
+                items={[{ key: 'incurred', label: 'Phát sinh' }, { key: 'normal', label: 'Không phát sinh' }]}
+                value={statTab}
+                onChange={setStatTab}
+              />
+              <dl className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                {(statTab === 'incurred' ? [
+                  ['Số lần đi muộn / số phút', `${calendarData.lateCount}/${calendarData.lateMinutesTotal}`],
+                  ['Số lần về sớm / số phút', `${calendarData.earlyCount}/${calendarData.earlyMinutes}`],
+                  ['Số lần quên check in/out', String(calendarData.missingCheckoutCount + calendarData.missingCheckInCount)],
+                  ['Công nghỉ không lý do', String(calendarData.absentCount)],
+                  ['Giờ làm thêm đã duyệt', String(calendarData.totalOtHours)],
+                ] : [
+                  ['Ngày đủ công', String(calendarData.days.filter((x) => x.statusKind === 'worked_full' && x.lateMinutes === 0).length)],
+                  ['Ngày nghỉ phép', String(calendarData.days.filter((x) => x.leave && x.weight > 0).length)],
+                  ['Ngày nghỉ lễ', String(calendarData.days.filter((x) => x.holidayName).length)],
+                  ['Ngày nghỉ hàng tuần', String(calendarData.days.filter((x) => x.weight === 0 && !x.holidayName).length)],
+                  ['Tổng giờ làm', String(calendarData.totalWorkHours)],
+                ]).map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-slate-700 dark:text-slate-300">{k}</dt>
+                    <dd className="font-bold tabular-nums text-slate-900 dark:text-slate-100">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
+          </div>
+
             {/* Khung chi tiết của ngày đang chọn trên lịch */}
             {selectedDayInfo && (
-              <div className="rounded-none border-2 border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 sm:p-5">
+              <Modal open={dayModalOpen} onClose={() => setDayModalOpen(false)} title="Chi tiết ngày" size="xl" square>
+              <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 dark:border-indigo-900/60 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -830,7 +797,7 @@ export function StaffDeviceAttendance() {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                      Định mức ngày: <strong>{selectedDayInfo.weight} công</strong>
+                      Định mức ngày: <strong>{congText(selectedDayInfo.weight)} công</strong>
                       {selectedDayInfo.holidayName ? ` · Nghỉ lễ: ${selectedDayInfo.holidayName}` : ''}
                     </p>
                   </div>
@@ -843,28 +810,28 @@ export function StaffDeviceAttendance() {
                         ? 'bg-violet-100 text-violet-800 border border-violet-300 font-bold'
                         : 'bg-slate-100 text-slate-700 border border-slate-300 font-bold'
                     }>
-                      Tính công: {selectedDayInfo.workCredit} công
+                      Tính công: {congText(selectedDayInfo.workCredit)} công
                       {selectedDayInfo.hoursWorked > 0 ? ` (${selectedDayInfo.hoursWorked}h)` : ''}
                     </Badge>
                   </div>
                 </div>
 
                 <div className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-                  <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Giờ vào</p>
                     <p className="mt-1 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
                       {selectedDayInfo.checkInTime ? formatTime(selectedDayInfo.checkInTime) : '—'}
                     </p>
                   </div>
 
-                  <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Giờ ra</p>
                     <p className="mt-1 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
                       {selectedDayInfo.checkOutTime ? formatTime(selectedDayInfo.checkOutTime) : '—'}
                     </p>
                   </div>
 
-                  <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Nguồn & Trạng thái</p>
                     <p className="mt-1 text-sm font-black text-slate-900 dark:text-slate-100">
                       {selectedDayInfo.primaryRecord ? sourceLabel(selectedDayInfo.primaryRecord) : 'Chưa phát sinh'}
@@ -884,7 +851,7 @@ export function StaffDeviceAttendance() {
                     </p>
                   </div>
 
-                  <div className="rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Đơn từ / Tăng ca</p>
                     <div className="mt-1 space-y-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                       {selectedDayInfo.leave && (
@@ -910,9 +877,74 @@ export function StaffDeviceAttendance() {
                   </div>
                 </div>
               </div>
+              </Modal>
             )}
-          </CardContent>
-        </Card>
+        </div>
+      )}
+
+      {tab === 'report' && (
+        <div className="space-y-3">
+          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-100 text-left text-xs font-bold uppercase tracking-wider text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Tuần</th>
+                  <th className="px-4 py-3 text-right">Công</th>
+                  <th className="px-4 py-3 text-right">Giờ làm</th>
+                  <th className="px-4 py-3 text-right">Đi muộn</th>
+                  <th className="px-4 py-3 text-right">Vắng</th>
+                  <th className="px-4 py-3 text-right">Giờ OT</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-900 dark:divide-slate-800 dark:text-slate-100">
+                {weeklyReport.map((w) => (
+                  <tr key={w.label}>
+                    <td className="px-4 py-2.5 font-semibold">{w.label}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{congText(w.credit)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{w.hours}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{w.late}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{w.absent}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{w.ot}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 font-bold dark:bg-slate-800/60">
+                  <td className="px-4 py-2.5">Cả tháng</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{congText(calendarData.totalWorkDays)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{calendarData.totalWorkHours}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{calendarData.lateCount}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{calendarData.absentCount}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{calendarData.totalOtHours}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {exceptionDays.length === 0 ? (
+            <div className="rounded-lg border border-slate-200 bg-white px-5 py-8 text-center text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Tháng {monthLabel} không có ngày bất thường.</div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-100 text-left text-xs font-bold uppercase tracking-wider text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <tr><th className="px-4 py-3">Ngày</th><th className="px-4 py-3">Vào - Ra</th><th className="px-4 py-3">Vấn đề</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-900 dark:divide-slate-800 dark:text-slate-100">
+                  {exceptionDays.map((d) => (
+                    <tr key={d.date}>
+                      <td className="px-4 py-2.5 font-semibold">{d.weekdayShort} {formatDate(d.date)}</td>
+                      <td className="px-4 py-2.5 tabular-nums">{(d.checkInTime || d.checkOutTime) && `${d.checkInTime ? formatTime(d.checkInTime) : ''} - ${d.checkOutTime ? formatTime(d.checkOutTime) : ''}`}</td>
+                      <td className="px-4 py-2.5">
+                        {d.statusKind === 'absent' ? <Badge className="bg-red-100 text-red-800 border border-red-300 font-bold">Vắng</Badge>
+                          : d.statusKind === 'missing_checkout' ? <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold">Thiếu check-out</Badge>
+                          : d.statusKind === 'missing_checkin' ? <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold">Thiếu check-in</Badge>
+                          : <Badge className="bg-orange-100 text-orange-900 border border-orange-300 font-bold">Muộn {d.lateMinutes} phút</Badge>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'log' && (
@@ -921,7 +953,7 @@ export function StaffDeviceAttendance() {
             <div className="divide-y divide-slate-300 dark:divide-slate-700 bg-white dark:bg-slate-900 font-semibold">{monthRecords.map((record) => (
               <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"><Clock className="h-4.5 w-4.5" /></div>
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"><Clock className="h-4.5 w-4.5" /></div>
                   <div>
                     <p className="font-black text-sm text-slate-900 dark:text-slate-100">{formatDate(record.date)}</p>
                     <p className="mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -934,13 +966,11 @@ export function StaffDeviceAttendance() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge className="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold">{sourceLabel(record)}</Badge>
                   <Badge className={
-                    !record.check_in_time && record.check_out_time
-                      ? 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold'
-                      : record.approved_by_lead
+                    record.check_in_time && record.check_out_time
                       ? 'bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold'
                       : 'bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 font-bold'
                   }>
-                    {!record.check_in_time && record.check_out_time ? 'Chờ máy chấm công' : record.approved_by_lead ? 'Đã xác nhận' : 'Chờ đối soát'}
+                    {statusLabel(record)}
                   </Badge>
                 </div>
               </div>
@@ -953,5 +983,5 @@ export function StaffDeviceAttendance() {
 }
 
 function InfoRow({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return <div className="flex items-center gap-3 rounded-none border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3"><span className="flex-shrink-0 text-slate-600">{icon}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</p><p className="break-words text-sm font-black leading-snug text-slate-900 dark:text-slate-100">{value}</p></div></div>;
+  return <div className="flex items-center gap-3 rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3"><span className="flex-shrink-0 text-slate-600">{icon}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</p><p className="break-words text-sm font-black leading-snug text-slate-900 dark:text-slate-100">{value}</p></div></div>;
 }

@@ -103,7 +103,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
   const people = useMemo(() => {
     if (query.trim()) {
       const keyword = fold(query);
-      return data.profiles.filter((person) => fold(person.name).includes(keyword) || fold(person.employee_code ?? '').includes(keyword));
+      return data.profiles.filter((person) => fold(person.name).includes(keyword) || fold(person.id_number ?? '').includes(keyword));
     }
     if (unitId === NO_UNIT) return data.profiles.filter((person) => !person.unit_id || !activeUnitIds.has(person.unit_id));
     if (!unitId || unitId === TEMPLATES) return [];
@@ -169,7 +169,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
     title: 'BỘ KPI ĐANG ÁP CHO TỪNG NGƯỜI',
     subtitle: `${unit?.name ?? 'Kết quả tìm'} · ${people.length} người · tháng ${monthText(month)}`,
     columns: [
-      { header: 'Mã NV', value: (row: Profile) => row.employee_code ?? '', width: 12 },
+      { header: 'Số CCCD', value: (row: Profile) => row.id_number ?? '', width: 12 },
       { header: 'Họ tên', value: (row: Profile) => row.name, width: 28 },
       { header: 'Đơn vị', value: (row: Profile) => (row.unit_id ? unitById.get(row.unit_id)?.name ?? '' : ''), width: 24 },
       { header: 'Bộ KPI', value: (row: Profile) => (exempt.has(row.id) ? '' : resolve(row)?.set.name ?? ''), width: 32 },
@@ -202,7 +202,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
       const ownSets = data.sets.filter((set) => set.user_id === person.id).sort(byNewest);
       const isExempt = exempt.has(person.id);
       return (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardHeader className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="ghost" onClick={() => setPersonId(null)} aria-label="Quay lại danh sách">
               <ArrowLeft className="h-4 w-4" />
@@ -211,7 +211,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
             <div className="min-w-0 flex-1">
               <CardTitle className="truncate">{person.name}</CardTitle>
               <p className="truncate text-xs text-slate-600">
-                {person.employee_code ?? '—'} · {person.unit_id ? unitById.get(person.unit_id)?.name ?? '—' : 'Chưa gán đơn vị'}
+                {person.id_number ?? '—'} · {person.unit_id ? unitById.get(person.unit_id)?.name ?? '—' : 'Chưa gán đơn vị'}
               </p>
             </div>
             <div ref={setTitleSlot} className="w-full min-w-0 sm:w-72" />
@@ -252,7 +252,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
 
     if (unitId === TEMPLATES && !query.trim()) {
       return (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardHeader className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
               <CardTitle className="flex items-center gap-2"><FileStack className="h-4 w-4 text-slate-600" /> Bộ mẫu</CardTitle>
@@ -272,7 +272,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
 
     const title = query.trim() ? `Kết quả tìm "${query.trim()}"` : unit?.name ?? (unitId === NO_UNIT ? 'Chưa gán đơn vị' : 'Chọn đơn vị');
     return (
-      <Card className="!rounded-none">
+      <Card className="">
         <CardHeader className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <CardTitle className="flex items-center gap-2">
@@ -316,10 +316,10 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
               {query.trim() ? 'Không có nhân viên nào khớp.' : 'Đơn vị này chưa có nhân sự.'}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto rounded-lg border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
               <table className="w-full min-w-[460px] text-xs border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                  <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                     <th className="py-1.5 px-2.5 min-w-[130px]"><div className="min-w-[130px] line-clamp-1">Nhân viên</div></th>
                     <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] py-1.5 px-2 min-w-[140px]"><div className="min-w-[140px] line-clamp-1">KPI đang theo</div></th>
                     <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] py-1.5 px-2 min-w-[95px]"><div className="min-w-[95px] line-clamp-1">Tình trạng</div></th>
@@ -335,7 +335,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
                         <td className="py-1 px-2.5">
                           <div className="min-w-0">
                             <p className="truncate font-black text-xs text-slate-900 dark:text-slate-100">{row.name}</p>
-                            <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{row.employee_code ?? '—'} · {row.department || '—'}</p>
+                            <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{row.id_number ?? '—'} · {row.department || '—'}</p>
                           </div>
                         </td>
                         <td className="border-l border-slate-300 dark:border-slate-700 py-1 px-2">
@@ -373,7 +373,7 @@ export function KpiSetBoard({ data, onChanged }: { data: KpiWorkspace; onChanged
               value={query}
               onChange={(event) => { setQuery(event.target.value); setPersonId(null); setEditor(null); }}
               placeholder="Tìm nhân viên theo tên / mã..."
-              className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
             />
           </div>
         </div>
@@ -498,7 +498,7 @@ function SetList({ title, sets, itemsBySet, appliedId, subtitle, action, onEdit,
                 <button type="button" onClick={() => onEdit(set)} className="text-left text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-400">
                   {set.name}
                 </button>
-                {set.id === appliedId && <span className="ml-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 px-1.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 rounded-none">Đang theo</span>}
+                {set.id === appliedId && <span className="ml-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 px-1.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 rounded">Đang theo</span>}
                 <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-0.5">
                   {subtitle ? `${subtitle(set)} · ` : ''}{set.code} · {BLOCK_LABEL[set.block]} · {count} tiêu chí · từ {monthText(set.effective_from)}
                   {set.board_review ? ' · BGĐ duyệt cuối' : ''}

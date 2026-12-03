@@ -63,7 +63,7 @@ function OverrideEditor({
           aria-invalid={draft.trim() !== '' && invalid}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !invalid && !unchanged) void save(value); }}
-          className={`h-8 w-24 rounded-none border-2 bg-white dark:bg-slate-800 px-2 text-sm font-black tabular-nums focus:outline-none focus:ring-2 ${
+          className={`h-8 w-24 rounded-md border-2 bg-white dark:bg-slate-800 px-2 text-sm font-black tabular-nums focus:outline-none focus:ring-2 ${
             draft.trim() !== '' && invalid
               ? 'border-red-500 focus:ring-red-500/20'
               : 'border-slate-400 dark:border-slate-600 focus:border-indigo-500 focus:ring-indigo-500/20'
@@ -109,7 +109,7 @@ export function MonthStandardCard({ set, onChanged }: { set: ScheduleSet; onChan
   const currentMonth = now.getFullYear() === year ? now.getMonth() : -1;
 
   return (
-    <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+    <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
       <CardHeader className="!py-3 border-b-2 border-slate-300 dark:border-slate-700">
         <div className="flex items-center justify-between gap-3">
           <CardTitle>Công chuẩn theo tháng</CardTitle>

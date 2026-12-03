@@ -10,13 +10,17 @@
 // dòng vừa thêm chưa lưu mới bỏ được. Bộ không xoá, chỉ khoá (ngừng áp dụng).
 // ============================================================================
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronRight, Lock, LockOpen, Plus, Save, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, FileSpreadsheet, Lock, LockOpen, Plus, Printer, Save, Trash2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Input } from '@/components/ui/Input';
+import { CELL } from '@/components/kpi/KpiGrid';
+import { groupHeading } from '@/lib/kpiLayout';
+import { DEFAULT_COMPANY } from '@/lib/requestForm';
+import { exportKpiExcel, kpiDateLine, printKpi, type KpiDocInput } from '@/lib/kpiExport';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import {
@@ -24,6 +28,7 @@ import {
   type KpiBlock, type KpiGroup, type KpiLevel, type KpiMethod, type KpiRange, type KpiSet, type KpiSource,
 } from '@/lib/kpi';
 import { saveSet, type KpiWorkspace, type SetDraftItem } from '@/lib/kpiData';
+import { unitLineage } from '@/lib/orgUnits';
 
 export type KpiTargetKind = 'PERSON' | 'POSITION' | 'UNIT' | 'TEMPLATE';
 
@@ -206,6 +211,33 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
   const totals = weightTotals(payloadItems);
   const categories = [...new Set(items.map((item) => item.category).filter(Boolean))];
 
+  /** Nhóm → hạng mục → tiêu chí đang soạn, theo thứ tự như bảng Excel. */
+  const groupsView = (['QUANT', 'QUAL'] as KpiGroup[]).map((group) => {
+    const cats: Array<{ name: string; items: DraftItem[] }> = [];
+    for (const item of items) {
+      if (item.group_code !== group) continue;
+      let cat = cats.find((entry) => entry.name === item.category);
+      if (!cat) { cat = { name: item.category, items: [] }; cats.push(cat); }
+      cat.items.push(item);
+    }
+    return { group, categories: cats };
+  }).filter((entry) => entry.categories.length > 0);
+
+  const setDoc = (): KpiDocInput => ({
+    filename: `bo-kpi-${(name || 'moi').trim()}`,
+    sheetName: 'Bộ KPI',
+    company: DEFAULT_COMPANY,
+    unitLine: `Bộ phận: ${target.label}`,
+    signerUnitIds: unitLineage(
+      target.kind === 'UNIT' ? target.id : data.profiles.find((person) => person.id === target.id)?.unit_id,
+      new Map(data.units.map((unit) => [unit.id, unit])),
+    ).map((unit) => unit.id),
+    title: 'BẢNG ĐÁNH GIÁ HIỆU QUẢ CÔNG VIỆC',
+    subjectLine: `Bộ KPI: ${name.trim() || '—'}`,
+    items: payloadItems,
+    dateLine: kpiDateLine(),
+  });
+
   const handleSave = async () => {
     if (!name.trim()) { toast('Đặt tên bộ KPI.', 'error'); return; }
     // Bộ đang khoá giữ nguyên khoá; bộ mới lưu là áp dụng ngay.
@@ -252,7 +284,7 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
         onChange={(event) => touch(setName)(event.target.value)}
         placeholder="Tên bộ KPI"
         aria-label="Tên bộ KPI"
-        className="h-8 min-w-0 flex-1 rounded-none border border-transparent bg-transparent px-1.5 text-sm font-semibold text-indigo-700 outline-none transition hover:border-slate-200 focus:border-indigo-500 focus:bg-white"
+        className="h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-indigo-700 outline-none transition hover:border-slate-200 focus:border-indigo-500 focus:bg-white"
       />
       {set && onToggleLock && (
         <IconButton label={set.is_active ? 'Khoá bộ KPI' : 'Mở khoá bộ KPI'} danger={set.is_active} onClick={() => onToggleLock(set)}>
@@ -267,7 +299,7 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
         {embedded && (titleSlot ? createPortal(nameField, titleSlot) : nameField)}
         <div className="grid items-end gap-3 md:grid-cols-[1fr_1fr_1.4fr_auto]">
           {!embedded && (
-            <Input className="!rounded-none" label="Tên bộ" required value={name} onChange={(event) => touch(setName)(event.target.value)}
+            <Input className="" label="Tên bộ" required value={name} onChange={(event) => touch(setName)(event.target.value)}
               placeholder="VD: KPI Phòng Kế toán" autoFocus />
           )}
           <Dropdown compact searchable={false} label="Khối" value={block}
@@ -276,7 +308,7 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-slate-700">Hiệu lực từ tháng</span>
             <input type="month" value={effectiveFrom} onChange={(event) => touch(setEffectiveFrom)(event.target.value)}
-              className="h-9 w-full rounded-none border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-indigo-500" />
+              className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-indigo-500" />
           </label>
           {embedded && copyPicker}
           <label className="flex cursor-pointer items-center gap-2 pb-3 text-sm font-semibold text-slate-700">
@@ -285,83 +317,100 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
           </label>
         </div>
 
-        <div className="border-2 border-slate-400 dark:border-slate-600 shadow-sm">
-          <div className="hidden grid-cols-[minmax(220px,1fr)_96px_72px_150px_64px_72px] border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 md:grid">
-            <div className="px-3 py-2.5">Tiêu chí</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Nhóm</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Tỷ trọng %</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Cách chấm</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Chuẩn</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5" />
-          </div>
-          {items.map((item, index) => {
-            const showHead = index === 0 || items[index - 1].category !== item.category;
-            const isOpen = expanded === item.key;
-            const categoryItems = items.filter((entry) => entry.category === item.category);
-            const canRemoveCategory = categoryItems.length > 0 && categoryItems.every((entry) => !entry.saved);
+        <div className="flex flex-wrap items-center justify-end gap-2 no-print">
+          <Button size="sm" variant="ghost" onClick={() => void exportKpiExcel(setDoc())}>
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void printKpi(setDoc())}>
+            <Printer className="h-3.5 w-3.5" /> In
+          </Button>
+        </div>
 
-            return (
-              <div key={item.key} className="border-b border-slate-300 dark:border-slate-700 last:border-b-0">
-                {showHead && (
-                  <div className="flex items-center justify-between border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200/90 dark:bg-slate-800 px-3 py-1.5 text-xs font-black text-slate-900 dark:text-slate-100">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <input
-                        value={item.category}
-                        onChange={(event) => renameCategory(item.category, event.target.value)}
-                        placeholder="Tên hạng mục..."
-                        aria-label="Tên hạng mục"
-                        className="h-7 w-60 rounded-none border border-transparent bg-transparent px-1.5 text-xs font-black text-slate-900 dark:text-slate-100 transition hover:border-slate-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
-                      />
-                      <span className="text-slate-600">·</span>
-                      <span className="text-xs font-black tabular-nums text-slate-700 dark:text-slate-300">
-                        {fmtNum(totals.byCategory.get(item.category.trim()) ?? 0)}%
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 font-bold text-xs text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 hover:underline"
-                        onClick={() => addItem(item.category, item.group_code)}
-                      >
-                        <Plus className="h-3.5 w-3.5" /> Tiêu chí con
-                      </button>
-                      {canRemoveCategory && (
-                        <IconButton label="Bỏ cả hạng mục này" danger onClick={() => removeCategory(item.category)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </IconButton>
-                      )}
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-1.5 p-1.5 md:grid-cols-[minmax(220px,1fr)_96px_72px_150px_64px_72px] md:gap-0 md:p-0">
-                  <div className="col-span-2 md:col-span-1">
-                    <CellInput value={item.name} placeholder="Tên tiêu chí" onChange={(value) => updateItem(item.key, { name: value })} />
-                  </div>
-                  <div className="md:border-l md:border-slate-300 dark:md:border-slate-700 md:p-1">
-                    <Dropdown compact searchable={false} aria-label="Nhóm" value={item.group_code}
-                      options={[{ value: 'QUANT', label: GROUP_LABEL.QUANT }, { value: 'QUAL', label: GROUP_LABEL.QUAL }]}
-                      onChange={(value) => updateItem(item.key, { group_code: value as KpiGroup })} />
-                  </div>
-                  <CellInput value={item.weight} placeholder="0" align="center" numeric onChange={(value) => updateItem(item.key, { weight: value })} />
-                  <div className="md:border-l md:border-slate-300 dark:md:border-slate-700 md:p-1">
-                    <Dropdown compact searchable={false} aria-label="Cách chấm" value={item.method}
-                      options={(Object.keys(METHOD_LABEL) as KpiMethod[]).map((method) => ({ value: method, label: METHOD_LABEL[method] }))}
-                      onChange={(value) => updateItem(item.key, { method: value as KpiMethod })} />
-                  </div>
-                  <CellInput value={item.standard_score} align="center" numeric onChange={(value) => updateItem(item.key, { standard_score: value })} />
-                  <div className="flex items-center justify-end gap-0.5 md:border-l md:border-slate-300 dark:md:border-slate-700 md:px-1">
-                    <IconButton label={isOpen ? 'Thu gọn' : 'Chi tiết cách chấm'} onClick={() => setExpanded(isOpen ? null : item.key)}>
-                      {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                    </IconButton>
-                    {!item.saved && (
-                      <IconButton label="Bỏ dòng vừa thêm" danger onClick={() => removeItem(item.key)}><Trash2 className="h-4 w-4" /></IconButton>
-                    )}
-                  </div>
-                </div>
-                {isOpen && <CriterionDetail item={item} categories={categories} onChange={(patch) => updateItem(item.key, patch)} />}
-              </div>
-            );
-          })}
+        <div className="overflow-x-auto">
+          <table className="w-full table-fixed border-collapse text-sm text-slate-900 dark:text-slate-100" style={{ minWidth: 960 }}>
+            <colgroup>
+              <col style={{ width: 56 }} /><col style={{ width: 200 }} /><col style={{ width: 96 }} /><col style={{ width: 300 }} />
+              <col style={{ width: 84 }} /><col style={{ width: 190 }} /><col style={{ width: 64 }} />
+            </colgroup>
+            <thead>
+              <tr className="bg-slate-100 dark:bg-slate-800">
+                {['TT', 'TIÊU CHÍ', 'TỶ TRỌNG', 'MỤC TIÊU', 'Điểm KPI', 'Ghi chú', ''].map((head, i) => (
+                  <th key={i} className={`${CELL} text-center text-xs font-black tracking-wide`}>{head}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {groupsView.map(({ group, categories: cats }) => {
+                let no = 0;
+                return (
+                  <Fragment key={group}>
+                    <tr className="bg-slate-100 dark:bg-slate-800">
+                      <td colSpan={7} className={`${CELL} text-sm font-black`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{groupHeading(group, totals.byGroup[group])}</span>
+                          <button type="button" className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
+                            onClick={() => addItem(`Hạng mục ${categories.length + 1}`, group)}>
+                            <Plus className="h-3.5 w-3.5" /> Hạng mục
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {cats.map(({ name: category, items: catItems }) => (
+                      <Fragment key={`${group}-${category}`}>
+                        <tr>
+                          <td colSpan={7} className={`${CELL} bg-slate-50 dark:bg-slate-800/60`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <input
+                                  value={category}
+                                  onChange={(event) => renameCategory(category, event.target.value)}
+                                  placeholder="Tên hạng mục"
+                                  aria-label="Tên hạng mục"
+                                  className="h-8 w-64 rounded-md border border-transparent bg-transparent px-1.5 text-sm font-bold italic text-slate-900 dark:text-slate-100 transition hover:border-slate-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                                />
+                                <span className="text-xs font-black tabular-nums text-slate-700 dark:text-slate-300">{fmtNum(totals.byCategory.get(category.trim()) ?? 0)}%</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button type="button" className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
+                                  onClick={() => addItem(category, group)}>
+                                  <Plus className="h-3.5 w-3.5" /> Tiêu chí
+                                </button>
+                                {catItems.every((entry) => !entry.saved) && (
+                                  <IconButton label="Bỏ cả hạng mục này" danger onClick={() => removeCategory(category)}>
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </IconButton>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                        {catItems.map((item) => {
+                          no += 1;
+                          return (
+                            <ItemBlock
+                              key={item.key}
+                              item={item}
+                              no={no}
+                              open={expanded === item.key}
+                              categories={categories}
+                              onToggle={() => setExpanded(expanded === item.key ? null : item.key)}
+                              onChange={(patch) => updateItem(item.key, patch)}
+                              onRemove={() => removeItem(item.key)}
+                            />
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </Fragment>
+                );
+              })}
+              <tr className="bg-slate-100 dark:bg-slate-800 font-black">
+                <td colSpan={2} className={`${CELL} text-center`}>TỔNG</td>
+                <td className={`${CELL} text-center tabular-nums ${Math.abs(totals.total - 100) > 0.01 ? 'text-red-700' : ''}`}>{fmtNum(totals.total)}%</td>
+                <td colSpan={4} className={CELL} />
+              </tr>
+            </tbody>
+          </table>
         </div>
         <Button size="sm" variant="outline" onClick={() => addItem(`Hạng mục ${categories.length + 1}`, 'QUANT')}>
           <Plus className="h-3.5 w-3.5" /> Hạng mục mới
@@ -392,7 +441,7 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
 
   if (embedded) return body;
   return (
-    <Card className="!rounded-none">
+    <Card className="">
       <CardHeader className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="ghost" onClick={onCancel} aria-label="Quay lại">
           <ArrowLeft className="h-4 w-4" />
@@ -408,122 +457,196 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
   );
 }
 
-function CriterionDetail({ item, categories, onChange }: { item: DraftItem; categories: string[]; onChange: (patch: Partial<DraftItem>) => void }) {
-  const levelEditor = item.method === 'LEVEL' || item.method === 'BINARY';
-  return (
-    <div className="space-y-3 border-t border-dashed border-slate-200 bg-slate-50/60 px-3 py-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Dropdown
-          compact
-          label="Thuộc hạng mục"
-          value={item.category}
-          options={[...new Set([item.category, ...categories].filter(Boolean))].map((category) => ({ value: category, label: category }))}
-          onChange={(category) => onChange({ category })}
-        />
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600">Tiêu chí đo lường</span>
-          <input
-            value={item.measure}
-            onChange={(event) => onChange({ measure: event.target.value })}
-            placeholder="Đo bằng gì, lấy số ở đâu"
-            className="h-9 w-full rounded-none border border-slate-300 bg-white px-2.5 text-sm outline-none focus:border-indigo-500"
-          />
-        </label>
-      </div>
+const inputCls = 'h-8 w-full min-w-0 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500';
+const numCls = `${inputCls} text-center tabular-nums`;
+const numeric = (value: string) => value.replace(/[^\d.,]/g, '');
 
-      {levelEditor && (
-        <div>
-          <p className="mb-1 text-xs font-semibold text-slate-600">Mô tả từng mức điểm</p>
-          <div className="space-y-1">
-            {item.levels.map((level, index) => (
-              <div key={index} className="flex gap-1.5">
-                <input value={level.score} inputMode="decimal" aria-label="Điểm"
-                  onChange={(event) => onChange({ levels: item.levels.map((entry, i) => (i === index ? { ...entry, score: event.target.value } : entry)) })}
-                  className="h-8 w-16 rounded-none border border-slate-200 bg-white px-2 text-center text-xs tabular-nums outline-none focus:border-indigo-500" />
-                <input value={level.label} placeholder="Mô tả mức" aria-label="Mô tả mức"
-                  onChange={(event) => onChange({ levels: item.levels.map((entry, i) => (i === index ? { ...entry, label: event.target.value } : entry)) })}
-                  className="h-8 min-w-0 flex-1 rounded-none border border-slate-200 bg-white px-2 text-xs outline-none focus:border-indigo-500" />
-                <IconButton label="Bỏ mức" danger onClick={() => onChange({ levels: item.levels.filter((_, i) => i !== index) })}><Trash2 className="h-3 w-3" /></IconButton>
+/** Một tiêu chí = nhiều dòng mức điểm, TT / tiêu chí / tỷ trọng / ghi chú gộp dọc như mẫu Excel. */
+function ItemBlock({ item, no, open, categories, onToggle, onChange, onRemove }: {
+  item: DraftItem;
+  no: number;
+  open: boolean;
+  categories: string[];
+  onToggle: () => void;
+  onChange: (patch: Partial<DraftItem>) => void;
+  onRemove: () => void;
+}) {
+  const isLevel = item.method === 'LEVEL' || item.method === 'BINARY';
+  const isRange = item.method === 'RANGE';
+  const count = isLevel ? item.levels.length : isRange ? item.ranges.length : 1;
+  const bodyRows = Math.max(1, count);
+  const span = isLevel || isRange ? bodyRows + 1 : 1;
+  const unit = item.value_unit.trim();
+
+  const lead = (
+    <>
+      <td rowSpan={span} className={`${CELL} text-center tabular-nums`}>{no}</td>
+      <td rowSpan={span} className={`${CELL} align-top`}>
+        <div className="space-y-1.5">
+          <input value={item.name} placeholder="Tên tiêu chí" aria-label="Tên tiêu chí" onChange={(event) => onChange({ name: event.target.value })}
+            className={`${inputCls} font-bold`} />
+          <Dropdown compact searchable={false} aria-label="Cách chấm" value={item.method}
+            options={(Object.keys(METHOD_LABEL) as KpiMethod[]).map((method) => ({ value: method, label: METHOD_LABEL[method] }))}
+            onChange={(value) => onChange({ method: value as KpiMethod })} />
+        </div>
+      </td>
+      <td rowSpan={span} className={CELL}>
+        <input value={item.weight} inputMode="decimal" placeholder="0" aria-label="Tỷ trọng %" onChange={(event) => onChange({ weight: numeric(event.target.value) })} className={numCls} />
+      </td>
+    </>
+  );
+  const tail = (
+    <>
+      <td rowSpan={span} className={`${CELL} align-top`}>
+        <textarea value={item.measure} rows={3} placeholder="Đo bằng gì, lấy số ở đâu" aria-label="Ghi chú"
+          onChange={(event) => onChange({ measure: event.target.value })}
+          className="w-full min-w-0 resize-y rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
+      </td>
+      <td rowSpan={span} className={`${CELL} text-center`}>
+        <div className="flex flex-col items-center gap-0.5">
+          <IconButton label={open ? 'Thu gọn' : 'Chi tiết'} onClick={onToggle}>
+            {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          </IconButton>
+          {!item.saved && <IconButton label="Bỏ dòng vừa thêm" danger onClick={onRemove}><Trash2 className="h-4 w-4" /></IconButton>}
+        </div>
+      </td>
+    </>
+  );
+
+  const rows: React.ReactNode[] = [];
+  if (isLevel) {
+    const levels = item.levels.length ? item.levels : [null];
+    levels.forEach((level, i) => {
+      rows.push(
+        <tr key={i}>
+          {i === 0 && lead}
+          <td className={CELL}>
+            {level ? (
+              <div className="flex items-center gap-1">
+                <input value={level.label} placeholder="Mô tả mức" aria-label="Mô tả mức" className={inputCls}
+                  onChange={(event) => onChange({ levels: item.levels.map((entry, k) => (k === i ? { ...entry, label: event.target.value } : entry)) })} />
+                <IconButton label="Bỏ mức" danger onClick={() => onChange({ levels: item.levels.filter((_, k) => k !== i) })}><Trash2 className="h-3.5 w-3.5" /></IconButton>
               </div>
-            ))}
-          </div>
-          <button type="button" className="mt-1 text-xs font-semibold text-indigo-600 hover:underline"
+            ) : <span className="text-xs text-slate-600">Chưa có mức điểm</span>}
+          </td>
+          <td className={CELL}>
+            {level && (
+              <input value={level.score} inputMode="decimal" aria-label="Điểm" className={numCls}
+                onChange={(event) => onChange({ levels: item.levels.map((entry, k) => (k === i ? { ...entry, score: numeric(event.target.value) } : entry)) })} />
+            )}
+          </td>
+          {i === 0 && tail}
+        </tr>,
+      );
+    });
+    rows.push(
+      <tr key="add">
+        <td colSpan={2} className={CELL}>
+          <button type="button" className="text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
             onClick={() => onChange({ levels: [...item.levels, { score: '', label: '' }] })}>+ Thêm mức</button>
-        </div>
-      )}
-
-      {item.method === 'RANGE' && (
-        <div>
-          <p className="mb-1 text-xs font-semibold text-slate-600">Dải quy đổi → điểm <span className="font-normal text-slate-600">(từ ≤ giá trị &lt; dưới; bỏ trống = không chặn)</span></p>
-          <div className="space-y-1">
-            {item.ranges.map((range, index) => (
-              <div key={index} className="flex items-center gap-1.5 text-xs text-slate-600">
+        </td>
+      </tr>,
+    );
+  } else if (isRange) {
+    const ranges = item.ranges.length ? item.ranges : [null];
+    ranges.forEach((range, i) => {
+      rows.push(
+        <tr key={i}>
+          {i === 0 && lead}
+          <td className={CELL}>
+            {range ? (
+              <div className="flex items-center gap-1 text-xs text-slate-700 dark:text-slate-300">
                 Từ
-                <input value={range.min} inputMode="decimal" aria-label="Từ"
-                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, i) => (i === index ? { ...entry, min: event.target.value } : entry)) })}
-                  className="h-8 w-20 rounded-none border border-slate-200 bg-white px-2 text-center tabular-nums outline-none focus:border-indigo-500" />
+                <input value={range.min} inputMode="decimal" aria-label="Từ" className={`${numCls} !w-16`}
+                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, min: numeric(event.target.value) } : entry)) })} />
                 dưới
-                <input value={range.max} inputMode="decimal" aria-label="Dưới"
-                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, i) => (i === index ? { ...entry, max: event.target.value } : entry)) })}
-                  className="h-8 w-20 rounded-none border border-slate-200 bg-white px-2 text-center tabular-nums outline-none focus:border-indigo-500" />
-                → điểm
-                <input value={range.score} inputMode="decimal" aria-label="Điểm"
-                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, i) => (i === index ? { ...entry, score: event.target.value } : entry)) })}
-                  className="h-8 w-14 rounded-none border border-slate-200 bg-white px-2 text-center tabular-nums outline-none focus:border-indigo-500" />
-                <IconButton label="Bỏ dải" danger onClick={() => onChange({ ranges: item.ranges.filter((_, i) => i !== index) })}><Trash2 className="h-3 w-3" /></IconButton>
+                <input value={range.max} inputMode="decimal" aria-label="Dưới" className={`${numCls} !w-16`}
+                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, max: numeric(event.target.value) } : entry)) })} />
+                {unit}
+                <IconButton label="Bỏ dải" danger onClick={() => onChange({ ranges: item.ranges.filter((_, k) => k !== i) })}><Trash2 className="h-3.5 w-3.5" /></IconButton>
               </div>
-            ))}
+            ) : <span className="text-xs text-slate-600">Chưa có dải quy đổi</span>}
+          </td>
+          <td className={CELL}>
+            {range && (
+              <input value={range.score} inputMode="decimal" aria-label="Điểm" className={numCls}
+                onChange={(event) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, score: numeric(event.target.value) } : entry)) })} />
+            )}
+          </td>
+          {i === 0 && tail}
+        </tr>,
+      );
+    });
+    rows.push(
+      <tr key="add">
+        <td colSpan={2} className={CELL}>
+          <button type="button" className="text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
+            onClick={() => onChange({ ranges: [...item.ranges, { min: '', max: '', score: '' }] })}>+ Thêm dải</button>
+        </td>
+      </tr>,
+    );
+  } else {
+    rows.push(
+      <tr key="p">
+        {lead}
+        <td className={CELL}>
+          <div className="flex items-center gap-1 text-xs text-slate-700 dark:text-slate-300">
+            Trừ
+            <input value={item.penalty_pct} inputMode="decimal" aria-label="Mức trừ mỗi lần" className={`${numCls} !w-16`}
+              onChange={(event) => onChange({ penalty_pct: numeric(event.target.value) })} />
+            % mỗi lần vi phạm
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
-            <button type="button" className="text-xs font-semibold text-indigo-600 hover:underline"
-              onClick={() => onChange({ ranges: [...item.ranges, { min: '', max: '', score: '' }] })}>+ Thêm dải</button>
-            <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              Đơn vị
-              <input value={item.value_unit} onChange={(event) => onChange({ value_unit: event.target.value })} placeholder="%, lần, bài…"
-                className="h-8 w-24 rounded-none border border-slate-300 bg-white px-2 outline-none focus:border-indigo-500" />
-            </label>
-          </div>
-        </div>
-      )}
+        </td>
+        <td className={`${CELL} text-center tabular-nums`}>{item.standard_score}</td>
+        {tail}
+      </tr>,
+    );
+  }
 
-      {item.method === 'PENALTY' && (
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          Mỗi lần vi phạm trừ
-          <input value={item.penalty_pct} inputMode="decimal" onChange={(event) => onChange({ penalty_pct: event.target.value })}
-            className="h-8 w-20 rounded-none border border-slate-300 bg-white px-2 text-center tabular-nums outline-none focus:border-indigo-500" />
-          % KPI (không trừ quá tỷ trọng của tiêu chí)
-        </label>
+  return (
+    <>
+      {rows}
+      {open && (
+        <tr>
+          <td colSpan={7} className={`${CELL} bg-slate-50 dark:bg-slate-800/50`}>
+            <CriterionDetail item={item} categories={categories} onChange={onChange} />
+          </td>
+        </tr>
       )}
-
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-          <input type="checkbox" checked={item.allow_over} onChange={(event) => onChange({ allow_over: event.target.checked })} className="h-3.5 w-3.5 accent-indigo-600" />
-          Cho chấm vượt chuẩn (tối đa 5)
-        </label>
-        <div className="w-64">
-          <Dropdown compact searchable={false} aria-label="Tự điền giá trị" value={item.source}
-            options={[{ value: '', label: 'Nhập tay' }, ...(Object.keys(SOURCE_LABEL) as KpiSource[]).map((source) => ({ value: source, label: `Tự điền: ${SOURCE_LABEL[source]}` }))]}
-            onChange={(value) => onChange({ source: value as KpiSource | '' })} />
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 
-function CellInput({ value, onChange, placeholder, align = 'left', numeric = false, list }: {
-  value: string; onChange: (value: string) => void; placeholder?: string; align?: 'left' | 'center'; numeric?: boolean; list?: string;
-}) {
+function CriterionDetail({ item, categories, onChange }: { item: DraftItem; categories: string[]; onChange: (patch: Partial<DraftItem>) => void }) {
   return (
-    <div className="md:border-l md:border-slate-300 dark:md:border-slate-700 md:p-1 md:first:border-l-0">
-      <input
-        value={value}
-        list={list}
-        inputMode={numeric ? 'decimal' : undefined}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        onChange={(event) => onChange(numeric ? event.target.value.replace(/[^\d.,]/g, '') : event.target.value)}
-        className={`h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 ${align === 'center' ? 'text-center tabular-nums' : ''}`}
+    <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_90px_90px_1.4fr_auto]">
+      <Dropdown
+        compact
+        label="Thuộc hạng mục"
+        value={item.category}
+        options={[...new Set([item.category, ...categories].filter(Boolean))].map((category) => ({ value: category, label: category }))}
+        onChange={(category) => onChange({ category })}
       />
+      <Dropdown compact searchable={false} label="Nhóm" value={item.group_code}
+        options={[{ value: 'QUANT', label: GROUP_LABEL.QUANT }, { value: 'QUAL', label: GROUP_LABEL.QUAL }]}
+        onChange={(value) => onChange({ group_code: value as KpiGroup })} />
+      <label className="block">
+        <span className="mb-1 block text-xs font-semibold text-slate-700">Điểm chuẩn</span>
+        <input value={item.standard_score} inputMode="decimal" onChange={(event) => onChange({ standard_score: numeric(event.target.value) })} className={numCls} />
+      </label>
+      {item.method === 'RANGE' ? (
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-slate-700">Đơn vị</span>
+          <input value={item.value_unit} onChange={(event) => onChange({ value_unit: event.target.value })} placeholder="%, lần, bài…" className={inputCls} />
+        </label>
+      ) : <span />}
+      <Dropdown compact searchable={false} label="Tự điền giá trị" value={item.source}
+        options={[{ value: '', label: 'Nhập tay' }, ...(Object.keys(SOURCE_LABEL) as KpiSource[]).map((source) => ({ value: source, label: SOURCE_LABEL[source] }))]}
+        onChange={(value) => onChange({ source: value as KpiSource | '' })} />
+      <label className="flex cursor-pointer items-center gap-2 pb-2 text-xs font-semibold text-slate-700">
+        <input type="checkbox" checked={item.allow_over} onChange={(event) => onChange({ allow_over: event.target.checked })} className="h-3.5 w-3.5 accent-indigo-600" />
+        Chấm vượt chuẩn
+      </label>
     </div>
   );
 }
@@ -533,7 +656,7 @@ export function IconButton({ children, label, onClick, danger = false }: {
 }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-none text-slate-600 transition-colors ${danger ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-indigo-50 hover:text-indigo-600'}`}>
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors ${danger ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-indigo-50 hover:text-indigo-600'}`}>
       {children}
     </button>
   );

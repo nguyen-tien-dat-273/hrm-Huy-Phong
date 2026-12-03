@@ -163,7 +163,7 @@ export function LeaveQuotaPanel() {
   if (loading) return <div className="p-5"><TableSkeleton /></div>;
   if (loadError) {
     return (
-      <div className="rounded-none border border-slate-200 bg-white">
+      <div className="rounded-lg border border-slate-200 bg-white">
         <ErrorState message={loadError} onRetry={load} />
       </div>
     );
@@ -198,7 +198,7 @@ export function LeaveQuotaPanel() {
         </Button>
       </div>
 
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
         <CardContent className="p-0">
           {rows.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm font-bold text-slate-600">
@@ -208,7 +208,7 @@ export function LeaveQuotaPanel() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                  <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                     <th className="px-2.5 py-1.5 min-w-[130px]"><div className="min-w-[130px] line-clamp-1">Nhân sự</div></th>
                     <th className="w-24 min-w-[80px] border-l border-[#eed5d8] dark:border-[#4a1c22] px-1.5 py-1.5 text-center"><div className="min-w-[70px] text-center line-clamp-1">Hạn mức / năm</div></th>
                     <th className="w-20 min-w-[65px] border-l border-[#eed5d8] dark:border-[#4a1c22] px-1 py-1.5 text-center"><div className="min-w-[60px] text-center line-clamp-1">Đã dùng</div></th>
@@ -242,7 +242,7 @@ export function LeaveQuotaPanel() {
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') void saveQuota(p, draft);
                               }}
-                              className="h-7 w-14 rounded-none border border-[#eed5d8] dark:border-[#4a1c22] bg-transparent px-1 text-center text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:border-[#bf1f2b] focus:outline-none"
+                              className="h-7 w-14 rounded border border-[#eed5d8] dark:border-[#4a1c22] bg-transparent px-1 text-center text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:border-[#2563eb] focus:outline-none"
                             />
                             {savingId === p.id ? (
                               <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />

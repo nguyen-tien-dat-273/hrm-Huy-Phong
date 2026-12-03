@@ -16,7 +16,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   BookOpenCheck, Printer, Calculator, Check, CheckCircle2, CircleAlert, CircleCheck, Columns3, FileSpreadsheet, History,
-  Lock, Pencil, Plus, Save, Search, Settings, SlidersHorizontal, TriangleAlert, Unlock, X,
+  Lock, Pencil, Plus, Save, Search, Settings, SlidersHorizontal, TriangleAlert, Unlock, X, StickyNote,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -57,9 +57,10 @@ import {
 } from '@/lib/payrollData';
 import { notifyUsers } from '@/lib/assignments';
 import {
-  columnLabel, dataValueOf, DAYS_CHECK_WRONG, fetchLeaveYear, headerGroups, infoValueOf, isSheetMember, sheetTitle,
-  totalValueOf, type LeaveYear,
+  columnFormat, columnLabel, comparePaths, dataValueOf, fetchLeaveYear, formatSheetNumber, headerGroups, infoValueOf,
+  fetchSheetNote, saveSheetNote, isSheetMember, sheetSectionOf, sheetTitle, totalValueOf, unitSortPath, type LeaveYear,
 } from '@/lib/payrollSheets';
+import { exportSheetExcel, printSheet, type SheetDoc } from '@/lib/payrollSheetExport';
 import { DEFAULT_COMPANY } from '@/lib/requestForm';
 import type { ExportOptions } from '@/lib/tableExport';
 import type { EmployeeBankAccount, PayComponentKind, PayrollRunStatus, Profile } from '@/types';
@@ -250,10 +251,10 @@ export function PayrollRegister({
 
   /** Số đang gõ dở, khoá `mã nhân sự|mã đầu mục`. Chưa lưu thì chưa vào database. */
   const [edits, setEdits] = useState<Record<string, string>>({});
-  /** Ô số liệu tháng đang được trỏ chuột tới — để hiện núm kéo kiểu Excel. */
-  const [hoverCell, setHoverCell] = useState<{ userId: string; code: string } | null>(null);
-  /** Đang kéo núm điền: từ dòng nào tới dòng nào (chỉ số trong trang đang xem), cùng một cột. */
-  const [fillDrag, setFillDrag] = useState<{ code: string; value: string; startRow: number; endRow: number } | null>(null);
+  /** Đang kéo núm điền: vùng chữ nhật từ ô gốc tới ô đang trỏ (dòng trong trang, cột theo thứ tự hiển thị). */
+  const [fillDrag, setFillDrag] = useState<{ value: string; startRow: number; endRow: number; startCol: number; endCol: number } | null>(null);
+  /** Vị trí chuột khi đang kéo — giữ qua các lần vẽ lại để bảng cuộn liên tục ở mép. */
+  const fillPointer = useRef({ x: -1, y: -1 });
   const [inputMode, setInputMode] = useState(false);
   const [savingInputs, setSavingInputs] = useState(false);
   const [busy, setBusy] = useState<'calc' | 'paid' | 'journal' | null>(null);
@@ -292,6 +293,27 @@ export function PayrollRegister({
     });
     return () => { alive = false; };
   }, [needsLeave, sheetYear]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Khối "Ghi chú" in cuối bảng đang mở, theo tháng. */
+  const [sheetNote, setSheetNote] = useState('');
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
+  const noteSheetId = activeSheet?.id ?? null;
+  useEffect(() => {
+    let alive = true;
+    setSheetNote('');
+    if (noteSheetId) void fetchSheetNote(noteSheetId, monthStartStr).then((note) => { if (alive) setSheetNote(note); });
+    return () => { alive = false; };
+  }, [noteSheetId, monthStartStr]);
+  const saveNote = async () => {
+    if (!noteSheetId || noteDraft == null) return;
+    setSavingNote(true);
+    const error = await saveSheetNote(noteSheetId, monthStartStr, noteDraft);
+    setSavingNote(false);
+    if (error) { toast('Không lưu được ghi chú: ' + error, 'error'); return; }
+    setSheetNote(noteDraft.trim());
+    setNoteDraft(null);
+  };
 
   const run = data.run;
   const runStatus: PayrollRunStatus = run?.status ?? 'DRAFT';
@@ -392,23 +414,81 @@ export function PayrollRegister({
   const keyword = normalizeText(personFilter);
   const filtered = unitRows
     .filter((row) => !selectedUserId || row.profile.id === selectedUserId)
-    .filter((row) => !keyword || normalizeText(`${row.profile.name} ${row.profile.employee_code ?? ''}`).includes(keyword))
+    .filter((row) => !keyword || normalizeText(`${row.profile.name} ${row.profile.id_number ?? ''}`).includes(keyword))
     .filter((row) => !shownInputCodes || [...shownInputCodes].some((code) => neededByPerson.get(row.profile.id)?.has(code)))
     .filter((row) => !activeSheet
       || isSheetMember(activeSheet, row.profile, new Set(row.computed.lines.map((line) => line.code.toUpperCase())), data.units));
-  /** Tên phòng ban của một dòng — bảng lương chia khối theo phòng ban. */
-  const unitOf = (row: PayrollRow) => unitNames.get(row.profile.unit_id ?? '') ?? row.profile.department ?? 'Chưa có phòng ban';
+  /**
+   * Khối phòng ban của một dòng. Bảng cấu hình có danh sách đơn vị thì khối là
+   * đơn vị trong danh sách chứa người đó (đơn vị con gộp vào đơn vị cha đã chọn);
+   * kiểu xem mọi đầu mục thì là đơn vị của chính người đó.
+   */
+  const sectionIds = useMemo(() => activeSheet?.unit_ids ?? [], [activeSheet]);
+  const sectionOf = (row: PayrollRow): string => (sectionIds.length > 0
+    ? sheetSectionOf(sectionIds, row.profile.unit_id, data.units) ?? ''
+    : row.profile.unit_id ?? '');
+  const sectionLabel = (id: string, row?: PayrollRow) => unitNames.get(id) ?? row?.profile.department ?? 'Chưa có phòng ban';
+  const unitOf = (row: PayrollRow) => sectionLabel(sectionOf(row), row);
+  /** Bảng cấu hình chia khối khi bật "Chia theo phòng ban"; kiểu xem mọi đầu mục luôn chia. */
+  const grouped = activeSheet ? activeSheet.group_by_unit : true;
   const sorted = [...filtered].sort((a, b) => {
-    const ua = unitOf(a);
-    const ub = unitOf(b);
-    const noUnitA = ua === 'Chưa có phòng ban';
-    const noUnitB = ub === 'Chưa có phòng ban';
-    if (noUnitA !== noUnitB) return noUnitA ? 1 : -1;
-    return ua.localeCompare(ub, 'vi') || a.profile.name.localeCompare(b.profile.name, 'vi');
+    const sa = sectionOf(a);
+    const sb = sectionOf(b);
+    const bySection = sectionIds.length > 0
+      ? (sectionIds.indexOf(sa) + 1 || 999) - (sectionIds.indexOf(sb) + 1 || 999)
+        || comparePaths(unitSortPath(a.profile.unit_id, data.units), unitSortPath(b.profile.unit_id, data.units))
+      : comparePaths(unitSortPath(sa, data.units), unitSortPath(sb, data.units)) || unitOf(a).localeCompare(unitOf(b), 'vi');
+    return bySection
+      || (a.profile.sort_order ?? 9999) - (b.profile.sort_order ?? 9999)
+      || a.profile.name.localeCompare(b.profile.name, 'vi');
   });
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const pageRows = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+
+  /**
+   * Dòng thân bảng theo thứ tự in: dòng tên phòng ban (không đếm người) rồi người
+   * của phòng đó. Bảng cấu hình liệt kê đủ các phòng đã chọn, kể cả phòng chưa có
+   * ai — đúng như file Excel. Mỗi dòng phòng ban rơi vào trang của người đứng sau
+   * nó (không có ai thì theo người đứng trước).
+   */
+  type BodyItem = { type: 'band'; key: string; label: string; page: number } | { type: 'row'; row: PayrollRow; index: number; page: number };
+  const bodyItems: BodyItem[] = (() => {
+    const items: BodyItem[] = [];
+    if (!grouped) {
+      sorted.forEach((row, index) => items.push({ type: 'row', row, index, page: Math.floor(index / PAGE_SIZE) }));
+      return items;
+    }
+    const order: string[] = sectionIds.length > 0 ? [...sectionIds] : [];
+    for (const row of sorted) {
+      const key = sectionOf(row);
+      if (!order.includes(key)) order.push(key);
+    }
+    let index = 0;
+    for (const key of order) {
+      const members = sorted.filter((row) => sectionOf(row) === key);
+      items.push({ type: 'band', key, label: sectionLabel(key, members[0]), page: -1 });
+      for (const row of members) {
+        items.push({ type: 'row', row, index, page: Math.floor(index / PAGE_SIZE) });
+        index += 1;
+      }
+    }
+    let next = -1;
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      const item = items[i];
+      if (item.type === 'row') next = item.page;
+      else item.page = next;
+    }
+    let previous = 0;
+    for (const item of items) {
+      if (item.type === 'row') previous = item.page;
+      else if (item.page < 0) item.page = previous;
+    }
+    return items;
+  })();
+  const pageItems = bodyItems.filter((item) => item.page === currentPage);
+  /** Chức vụ = tên chức danh đang giữ. */
+  const positionTitleOf = (row: PayrollRow) => (row.profile.position_id ? data.positionTitles[row.profile.position_id] ?? null : null);
 
   /** Toàn bộ các đầu mục có trong bảng lương tháng này. */
   const allAvailableColumns = useMemo<ItemColumn[]>(() => {
@@ -447,22 +527,27 @@ export function PayrollRegister({
    * Bảng cấu hình: đúng các cột đã khai. Kiểu xem mọi đầu mục: mỗi đầu mục một
    * cột theo thứ tự trên phiếu, cột cùng nhóm gộp tiêu đề như bảng Excel.
    */
+  const sheetColumns = useMemo<ItemColumn[]>(() => (activeSheet
+    ? activeSheet.columns.map((column, index) => {
+      const component = column.source === 'LINE' ? data.components.find((item) => item.code === column.code) : undefined;
+      return {
+        key: `${index}:${column.source}:${column.code}`,
+        code: column.code,
+        name: columnLabel(column, data.components),
+        kind: component?.kind ?? (column.source === 'TOTAL' ? 'EARNING' : 'INFO'),
+        categoryCode: component?.category_code ?? null,
+        group: column.group,
+        source: column.source,
+        total: column.total,
+        hidden: column.hidden === true,
+        print: column.print !== false,
+        width: column.width ?? null,
+        format: columnFormat(column),
+      };
+    })
+    : []), [activeSheet, data.components]);
   const columns = useMemo<ItemColumn[]>(() => {
-    if (activeSheet) {
-      return activeSheet.columns.map((column, index) => {
-        const component = column.source === 'LINE' ? data.components.find((item) => item.code === column.code) : undefined;
-        return {
-          key: `${index}:${column.source}:${column.code}`,
-          code: column.code,
-          name: columnLabel(column, data.components),
-          kind: component?.kind ?? (column.source === 'TOTAL' ? 'EARNING' : 'INFO'),
-          categoryCode: component?.category_code ?? null,
-          group: column.group,
-          source: column.source,
-          total: column.total,
-        };
-      });
-    }
+    if (activeSheet) return sheetColumns.filter((column) => !column.hidden);
     const categoryByCode = new Map(data.components.map((c) => [c.code, c.category_code]));
     const seen = new Map<string, ItemColumn>();
     for (const row of sorted) {
@@ -497,7 +582,7 @@ export function PayrollRegister({
       });
     }
     return all;
-  }, [activeSheet, categoryNameMap, columnSearch, data.components, hiddenColumnCodes, hideIntermediate, shownInputCodes, sorted]);
+  }, [activeSheet, sheetColumns, categoryNameMap, columnSearch, hiddenColumnCodes, hideIntermediate, shownInputCodes, sorted]);
 
   const activeFilterCount = (unitFilter ? 1 : 0) + (hideIntermediate ? 1 : 0) + (hiddenColumnCodes.size > 0 ? 1 : 0);
   const hasActiveFilters = activeFilterCount > 0;
@@ -516,13 +601,17 @@ export function PayrollRegister({
   };
   /** Ô chữ (nguồn INFO): cảnh báo ngày công, ngày đi làm chính thức, ô để trống. */
   const textOf = (row: PayrollRow, column: ItemColumn): string =>
-    infoValueOf(row.computed, row.profile, column.code, params?.hoursPerDay ?? 8);
+    infoValueOf(row.profile, column.code, positionTitleOf(row));
+  /** Bảng cấu hình bỏ cột Số CCCD dính bên trái (bảng có cột CCCD riêng như Excel). */
+  const showIdCol = !activeSheet;
+  const nameLeft = showIdCol ? 130 : 46;
+  const stickyWidth = showIdCol ? STICKY_COL_WIDTH : STICKY_COL_WIDTH - 84;
   const lineColumns = columns.filter(isLine);
   const groupHeads = headerGroups(columns);
   const twoTier = groupHeads.some((head) => head.title);
   const headSpan = twoTier ? 2 : 1;
-  /** Số cột của thân bảng: STT, Mã NV, Nhân sự, [Công], các cột, [Tổng cộng, Tổng trừ, Thực nhận], thao tác. */
-  const bodyColSpan = 3 + (activeSheet ? 0 : 1) + columns.length + (activeSheet ? 0 : 3) + 1;
+  /** Số cột của thân bảng: STT, [Số CCCD], Nhân sự, [Công], các cột, [Tổng cộng, Tổng trừ, Thực nhận], thao tác. */
+  const bodyColSpan = 2 + (showIdCol ? 1 : 0) + (activeSheet ? 0 : 1) + columns.length + (activeSheet ? 0 : 3) + 1;
   // Khai báo trước khối đo tiêu đề bên dưới — mảng phụ thuộc của nó đọc `zoom` ngay khi render.
   const { zoom, setZoom } = useTableZoom('payroll');
   // Hàng tiêu đề thứ 2 dính ngay dưới hàng 1: phải đo chiều cao thật, đặt cứng sẽ hở khe cho dòng dữ liệu lọt qua.
@@ -622,46 +711,70 @@ export function PayrollRegister({
   const dirtyCount = Object.keys(edits).length;
 
   /**
-   * Kéo núm ở góc một ô số liệu tháng xuống các dòng dưới (cùng cột) để điền
-   * cùng giá trị — như núm điền của Excel. Chỉ điền vào ô cũng đang cần nhập
-   * số liệu tháng đó; dòng không cần cột này thì bỏ qua.
+   * Kéo núm ở góc một ô số liệu tháng sang ngang / dọc để điền cùng giá trị cho
+   * cả vùng — như núm điền của Excel. Chỉ điền vào ô đang cần nhập số liệu tháng;
+   * ô khác trong vùng giữ nguyên. Kéo sát mép khung thì bảng tự cuộn theo.
    */
+  const fillRef = useRef(fillDrag);
+  fillRef.current = fillDrag;
+  const filling = fillDrag !== null;
   useEffect(() => {
-    if (!fillDrag) return;
-    const handleMove = (event: MouseEvent) => {
-      const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
-      const cell = target?.closest<HTMLElement>('[data-fill-col]');
-      if (!cell || cell.dataset.fillCol !== fillDrag.code) return;
-      const row = Number(cell.dataset.fillRow);
-      if (Number.isFinite(row)) setFillDrag((current) => (current && current.endRow !== row ? { ...current, endRow: row } : current));
+    if (!filling) return undefined;
+    const pointer = fillPointer.current;
+    const extend = () => {
+      const cell = document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-fill-col]');
+      if (!cell) return;
+      const endRow = Number(cell.dataset.fillRow);
+      const endCol = Number(cell.dataset.fillCol);
+      setFillDrag((current) => (current && (current.endRow !== endRow || current.endCol !== endCol) ? { ...current, endRow, endCol } : current));
     };
+    const handleMove = (event: MouseEvent) => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      extend();
+    };
+    // Mép trái / trên / dưới bị cột và dòng dính che nên vùng bắt cuộn lùi vào trong.
+    const timer = window.setInterval(() => {
+      const el = scrollRef.current;
+      if (!el || pointer.x < 0) return;
+      const box = el.getBoundingClientRect();
+      const dx = pointer.x > box.right - 48 ? 18 : pointer.x < box.left + stickyWidth * zoom + 48 ? -18 : 0;
+      const dy = pointer.y > box.bottom - 72 ? 14 : pointer.y < box.top + 96 ? -14 : 0;
+      if (dx === 0 && dy === 0) return;
+      el.scrollBy(dx, dy);
+      extend();
+    }, 30);
     const handleUp = () => {
-      setFillDrag((current) => {
-        if (!current) return null;
-        const lo = Math.min(current.startRow, current.endRow);
-        const hi = Math.max(current.startRow, current.endRow);
-        if (lo !== hi) {
-          setEdits((prev) => {
-            const next = { ...prev };
-            for (let i = lo; i <= hi; i += 1) {
-              const target = pageRows[i];
-              if (target && neededByPerson.get(target.profile.id)?.has(current.code)) {
-                next[`${target.profile.id}|${current.code}`] = current.value;
-              }
+      const area = fillRef.current;
+      setFillDrag(null);
+      if (!area || (area.startRow === area.endRow && area.startCol === area.endCol)) return;
+      setEdits((prev) => {
+        const next = { ...prev };
+        for (let r = Math.min(area.startRow, area.endRow); r <= Math.max(area.startRow, area.endRow); r += 1) {
+          const target = pageRows[r];
+          if (!target) continue;
+          for (let c = Math.min(area.startCol, area.endCol); c <= Math.max(area.startCol, area.endCol); c += 1) {
+            const code = columns[c]?.code;
+            if (code && isLine(columns[c]) && neededByPerson.get(target.profile.id)?.has(code)) {
+              next[`${target.profile.id}|${code}`] = area.value;
             }
-            return next;
-          });
+          }
         }
-        return null;
+        return next;
       });
     };
+    document.body.style.cursor = 'crosshair';
+    document.body.style.userSelect = 'none';
     window.addEventListener('mousemove', handleMove);
     window.addEventListener('mouseup', handleUp);
     return () => {
+      window.clearInterval(timer);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
       window.removeEventListener('mousemove', handleMove);
       window.removeEventListener('mouseup', handleUp);
     };
-  }, [fillDrag, pageRows, neededByPerson]);
+  }, [filling, pageRows, columns, neededByPerson, stickyWidth, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Enter / mũi tên lên xuống nhảy sang ô cùng cột như Excel. */
   const moveInColumn = (event: KeyboardEvent<HTMLInputElement>, arrowsOnly = false) => {
@@ -825,7 +938,6 @@ export function PayrollRegister({
       const sheet: (string | number)[][] = [
         [`BÚT TOÁN KẾT CHUYỂN LƯƠNG THÁNG ${monthLabel}`],
         [`Trạng thái kỳ: ${RUN_STATUS_LABEL[runStatus]}`],
-        ['Tài khoản chi phí mặc định 642, khoản trừ mặc định 338 — kế toán chỉnh theo cơ cấu và từng khoản trừ thực tế.'],
         [],
         ['Nhóm bút toán', 'Bộ phận', 'Nợ', 'Có', 'Số tiền', 'Diễn giải'],
         ...journal.entries.map((entry) => [entry.group, entry.department, entry.debit, entry.credit, entry.amount, entry.description]),
@@ -845,7 +957,7 @@ export function PayrollRegister({
           subtitle: String(sheet[1][0]),
           landscape: true,
           signOff: signOffOf(),
-          tables: [{ header: sheet[4].map(String), rows: sheet.slice(5).filter((r) => r.length > 0 && r[0] !== 'ĐỐI CHIẾU') }],
+          tables: [{ header: sheet[3].map(String), rows: sheet.slice(4).filter((r) => r.length > 0 && r[0] !== 'ĐỐI CHIẾU') }],
         });
         setBusy(null);
         return;
@@ -855,15 +967,14 @@ export function PayrollRegister({
       worksheet['!merges'] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
         { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
-        { s: { r: 2, c: 0 }, e: { r: 2, c: 5 } },
       ];
       worksheet['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 48 }];
-      worksheet['!rows'] = [{ hpt: 26 }, { hpt: 18 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
-      worksheet['!views'] = [{ state: 'frozen', ySplit: 5 }];
+      worksheet['!rows'] = [{ hpt: 26 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
+      worksheet['!views'] = [{ state: 'frozen', ySplit: 4 }];
 
       // Number formatting for amounts
       const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
-      for (let R = 5; R <= range.e.r; R++) {
+      for (let R = 4; R <= range.e.r; R++) {
         const cell = worksheet[XLSX.utils.encode_cell({ r: R, c: 4 })];
         if (cell && typeof cell.v === 'number') {
           cell.z = '#,##0';
@@ -879,22 +990,56 @@ export function PayrollRegister({
     setBusy(null);
   };
 
-  /** Chữ ký điện tử + con dấu "ĐÃ DUYỆT" lấy từ dấu vết kỳ lương, in ở chân chứng từ. */
+  /** Khối ký in ở chân chứng từ. */
   const signOffOf = () => (activeSheet
-    ? payrollSheetSignOff(run, nameOf, monthStart.getFullYear())
-    : payrollSignOff(run, nameOf));
+    ? payrollSheetSignOff(activeSheet.name, run, monthStart.getFullYear())
+    : payrollSignOff());
 
   /** Ô xuất / in của một cột bảng: số, hoặc chữ với cột INFO. */
   const exportCell = (row: PayrollRow, column: ItemColumn) => (column.source === 'INFO' ? textOf(row, column) : valueOf(row, column) ?? '');
 
   /**
    * Bảng cấu hình (BL 01, BL 02…) xuất / in đúng khuôn Excel: đầu chứng từ, tiêu
-   * đề, "Số ngày làm việc trong tháng", cột TT | Họ và tên | các cột, dòng Tổng cộng,
-   * khối ký PHÓ GIÁM ĐỐC | KIỂM TRA | NGƯỜI LẬP.
+   * đề, "Số ngày làm việc trong tháng", cột TT | Họ và tên | các cột (đủ cả cột ẩn,
+   * độ rộng, định dạng như file), dòng phòng ban, dòng Tổng cộng, khối ký
+   * PHÓ GIÁM ĐỐC | KIỂM TRA | NGƯỜI LẬP. Bản in chỉ gồm cột trong vùng in.
    */
+  const sheetDoc = (sheet: NonNullable<typeof activeSheet>, standardDays: number): SheetDoc => {
+    const cellOf = (row: PayrollRow, column: ItemColumn) => (column.source === 'INFO' ? textOf(row, column) : valueOf(row, column));
+    return {
+      filename: `bang-luong-${normalizeText(sheet.name).replace(/\s+/g, '-')}-${format(monthStart, 'yyyy-MM')}`,
+      sheetName: sheet.name,
+      company: DEFAULT_COMPANY,
+      formCode: sheet.form_code,
+      issuer: sheet.issuer,
+      title: sheetTitle(sheet, monthLabel, monthStart.getFullYear()),
+      subtitle: sheet.subtitle,
+      standardDays: sheet.show_standard_days ? standardDays : null,
+      columns: sheetColumns.map((column, index) => ({
+        group: column.group ?? null,
+        label: column.name,
+        width: column.width ?? (column.source === 'INFO' ? 14 : 11),
+        hidden: column.hidden === true,
+        print: column.print !== false,
+        format: column.format ?? 'money',
+        total: column.total === true,
+        daysAnchor: column.code === 'CONG' && sheetColumns.findIndex((item) => item.code === 'CONG') === index,
+      })),
+      items: bodyItems.map((item) => (item.type === 'band'
+        ? { band: item.label }
+        : { index: item.index + 1, name: item.row.profile.name, cells: sheetColumns.map((column) => cellOf(item.row, column)) })),
+      totals: sheetColumns.map((column) => (column.total ? sum((row) => valueOf(row, column) ?? 0, sorted) : null)),
+      signOff: payrollSheetSignOff(sheet.name, run, monthStart.getFullYear()),
+      notes: sheetNote.split('\n').map((line) => line.trimEnd()).filter(Boolean),
+    };
+  };
+
   const sheetExportOptions = (sheet: NonNullable<typeof activeSheet>) => {
     const standardDays = sorted[0]?.computed.standardDays ?? params?.standardDays ?? 0;
+    const doc = sheetDoc(sheet, standardDays);
     return {
+      customExcel: () => exportSheetExcel(doc),
+      customPrint: () => printSheet(doc),
       filename: `bang-luong-${normalizeText(sheet.name).replace(/\s+/g, '-')}-${format(monthStart, 'yyyy-MM')}`,
       sheetName: sheet.name.slice(0, 31),
       letterhead: { company: DEFAULT_COMPANY, unit: sheet.issuer, formCode: sheet.form_code },
@@ -928,16 +1073,16 @@ export function PayrollRegister({
     filename: `bang-luong-${format(monthStart, 'yyyy-MM')}`,
     sheetName: 'Bảng lương',
     title: `BẢNG LƯƠNG THÁNG ${monthLabel}`,
-    subtitle: `Trạng thái kỳ: ${RUN_STATUS_LABEL[runStatus]}${closed ? ' (số liệu đã chốt)' : ' (bản xem trước)'}`,
+    subtitle: `Công chuẩn: ${formatFormulaNumber(sorted[0]?.computed.standardDays ?? params?.standardDays ?? 0)} · Trạng thái kỳ: ${RUN_STATUS_LABEL[runStatus]}${closed ? ' (số liệu đã chốt)' : ' (bản xem trước)'}`,
     rows: sorted,
     groupBy: unitOf,
-    headerGroups: [{ title: null, span: 5 }, ...groupHeads, { title: null, span: 4 }],
+    headerGroups: [{ title: null, span: columns.some((column) => column.code === 'CONG') ? 3 : 4 }, ...groupHeads, { title: null, span: 4 }],
     columns: [
       { header: 'STT', value: (_row: PayrollRow, index: number) => index + 1, width: 6 },
-      { header: 'Mã NV', value: (row: PayrollRow) => row.profile.employee_code ?? '', width: 10 },
+      { header: 'Số CCCD', value: (row: PayrollRow) => row.profile.id_number ?? '', width: 14 },
       { header: 'Họ tên', value: (row: PayrollRow) => row.profile.name, width: 24 },
-      { header: 'Ngày công', value: (row: PayrollRow) => row.computed.stats.workDays, width: 10 },
-      { header: 'Công chuẩn', value: (row: PayrollRow) => row.computed.standardDays, width: 10 },
+      // Đã có đầu mục "Công" thì không thêm cột ngày công lần nữa.
+      ...(columns.some((column) => column.code === 'CONG') ? [] : [{ header: 'Ngày công', value: (row: PayrollRow) => row.computed.stats.workDays, width: 10 }]),
       ...columns.map((column) => ({
         header: column.name,
         value: (row: PayrollRow) => valueOf(row, column) ?? '',
@@ -963,7 +1108,7 @@ export function PayrollRegister({
   return (
     <div className="space-y-4">
       {selectedUserId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-indigo-200 bg-indigo-50 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3">
           <p className="text-sm font-bold text-indigo-900">Đang lọc theo một nhân sự được chọn từ Danh bạ.</p>
           <Button variant="outline" size="xs" square onClick={() => setSearchParams({})} className="!min-h-0 !h-8 px-2.5 text-xs">Xem toàn bộ bảng lương</Button>
         </div>
@@ -972,7 +1117,7 @@ export function PayrollRegister({
       <FullscreenPanel full={full} onExit={exitFull}>
       <TableShell full={full}>
           {(data.sheets.length > 0 || canConfigureSheets) && (
-            <div className="flex items-end gap-1 overflow-x-auto border-b border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 pt-1.5 no-print" role="tablist" aria-label="Chọn bảng lương">
+            <div className="flex items-end gap-1 overflow-x-auto border-b border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 pt-1 no-print" role="tablist" aria-label="Chọn bảng lương">
               {[...data.sheets, { id: '', name: 'Tất cả đầu mục' }].map((sheet) => {
                 const active = sheet.id === (activeSheet?.id ?? '');
                 return (
@@ -982,9 +1127,9 @@ export function PayrollRegister({
                     role="tab"
                     aria-selected={active}
                     onClick={() => selectSheet(sheet.id)}
-                    className={`-mb-px shrink-0 rounded-none border-b-2 px-3 py-1.5 text-xs font-bold transition ${
+                    className={`-mb-px shrink-0 rounded-t-md border-b-2 px-3 py-1.5 text-xs font-bold transition ${
                       active
-                        ? 'border-[#bf1f2b] text-[#5c0f16] dark:border-[#e66a76] dark:text-[#fde8ea]'
+                        ? 'border-[#2563eb] text-[#1e293b] dark:border-[#93c5fd] dark:text-[#e2e8f0]'
                         : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                     }`}
                   >
@@ -998,7 +1143,7 @@ export function PayrollRegister({
                   onClick={() => navigate(`/admin/payroll/setup/sheets?month=${monthStartStr.slice(0, 7)}${activeSheet ? `&sheet=${activeSheet.id}` : ''}`)}
                   title="Thiết lập các bảng lương"
                   aria-label="Thiết lập các bảng lương"
-                  className="mb-1 ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="mb-1 ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                 </button>
@@ -1046,7 +1191,7 @@ export function PayrollRegister({
                 onChange={(event) => { setPersonFilter(event.target.value); setPage(0); }}
                 placeholder="Lọc nhân viên…"
                 aria-label="Lọc theo tên nhân viên"
-                className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
               />
               {personFilter && (
                 <button
@@ -1069,7 +1214,7 @@ export function PayrollRegister({
                 onChange={(event) => setColumnSearch(event.target.value)}
                 placeholder="Tìm đầu mục lương…"
                 aria-label="Tìm đầu mục cho bảng lương"
-                className="!min-h-0 h-8 w-full !rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20"
+                className="!min-h-0 h-8 w-full  border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20"
               />
               {columnSearch && (
                 <button
@@ -1085,7 +1230,7 @@ export function PayrollRegister({
             )}
 
             {unitFilter && (
-              <span className="inline-flex items-center gap-1.5 rounded-none border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1.5 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                 Phòng ban: {unitNames.get(unitFilter) ?? 'Đang chọn'}
                 <button
                   type="button"
@@ -1098,7 +1243,7 @@ export function PayrollRegister({
               </span>
             )}
             {hideIntermediate && (
-              <span className="inline-flex items-center gap-1.5 rounded-none border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                 Đã ẩn trung gian
                 <button
                   type="button"
@@ -1111,7 +1256,7 @@ export function PayrollRegister({
               </span>
             )}
             {hiddenColumnCodes.size > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-none border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 Ẩn {hiddenColumnCodes.size} đầu mục
                 <button
                   type="button"
@@ -1124,7 +1269,7 @@ export function PayrollRegister({
               </span>
             )}
             {columnSearch.trim() && (
-              <span className="inline-flex items-center gap-1.5 rounded-none border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1.5 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                 Đầu mục: {columnSearch.trim()} ({columns.length})
                 <button
                   type="button"
@@ -1145,12 +1290,23 @@ export function PayrollRegister({
                 onClick={() => { setInputMode((value) => !value); setPage(0); }}
                 className="!min-h-0 !h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700 gap-1.5"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" /> Số liệu theo tháng
+                <SlidersHorizontal className="h-3.5 w-3.5" /> {`Nhập số liệu tháng ${monthLabel}`}
               </Button>
             )}
             <div className="ml-auto flex items-center gap-1.5">
               {onMonthChange && (
                 <MonthNav value={monthStart} onChange={onMonthChange} compact square />
+              )}
+              {activeSheet && canManage && (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  square
+                  onClick={() => setNoteDraft(sheetNote)}
+                  className="!min-h-0 !h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700 gap-1.5"
+                >
+                  <StickyNote className="h-3.5 w-3.5" /> Ghi chú
+                </Button>
               )}
               <ExportButtons options={exportOptions} signOff={signOffOf} disabled={sorted.length === 0} square />
               <Button
@@ -1188,7 +1344,7 @@ export function PayrollRegister({
               >
                 <Settings className="h-3.5 w-3.5" />
                 {activeFilterCount > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-none bg-indigo-600 text-white dark:bg-indigo-400 dark:text-slate-900 text-[11px] font-black h-3.5 min-w-[14px] px-0.5 shadow-xs">
+                  <span className="absolute -top-1 -right-1 inline-flex items-center justify-center rounded bg-indigo-600 text-white dark:bg-indigo-400 dark:text-slate-900 text-[11px] font-black h-3.5 min-w-[14px] px-0.5 shadow-xs">
                     {activeFilterCount}
                   </span>
                 )}
@@ -1202,13 +1358,13 @@ export function PayrollRegister({
             </p>
           ) : (
             <div className={full ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>
-              <ScrollArrows edge={edge} onScroll={scrollColumns} stickyWidth={STICKY_COL_WIDTH * zoom} />
+              <ScrollArrows edge={edge} onScroll={scrollColumns} stickyWidth={stickyWidth * zoom} />
             <div ref={scrollRef} onScroll={updateEdge} className={scrollAreaClass(full)}>
               <table style={{ zoom }} className="w-full whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
                 <thead>
                   {(() => {
-                    const headBase = 'sticky z-20 bg-[#fdf2f4] dark:bg-[#201114] border-l border-[#eed5d8] dark:border-[#4a1c22] text-center font-black text-[#5c0f16] dark:text-[#fde8ea]';
-                    const bottomRed = 'shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]';
+                    const headBase = 'sticky z-20 bg-[#f6f8fb] dark:bg-[#1e293b] border-l border-[#eed5d8] dark:border-[#4a1c22] text-center font-black text-[#1e293b] dark:text-[#e2e8f0]';
+                    const bottomRed = 'shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]';
                     const columnHead = (column: ItemColumn, options: { rowSpan?: number; second?: boolean }) => (
                       <th
                         key={column.key ?? column.code}
@@ -1218,7 +1374,7 @@ export function PayrollRegister({
                       >
                         <div className="w-full min-w-[76px] max-w-[110px] mx-auto flex items-center justify-center">
                           <span
-                            className="font-black text-[#5c0f16] dark:text-[#fde8ea] text-xs line-clamp-2 text-center leading-tight whitespace-normal break-words"
+                            className="font-black text-[#1e293b] dark:text-[#e2e8f0] text-xs line-clamp-2 text-center leading-tight whitespace-normal break-words"
                             title={column.group ? `${column.group} › ${column.name}` : column.name}
                           >
                             {column.name}
@@ -1231,14 +1387,16 @@ export function PayrollRegister({
                     let cursor = 0;
                     return (
                       <>
-                        <tr ref={headRowRef} className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black text-[#5c0f16] dark:text-[#fde8ea]">
-                          <th rowSpan={headSpan} className={`sticky left-0 top-0 z-30 ${bottomRed} w-[46px] min-w-[46px] max-w-[46px] bg-[#fdf2f4] dark:bg-[#201114] px-1 py-1 text-center border-r border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]`}>
+                        <tr ref={headRowRef} className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black text-[#1e293b] dark:text-[#e2e8f0]">
+                          <th rowSpan={headSpan} className={`sticky left-0 top-0 z-30 ${bottomRed} w-[46px] min-w-[46px] max-w-[46px] bg-[#f6f8fb] dark:bg-[#1e293b] px-1 py-1 text-center border-r border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]`}>
                             STT
                           </th>
-                          <th rowSpan={headSpan} className={`sticky left-[46px] top-0 z-30 ${bottomRed} w-[84px] min-w-[84px] max-w-[84px] bg-[#fdf2f4] dark:bg-[#201114] px-1.5 py-1 text-center border-r border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]`}>
-                            Mã NV
-                          </th>
-                          <th rowSpan={headSpan} className={`sticky left-[130px] top-0 z-30 ${bottomRed} w-[150px] min-w-[150px] max-w-[150px] bg-[#fdf2f4] dark:bg-[#201114] px-2.5 py-1 text-left border-r-2 border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]`}>
+                          {showIdCol && (
+                            <th rowSpan={headSpan} className={`sticky left-[46px] top-0 z-30 ${bottomRed} w-[84px] min-w-[84px] max-w-[84px] bg-[#f6f8fb] dark:bg-[#1e293b] px-1.5 py-1 text-center border-r border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]`}>
+                              Số CCCD
+                            </th>
+                          )}
+                          <th rowSpan={headSpan} style={{ left: nameLeft }} className={`sticky top-0 z-30 ${bottomRed} w-[150px] min-w-[150px] max-w-[150px] bg-[#f6f8fb] dark:bg-[#1e293b] px-2.5 py-1 text-left border-r-2 border-[#eed5d8] dark:border-[#4a1c22] font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]`}>
                             Nhân sự
                           </th>
                           {!activeSheet && (
@@ -1262,21 +1420,21 @@ export function PayrollRegister({
                           })}
                           {!activeSheet && (
                             <>
-                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#f9e5e7] dark:bg-[#2c1519] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76] min-w-[80px] max-w-[100px] px-1.5 py-1.5 border-l-2 border-[#bf1f2b] dark:border-[#e66a76] text-center font-black uppercase tracking-wider text-[#6f151c] dark:text-[#fcd6da]">
+                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#f9e5e7] dark:bg-[#2c1519] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd] min-w-[80px] max-w-[100px] px-1.5 py-1.5 border-l-2 border-[#2563eb] dark:border-[#93c5fd] text-center font-black uppercase tracking-wider text-[#293b48] dark:text-[#fcd6da]">
                                 <div className="w-full min-w-[80px] text-center line-clamp-2 leading-tight">Tổng cộng</div>
                               </th>
-                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#fde8ea] dark:bg-rose-950/40 shadow-[inset_0_-2px_0_#e11d48] dark:shadow-[inset_0_-2px_0_#fb7185] min-w-[80px] max-w-[100px] px-1.5 py-1.5 border-l border-[#eed5d8] dark:border-[#4a1c22] text-center font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#e2e8f0] dark:bg-rose-950/40 shadow-[inset_0_-2px_0_#e11d48] dark:shadow-[inset_0_-2px_0_#fb7185] min-w-[80px] max-w-[100px] px-1.5 py-1.5 border-l border-[#eed5d8] dark:border-[#4a1c22] text-center font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
                                 <div className="w-full min-w-[80px] text-center line-clamp-2 leading-tight">Tổng trừ</div>
                               </th>
-                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#e8f5ec] dark:bg-[#08291a] shadow-[inset_0_-2px_0_#10b981] dark:shadow-[inset_0_-2px_0_#34d399] min-w-[85px] max-w-[110px] px-2 py-1.5 border-l-2 border-[#bf1f2b] dark:border-[#e66a76] text-center font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
+                              <th rowSpan={headSpan} className="sticky top-0 z-20 bg-[#e8f5ec] dark:bg-[#08291a] shadow-[inset_0_-2px_0_#10b981] dark:shadow-[inset_0_-2px_0_#34d399] min-w-[85px] max-w-[110px] px-2 py-1.5 border-l-2 border-[#2563eb] dark:border-[#93c5fd] text-center font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
                                 <div className="w-full min-w-[85px] text-center line-clamp-2 leading-tight">Thực nhận</div>
                               </th>
                             </>
                           )}
-                          <th rowSpan={headSpan} className={`sticky top-0 z-20 bg-[#fdf2f4] dark:bg-[#201114] ${bottomRed} min-w-[72px] w-[72px] px-1 py-1.5 border-l border-[#eed5d8] dark:border-[#4a1c22] no-print`} />
+                          <th rowSpan={headSpan} className={`sticky top-0 z-20 bg-[#f6f8fb] dark:bg-[#1e293b] ${bottomRed} min-w-[72px] w-[72px] px-1 py-1.5 border-l border-[#eed5d8] dark:border-[#4a1c22] no-print`} />
                         </tr>
                         {twoTier && (
-                          <tr className="bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black text-[#5c0f16] dark:text-[#fde8ea]">
+                          <tr className="bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black text-[#1e293b] dark:text-[#e2e8f0]">
                             {columns.map((column, index) => (grouped[index] ? columnHead(column, { second: true }) : null))}
                           </tr>
                         )}
@@ -1285,42 +1443,43 @@ export function PayrollRegister({
                   })()}
                 </thead>
                 <tbody className="divide-y divide-slate-300 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                  {pageRows.map((row, rowIndex) => {
+                  {pageItems.map((item) => {
+                    if (item.type === 'band') {
+                      return (
+                        <tr key={`band-${item.key}`} className="bg-slate-100 dark:bg-slate-800">
+                          <td colSpan={bodyColSpan} className="border-y border-slate-400 dark:border-slate-600 px-0 py-1.5">
+                            <span className="sticky left-0 inline-block px-3 text-xs font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">
+                              {item.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    }
+                    const { row } = item;
+                    const rowIndex = item.index - currentPage * PAGE_SIZE;
                     // Người chưa có cơ chế đã có sẵn một cảnh báo riêng trong `warnings`.
                     const flags = row.computed.warnings.length > 0
                       ? row.computed.warnings
                       : row.hasScheme ? [] : ['Chưa có cơ chế lương'];
                     const isEditingRow = editingRowUserId === row.profile.id;
-                    const unitLabel = unitOf(row);
-                    const newBlock = rowIndex === 0 || unitOf(pageRows[rowIndex - 1]) !== unitLabel;
                     return (
                       <Fragment key={row.profile.id}>
-                      {newBlock && (
-                        <tr className="bg-slate-100 dark:bg-slate-800">
-                          <td colSpan={bodyColSpan} className="border-y border-slate-400 dark:border-slate-600 px-0 py-1.5">
-                            <span className="sticky left-0 inline-block px-3 text-xs font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">
-                              {unitLabel}
-                              <span className="ml-2 font-bold normal-case text-slate-600 dark:text-slate-300">
-                                ({sorted.filter((item) => unitOf(item) === unitLabel).length} người)
-                              </span>
-                            </span>
-                          </td>
-                        </tr>
-                      )}
                       <tr className={`group transition-colors ${isEditingRow ? 'bg-amber-50/70 dark:bg-amber-950/30 ring-1 ring-inset ring-amber-400 dark:ring-amber-500' : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'}`}>
                         <td className={`sticky left-0 z-10 w-[46px] min-w-[46px] max-w-[46px] px-1 py-1 text-center font-bold text-slate-600 dark:text-slate-400 border-r border-slate-300 dark:border-slate-700 ${
                           isEditingRow ? 'bg-amber-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/80'
                         }`}>
-                          {currentPage * PAGE_SIZE + rowIndex + 1}
+                          {item.index + 1}
                         </td>
-                        <td className={`sticky left-[46px] z-10 w-[84px] min-w-[84px] max-w-[84px] px-1.5 py-1 text-center font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 border-r border-slate-300 dark:border-slate-700 ${
-                          isEditingRow ? 'bg-amber-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/80'
-                        }`}>
-                          <span className="truncate block" title={row.profile.employee_code ?? undefined}>
-                            {row.profile.employee_code || '—'}
-                          </span>
-                        </td>
-                        <td className={`sticky left-[130px] z-10 w-[150px] min-w-[150px] max-w-[150px] px-2.5 py-1 border-r-2 border-slate-400 dark:border-slate-600 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.4)] ${
+                        {showIdCol && (
+                          <td className={`sticky left-[46px] z-10 w-[84px] min-w-[84px] max-w-[84px] px-1.5 py-1 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-300 border-r border-slate-300 dark:border-slate-700 ${
+                            isEditingRow ? 'bg-amber-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/80'
+                          }`}>
+                            <span className="truncate block" title={row.profile.id_number ?? undefined}>
+                              {row.profile.id_number || '—'}
+                            </span>
+                          </td>
+                        )}
+                        <td style={{ left: nameLeft }} className={`sticky z-10 w-[150px] min-w-[150px] max-w-[150px] px-2.5 py-1 border-r-2 border-slate-400 dark:border-slate-600 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_4px_-1px_rgba(0,0,0,0.4)] ${
                           isEditingRow ? 'bg-amber-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800/80'
                         }`}>
                           <button
@@ -1336,7 +1495,7 @@ export function PayrollRegister({
                               <div className="flex items-center gap-1">
                                 <p className="truncate text-xs font-black text-slate-900 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400" title={row.profile.name}>{row.profile.name}</p>
                                 {isEditingRow && (
-                                  <span className="shrink-0 rounded-none bg-amber-200 dark:bg-amber-900/80 px-1 py-0.2 text-[11px] font-black text-amber-800 dark:text-amber-200 uppercase">
+                                  <span className="shrink-0 rounded bg-amber-200 dark:bg-amber-900/80 px-1 py-0.2 text-[11px] font-black text-amber-800 dark:text-amber-200 uppercase">
                                     Sửa
                                   </span>
                                 )}
@@ -1355,13 +1514,12 @@ export function PayrollRegister({
                             <span className="text-slate-600 dark:text-slate-400 font-medium">/{row.computed.standardDays}</span>
                           </td>
                         )}
-                        {columns.map((column) => {
+                        {columns.map((column, columnIndex) => {
                           if (column.source === 'INFO') {
                             const text = textOf(row, column);
-                            const wrong = text === DAYS_CHECK_WRONG;
                             return (
-                              <td key={column.key ?? column.code} className={`px-1.5 py-0.5 border-l border-slate-300 dark:border-slate-700 text-center whitespace-normal min-w-[90px] ${wrong ? 'bg-red-50 dark:bg-red-950/40' : 'bg-slate-50/60 dark:bg-slate-800/40'}`}>
-                                <span className={`text-xs font-bold ${wrong ? 'text-red-700 dark:text-red-300' : 'text-slate-900 dark:text-slate-100'}`}>{text}</span>
+                              <td key={column.key ?? column.code} className={`px-1.5 py-0.5 border-l border-slate-300 dark:border-slate-700 text-center whitespace-normal min-w-[90px] bg-slate-50/60 dark:bg-slate-800/40`}>
+                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{text}</span>
                               </td>
                             );
                           }
@@ -1371,7 +1529,7 @@ export function PayrollRegister({
                             return (
                               <td key={column.key ?? column.code} className={`px-1 py-0.5 border-l border-slate-300 dark:border-slate-700 text-center ${column.source === 'TOTAL' ? 'bg-emerald-50/50 dark:bg-emerald-950/30' : 'bg-slate-50/60 dark:bg-slate-800/40'}`}>
                                 <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                                  {value == null ? <span className="font-normal text-slate-600 dark:text-slate-400">—</span> : formatFormulaNumber(value)}
+                                  {value == null ? <span className="font-normal text-slate-600 dark:text-slate-400">—</span> : formatSheetNumber(value, column.format ?? 'money')}
                                 </span>
                               </td>
                             );
@@ -1381,9 +1539,12 @@ export function PayrollRegister({
                           const monthly = canEnter && !closed && (neededByPerson.get(userId)?.has(column.code) ?? false);
                           const changed = adjustmentByCell.get(`${userId}|${column.code.toUpperCase()}`);
                           const empty = monthly && inputValueOf(userId, column.code) === '';
-                          const inDragRange = monthly && !isEditingRow && !!fillDrag && fillDrag.code === column.code
-                            && rowIndex >= Math.min(fillDrag.startRow, fillDrag.endRow) && rowIndex <= Math.max(fillDrag.startRow, fillDrag.endRow);
-                          const showFillHandle = monthly && !isEditingRow && (inDragRange || (!fillDrag && hoverCell?.userId === userId && hoverCell.code === column.code));
+                          const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b);
+                          const inDragRange = monthly && !isEditingRow && !!fillDrag
+                            && within(rowIndex, fillDrag.startRow, fillDrag.endRow) && within(columnIndex, fillDrag.startCol, fillDrag.endCol);
+                          // Núm kéo nằm ở góc dưới phải của vùng đang kéo.
+                          const isDragCorner = !!fillDrag && rowIndex === Math.max(fillDrag.startRow, fillDrag.endRow)
+                            && columnIndex === Math.max(fillDrag.startCol, fillDrag.endCol);
                           const cellClass = 'h-7 w-full min-w-[4.6rem] border bg-transparent px-1 text-center text-xs tabular-nums text-slate-900 dark:text-slate-100 font-bold focus:bg-white dark:focus:bg-slate-800 focus:outline-none';
 
                           if (isEditingRow) {
@@ -1433,10 +1594,10 @@ export function PayrollRegister({
                                     data-col={column.code}
                                     placeholder="0"
                                     aria-label={`${column.name} của ${row.profile.name}`}
-                                    className={`h-7 w-full min-w-[4.8rem] rounded-none border px-1 text-center text-xs tabular-nums font-bold focus:outline-none transition ${
+                                    className={`h-7 w-full min-w-[4.8rem] rounded border px-1 text-center text-xs tabular-nums font-bold focus:outline-none transition ${
                                       hasChanged
-                                        ? 'border-[#bf1f2b] bg-rose-50/80 dark:bg-rose-950/60 text-[#5c0f16] dark:text-rose-100 focus:border-[#bf1f2b] focus:ring-1 focus:ring-[#bf1f2b]/40'
-                                        : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:border-[#bf1f2b] focus:ring-1 focus:ring-[#bf1f2b]/30'
+                                        ? 'border-[#2563eb] bg-indigo-50/80 dark:bg-indigo-950/60 text-[#1e293b] dark:text-indigo-100 focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]/40'
+                                        : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]/30'
                                     }`}
                                   />
                                   {hasChanged && (
@@ -1458,17 +1619,17 @@ export function PayrollRegister({
                           return (
                             <td
                               key={column.key ?? column.code}
+                              data-fill-col={columnIndex}
+                              data-fill-row={rowIndex}
                               className={`px-1 border-l border-slate-300 dark:border-slate-700 text-center ${
-                                monthly ? (empty ? 'bg-rose-50 dark:bg-rose-950/30 py-0.5' : inDragRange ? 'bg-indigo-50 dark:bg-indigo-950/30 py-0.5' : 'bg-rose-50/40 dark:bg-rose-950/20 py-0.5') : 'py-0.5'}`}
+                                monthly
+                                  ? `group/fill relative py-0.5 transition-colors ${inDragRange
+                                    ? 'bg-indigo-100 dark:bg-indigo-500/25'
+                                    : `${fillDrag ? '' : 'hover:bg-indigo-50/70 dark:hover:bg-slate-800'}`}`
+                                  : 'py-0.5'}`}
                             >
                               {monthly ? (
-                                <div
-                                  className="relative"
-                                  data-fill-col={column.code}
-                                  data-fill-row={rowIndex}
-                                  onMouseEnter={() => { if (!fillDrag) setHoverCell({ userId, code: column.code }); }}
-                                  onMouseLeave={() => setHoverCell((current) => (current?.userId === userId && current.code === column.code ? null : current))}
-                                >
+                                <>
                                   <input
                                     type="text"
                                     inputMode="decimal"
@@ -1482,23 +1643,25 @@ export function PayrollRegister({
                                     onKeyDown={(event) => moveInColumn(event)}
                                     placeholder="Chưa nhập"
                                     aria-label={`${column.name} của ${row.profile.name}`}
-                                    className={`${cellClass} focus:border-[#bf1f2b] ${empty
-                                      ? 'border-red-400 dark:border-red-500/80 placeholder:font-normal placeholder:text-slate-600 dark:placeholder:text-slate-600'
-                                      : 'border-[#eed5d8] dark:border-[#4a1c22] placeholder:text-slate-600 dark:placeholder:text-slate-600 hover:border-[#bf1f2b]/60'}`}
+                                    className={`${cellClass} !border-transparent transition-colors hover:!border-slate-300 focus:!border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:hover:border-slate-600 ${empty
+                                      ? 'placeholder:text-xs placeholder:font-semibold placeholder:text-amber-700 dark:placeholder:text-amber-400'
+                                      : ''}`}
                                   />
-                                  {showFillHandle && (
+                                  {!isEditingRow && (!fillDrag || isDragCorner) && (
                                     <div
                                       role="presentation"
-                                      title="Kéo xuống để điền cùng giá trị cho các dòng dưới"
+                                      title="Kéo để điền"
                                       onMouseDown={(event) => {
                                         event.preventDefault();
-                                        setHoverCell(null);
-                                        setFillDrag({ code: column.code, value: inputValueOf(userId, column.code), startRow: rowIndex, endRow: rowIndex });
+                                        fillPointer.current = { x: -1, y: -1 };
+                                        setFillDrag({ value: inputValueOf(userId, column.code), startRow: rowIndex, endRow: rowIndex, startCol: columnIndex, endCol: columnIndex });
                                       }}
-                                      className="absolute -bottom-px -right-px h-2 w-2 cursor-crosshair border border-white dark:border-slate-900 bg-[#bf1f2b]"
+                                      className={`absolute bottom-0 right-0 z-[5] h-3.5 w-3.5 cursor-crosshair border-2 border-white bg-[#2563eb] shadow-md transition-transform hover:scale-150 dark:border-slate-900 ${
+                                        fillDrag ? 'scale-150' : 'opacity-0 group-hover/fill:opacity-100 group-focus-within/fill:opacity-100'
+                                      }`}
                                     />
                                   )}
-                                </div>
+                                </>
                               ) : (
                                 <div
                                   role="button"
@@ -1510,11 +1673,11 @@ export function PayrollRegister({
                                       setInspectCell({ row, column });
                                     }
                                   }}
-                                  className="group/cell relative flex flex-col items-center justify-center min-h-[26px] min-w-[76px] max-w-[110px] px-1 py-0.5 rounded-none transition-colors select-none cursor-pointer hover:bg-rose-50/80 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-rose-200"
+                                  className="group/cell relative flex flex-col items-center justify-center min-h-[26px] min-w-[76px] max-w-[110px] px-1 py-0.5 rounded-md transition-colors select-none cursor-pointer hover:bg-indigo-50/80 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-indigo-200"
                                   title={closed ? `Bấm để xem công thức "${column.name}" (chỉ xem)` : `Bấm để xem giá trị & chỉnh sửa công thức "${column.name}"`}
                                 >
                                   <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
-                                    {amount == null ? <span className="text-slate-600 dark:text-slate-400 font-normal">—</span> : formatFormulaNumber(amount)}
+                                    {amount == null ? <span className="text-slate-600 dark:text-slate-400 font-normal">—</span> : formatSheetNumber(amount, column.format ?? 'money')}
                                   </span>
                                   {changed && changed.delta !== 0 && amount != null && (
                                     <span
@@ -1593,7 +1756,7 @@ export function PayrollRegister({
                               <button
                                 type="button"
                                 onClick={(event) => { event.stopPropagation(); handleSaveRowEdits(row); }}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
                                 title="Lưu các thay đổi của hàng này"
                                 aria-label="Lưu các thay đổi"
                               >
@@ -1602,7 +1765,7 @@ export function PayrollRegister({
                               <button
                                 type="button"
                                 onClick={(event) => { event.stopPropagation(); cancelEditingRow(); }}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-none bg-slate-200 hover:bg-rose-100 text-slate-700 hover:text-rose-700 dark:bg-slate-700 dark:hover:bg-rose-950/60 dark:text-slate-300 dark:hover:text-rose-300 shadow-xs transition"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-200 hover:bg-rose-100 text-slate-700 hover:text-rose-700 dark:bg-slate-700 dark:hover:bg-rose-950/60 dark:text-slate-300 dark:hover:text-rose-300 shadow-xs transition"
                                 title="Hủy bỏ chỉnh sửa"
                                 aria-label="Hủy bỏ chỉnh sửa"
                               >
@@ -1621,7 +1784,7 @@ export function PayrollRegister({
                                     startEditingRow(row);
                                   }
                                 }}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-none text-slate-600 dark:text-slate-400 transition-colors hover:bg-rose-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-600 dark:text-slate-400 transition-colors hover:bg-rose-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400"
                                 title={closed ? 'Xem điều chỉnh lương (chỉ xem)' : 'Mở chỉnh sửa tất cả đầu lương hàng này'}
                                 aria-label={`Chỉnh sửa lương của ${row.profile.name}`}
                               >
@@ -1638,16 +1801,18 @@ export function PayrollRegister({
                 <tfoot className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-100 border-t-2 border-slate-400 dark:border-slate-600 shadow-[0_-3px_6px_rgba(0,0,0,0.06)] dark:shadow-[0_-3px_6px_rgba(0,0,0,0.4)]">
                   <tr>
                     <td className="sticky left-0 z-10 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] w-[46px] min-w-[46px] max-w-[46px] bg-slate-100 dark:bg-slate-900 px-1 py-1.5 text-center text-xs font-black uppercase text-slate-600 dark:text-slate-400 border-r border-slate-300 dark:border-slate-700" />
-                    <td className="sticky left-[46px] z-10 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] w-[84px] min-w-[84px] max-w-[84px] bg-slate-100 dark:bg-slate-900 px-1.5 py-1.5 text-center text-xs font-black uppercase text-slate-600 dark:text-slate-400 border-r border-slate-300 dark:border-slate-700" />
-                    <td className="sticky left-[130px] z-10 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] w-[150px] min-w-[150px] max-w-[150px] bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 text-left text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 border-r-2 border-slate-400 dark:border-slate-600">
-                      Tổng ({filtered.length} người)
+                    {showIdCol && (
+                      <td className="sticky left-[46px] z-10 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] w-[84px] min-w-[84px] max-w-[84px] bg-slate-100 dark:bg-slate-900 px-1.5 py-1.5 text-center text-xs font-black uppercase text-slate-600 dark:text-slate-400 border-r border-slate-300 dark:border-slate-700" />
+                    )}
+                    <td style={{ left: nameLeft }} className="sticky z-10 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] w-[150px] min-w-[150px] max-w-[150px] bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 text-left text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 border-r-2 border-slate-400 dark:border-slate-600">
+                      Tổng cộng
                     </td>
                     {!activeSheet && (
                       <td className="bg-slate-100 dark:bg-slate-900 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] border-l border-slate-300 dark:border-slate-700" />
                     )}
                     {columns.map((column) => (
                       <td key={column.key ?? column.code} className="bg-slate-100 dark:bg-slate-900 shadow-[inset_0_2px_0_#94a3b8] dark:shadow-[inset_0_2px_0_#475569] px-1.5 py-1.5 border-l border-slate-300 dark:border-slate-700 text-center font-black text-slate-900 dark:text-slate-100 text-xs">
-                        {(column.total ?? column.kind !== 'INFO') ? formatFormulaNumber(sum((row) => valueOf(row, column) ?? 0)) : ''}
+                        {(column.total ?? column.kind !== 'INFO') ? formatSheetNumber(sum((row) => valueOf(row, column) ?? 0), column.format ?? 'money') : ''}
                       </td>
                     ))}
                     {!activeSheet && (
@@ -1675,7 +1840,7 @@ export function PayrollRegister({
       </FullscreenPanel>
 
       {data.runEvents.length > 0 && (
-        <details className="rounded-none border border-slate-200 bg-white px-4 py-3">
+        <details className="rounded-lg border border-slate-200 bg-white px-4 py-3">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-700">
             <History className="h-4 w-4 text-slate-600" /> Lịch sử kỳ lương ({data.runEvents.length})
           </summary>
@@ -1826,7 +1991,7 @@ export function PayrollRegister({
       <Modal square open={withdrawOpen} onClose={() => setWithdrawOpen(false)} title="Rút kỳ lương về để sửa" size="md">
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void handleWithdraw(); }}>
           <p className="text-sm text-slate-600">Kỳ sẽ về trạng thái <strong>Đã tính</strong>; sửa xong phải tính lại và khoá lại bằng 2FA.</p>
-          <Textarea className="!rounded-none"
+          <Textarea className=""
             label="Lý do rút lại"
             required
             rows={3}
@@ -1839,6 +2004,14 @@ export function PayrollRegister({
             <Button type="submit" variant="danger" disabled={withdrawReason.trim().length < 3}>Rút lại</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={noteDraft != null} onClose={() => setNoteDraft(null)} title="Ghi chú cuối bảng" size="lg" square>
+        <Textarea rows={8} aria-label="Ghi chú cuối bảng" value={noteDraft ?? ''} onChange={(event) => setNoteDraft(event.target.value)} />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" square onClick={() => setNoteDraft(null)}>Huỷ</Button>
+          <Button square disabled={savingNote} onClick={() => void saveNote()}>Lưu</Button>
+        </div>
       </Modal>
 
       {run && (
@@ -1905,7 +2078,7 @@ export function PayrollRegister({
                       lines: documentLinesFromCatalog(detailRow.computed.lines, data.components, data.categories, layout),
                       monthLabel,
                       employeeName: detailRow.profile.name,
-                      employeeCode: detailRow.profile.employee_code,
+                      idNumber: detailRow.profile.id_number,
                       unitName: data.units.find((unit) => unit.id === detailRow.profile.unit_id)?.name ?? detailRow.profile.department,
                       standardDays: detailRow.computed.standardDays,
                       layout,
@@ -2055,7 +2228,7 @@ export function PayrollRegister({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-none bg-slate-50 px-3 py-2.5">
+    <div className="rounded-md bg-slate-50 px-3 py-2.5">
       <p className="text-[11px] font-bold uppercase tracking-widest text-slate-600">{label}</p>
       <p className="mt-0.5 truncate text-sm font-bold text-slate-800">{value}</p>
     </div>
@@ -2069,7 +2242,7 @@ export function Banner({ tone, icon, children }: { tone: 'amber' | 'emerald' | '
     red: 'border-red-200 bg-red-50 text-red-800',
   };
   return (
-    <div className={`flex items-start gap-2.5 rounded-none border px-4 py-3 text-sm leading-relaxed ${tones[tone]}`}>
+    <div className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm leading-relaxed ${tones[tone]}`}>
       {icon}
       <span>{children}</span>
     </div>

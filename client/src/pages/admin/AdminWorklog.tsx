@@ -93,10 +93,10 @@ export function AdminWorklog() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <button onClick={() => setAnchor(addDays(anchor, -7))} className="p-2 rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Tuần trước">
+          <button onClick={() => setAnchor(addDays(anchor, -7))} className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Tuần trước">
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <button onClick={() => setAnchor(addDays(anchor, 7))} className="p-2 rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Tuần sau">
+          <button onClick={() => setAnchor(addDays(anchor, 7))} className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" aria-label="Tuần sau">
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -109,7 +109,7 @@ export function AdminWorklog() {
         )}
 
         {!loading && totalUnlogged > UNLOGGED_TOLERANCE_HOURS && (
-          <span className="ml-auto flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-none px-3 py-1.5">
+          <span className="ml-auto flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
             <TriangleAlert className="w-4 h-4" />
             {formatHours(Math.round(totalUnlogged * 10) / 10)} có mặt nhưng chưa khai
           </span>
@@ -393,7 +393,7 @@ export function WorklogApprovalQueue({
                       Tuần từ {row.week_start} · gửi {new Date(row.created_at).toLocaleString('vi-VN')}
                     </p>
                     {row.submit_note && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{row.submit_note}</p>}
-                    <div className="mt-2 rounded-none bg-slate-50 px-3 py-2">
+                    <div className="mt-2 rounded-md bg-slate-50 px-3 py-2">
                       <p className="text-xs font-semibold text-slate-600">
                         {formatHours((entriesBySubmission.get(row.id) || []).reduce((sum, entry) => sum + Number(entry.hours), 0))} tổng giờ
                       </p>

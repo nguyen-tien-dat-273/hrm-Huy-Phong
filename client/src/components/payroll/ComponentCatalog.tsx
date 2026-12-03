@@ -272,9 +272,8 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
     filename: 'danh-muc-khoan-luong',
     sheetName: 'Danh mục khoản lương',
     title: 'DANH MỤC KHOẢN LƯƠNG & ĐÃI NGỘ',
-    subtitle: `${filtered.length} đầu mục · xuất lúc ${new Date().toLocaleString('vi-VN')}`,
+    subtitle: `${filtered.length} đầu mục`,
     columns: [
-      { header: 'Mã', value: (c: PayComponent) => c.code, width: 22 },
       { header: 'Tên đầu mục', value: (c: PayComponent) => c.name, width: 36 },
       { header: 'Nhóm', value: (c: PayComponent) => groupName(c), width: 24 },
       { header: 'Loại dòng', value: (c: PayComponent) => KIND_LABEL[c.kind], width: 18 },
@@ -288,7 +287,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
   // ------------------------------------------------------------------------
   if (components.length === 0) {
     return (
-      <Card className="!rounded-none">
+      <Card className="">
         <EmptyState
           icon={<PackagePlus className="h-8 w-8" />}
           title="Chưa có danh mục khoản lương"
@@ -357,7 +356,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
           <thead>
-            <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+            <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
               <th className="px-4 py-3.5 text-left">Tên đầu mục</th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3.5 text-center">Loại dòng</th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3.5 text-center">Trạng thái</th>
@@ -375,7 +374,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
       <Modal square open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? 'Sửa đầu mục' : 'Thêm đầu mục'} size="lg">
         {draft && (
           <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void handleSave(); }} noValidate>
-            <Input className="!rounded-none"
+            <Input className=""
               label="Tên đầu mục"
               required
               value={draft.name}
@@ -387,7 +386,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
 
             <div>
               <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Loại dòng<span className="ml-1 text-red-500" aria-hidden="true">*</span></span>
-              <div className="grid grid-cols-3 gap-1 rounded-none bg-slate-100 dark:bg-slate-800 p-1" role="radiogroup" aria-label="Loại dòng">
+              <div className="grid grid-cols-3 gap-1 rounded-md bg-slate-100 dark:bg-slate-800 p-1" role="radiogroup" aria-label="Loại dòng">
                 {KINDS.map((kind) => (
                   <button
                     key={kind}
@@ -395,7 +394,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
                     role="radio"
                     aria-checked={draft.kind === kind}
                     onClick={() => updateDraft({ kind })}
-                    className={`rounded-none px-3 py-2 text-sm font-bold transition ${draft.kind === kind ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                    className={`rounded-md px-3 py-2 text-sm font-bold transition ${draft.kind === kind ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
                   >
                     {kind === 'INFO' ? KIND_LABEL[kind] : KIND_SHORT[kind]}
                   </button>
@@ -428,7 +427,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
             </div>
 
             {draft.kind === 'INFO' && (
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-none border border-slate-200 dark:border-slate-700 px-3 py-2.5">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2.5">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-4 w-4 accent-indigo-600"
@@ -441,7 +440,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
 
             <div>
               <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Trạng thái hoạt động</span>
-              <div className="grid grid-cols-2 gap-1 rounded-none bg-slate-100 dark:bg-slate-800 p-1" role="radiogroup" aria-label="Trạng thái hoạt động">
+              <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 dark:bg-slate-800 p-1" role="radiogroup" aria-label="Trạng thái hoạt động">
                 {([[true, 'Kích hoạt', 'bg-emerald-600 text-white'], [false, 'Khóa', 'bg-slate-600 dark:bg-slate-700 text-white']] as const).map(([value, label, on]) => (
                   <button
                     key={label}
@@ -449,7 +448,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
                     role="radio"
                     aria-checked={draft.is_active === value}
                     onClick={() => updateDraft({ is_active: value })}
-                    className={`rounded-none px-3 py-2 text-sm font-bold transition ${draft.is_active === value ? on : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                    className={`rounded-md px-3 py-2 text-sm font-bold transition ${draft.is_active === value ? on : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
                   >
                     {label}
                   </button>
@@ -457,7 +456,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
               </div>
             </div>
 
-            <Textarea className="!rounded-none" label="Mô tả" rows={2} value={draft.note}
+            <Textarea className="" label="Mô tả" rows={2} value={draft.note}
               onChange={(event) => updateDraft({ note: event.target.value })} placeholder="VD: Hỗ trợ đi lại cho nhân viên thị trường." />
 
             <div className="flex justify-end gap-2 pt-1">
@@ -490,7 +489,7 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm đầu mục theo tên…"
             aria-label="Tìm đầu mục theo tên"
-            className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+            className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
           />
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2 no-print">
@@ -512,9 +511,9 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
       <Tabs label="Lọc theo nhóm" items={tabs.map((item) => ({ key: item.code, label: item.label, count: item.count }))} value={categoryFilter} onChange={setCategoryFilter} />
 
       {filtered.length === 0 ? (
-        <Card className="!rounded-none"><CardContent className="py-10 text-center text-sm text-slate-600">Không có đầu mục nào khớp.</CardContent></Card>
+        <Card className=""><CardContent className="py-10 text-center text-sm text-slate-600">Không có đầu mục nào khớp.</CardContent></Card>
       ) : (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="p-0">{renderTable(filtered)}</CardContent>
         </Card>
       )}
@@ -584,7 +583,7 @@ function IconButton({ children, label, onClick, danger = false }: {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-none text-slate-600 transition-colors ${
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-600 transition-colors ${
         danger ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-indigo-50 hover:text-indigo-600'
       }`}
     >

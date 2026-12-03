@@ -15,17 +15,20 @@ import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Input';
 import { useToast } from '@/contexts/ToastContext';
 import {
-  GRADE_TONE, GROUP_LABEL, GROUP_ROMAN, LOG_ACTION_LABEL, METHOD_LABEL, SHEET_STATUS_LABEL, SHEET_STATUS_TONE,
-  SOURCE_LABEL, deadlineOf, finalPct, fmtDeadline, fmtNum, fmtPct, gradeOf, groupCriteria, monthLabelOf, parseNum,
-  previewSheet, rangeLabel, scoreOptions,
+  GRADE_TONE, LOG_ACTION_LABEL, SHEET_STATUS_LABEL, SHEET_STATUS_TONE,
+  deadlineOf, finalPct, fmtDeadline, fmtNum, fmtPct, gradeOf, monthLabelOf, parseNum,
+  previewSheet, resolvedScore, scoreOptions,
   type KpiLog, type KpiSettings, type KpiSheet, type KpiSheetItem,
 } from '@/lib/kpi';
+import { KpiGrid } from '@/components/kpi/KpiGrid';
+import { weightText } from '@/lib/kpiLayout';
+import { DEFAULT_COMPANY } from '@/lib/requestForm';
+import { exportKpiExcel, kpiDateLine, printKpi, type KpiDocInput } from '@/lib/kpiExport';
+import { unitLineage, type ResolvableUnit } from '@/lib/orgUnits';
 import {
   approveSheet, loadLogs, loadSheet, loadSheetItems, openKpiFile, returnSheet, saveReview, saveSelf, submitSheet,
   uploadKpiFile,
 } from '@/lib/kpiData';
-import { exportExcel, type ExportOptions } from '@/lib/tableExport';
-import { printTable } from '@/lib/tablePrint';
 import { notifyUsers } from '@/lib/assignments';
 import { supabase } from '@/lib/supabase';
 import { fetchWorkSchedules, measurePunctuality } from '@/lib/workSchedule';
@@ -89,6 +92,18 @@ export function KpiSheetView({
   const [logs, setLogs] = useState<KpiLog[] | null>(null);
   const [lateCount, setLateCount] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
+  /** Đơn vị của phiếu và các đơn vị cha — lấy người ký cấu hình theo đơn vị. */
+  const [signerUnitIds, setSignerUnitIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void supabase.from('organization_units').select('id, name, parent_id').then(({ data }) => {
+      if (cancelled) return;
+      const unitById = new Map(((data || []) as ResolvableUnit[]).map((unit) => [unit.id, unit]));
+      setSignerUnitIds(unitLineage(sheet?.unit_id, unitById).map((unit) => unit.id));
+    });
+    return () => { cancelled = true; };
+  }, [sheet?.unit_id]);
 
   const load = async () => {
     const [nextSheet, result] = await Promise.all([loadSheet(sheetId), loadSheetItems(sheetId)]);
@@ -270,34 +285,50 @@ export function KpiSheetView({
     setSelf(index, { filePath: path, fileName: file.name });
   };
 
-  const sheetExport = (): ExportOptions<KpiSheetItem> => ({
-    filename: `phieu-kpi-${personName}-${sheet.period_month.slice(0, 7)}`,
-    sheetName: 'Phiếu KPI',
-    title: `PHIẾU ĐÁNH GIÁ KPI THÁNG ${monthLabelOf(sheet.period_month)} — ${personName.toUpperCase()}`,
-    subtitle: `${sheet.set_name} · ${SHEET_STATUS_LABEL[sheet.status]} · KPI chốt ${fmtPct(sheet.final_pct)} (${sheet.grade ?? '—'})`
-      + (sheet.approved_at ? ` · duyệt ${formatDateTime(sheet.approved_at)} bởi ${nameOf(sheet.approved_by)}` : ''),
-    columns: [
-      { header: 'Nhóm', value: (row: KpiSheetItem) => GROUP_LABEL[row.group_code], width: 12 },
-      { header: 'Hạng mục', value: (row) => row.category, width: 30 },
-      { header: 'Tiêu chí', value: (row) => row.name, width: 40 },
-      { header: 'Tỷ trọng %', value: (row) => row.weight, width: 10 },
-      { header: 'Điểm chuẩn', value: (row) => row.standard_score, width: 10 },
-      { header: 'Tự chấm', value: (row) => (row.self_na ? 'Không phát sinh' : row.self_score ?? ''), width: 12 },
-      { header: 'Minh chứng / ghi chú', value: (row) => [row.self_note, row.evidence_url, row.evidence_name].filter(Boolean).join(' · '), width: 36 },
-      { header: 'Điểm duyệt', value: (row) => (row.mgr_na ? 'Không phát sinh' : row.mgr_score ?? ''), width: 12 },
-      { header: 'Lý do điều chỉnh', value: (row) => row.mgr_reason ?? '', width: 30 },
-      { header: 'Kết quả %', value: (row) => row.mgr_points ?? row.self_points ?? '', width: 10 },
-    ],
-    rows: items,
-  });
-  const exportSheet = () => exportExcel(sheetExport());
-  const printSheet = () => printTable(sheetExport());
+  const driveMgr = mgrEditable || (!selfEditable && (sheet.status === 'APPROVED' || sheet.status === 'BOARD'));
+  const eff = driveMgr ? mgrPreview.eff : selfPreview.eff;
+  const activeInputs = driveMgr ? mgrInputs : selfInputs;
+  const activePoints = (index: number) => {
+    if (driveMgr) return mgrEditable ? mgrPreview.points[index] : items[index].mgr_points;
+    return selfEditable ? selfPreview.points[index] : items[index].self_points;
+  };
+  const activeTotal = driveMgr
+    ? (mgrEditable ? (mgrPreview.complete ? mgrPreview.total : null) : sheet.manager_pct)
+    : (selfEditable ? selfPreview.total : sheet.self_pct);
 
-  const groups = groupCriteria(items);
-  const eff = mgrEditable || showMgr ? mgrPreview.eff : selfPreview.eff;
+  /** Cùng dữ liệu cho Excel và bản in — đúng cột mẫu Excel. */
+  const sheetDoc = (): KpiDocInput => ({
+    filename: `phieu-kpi-${personName}-${sheet.period_month.slice(0, 7)}`,
+    sheetName: `KPI T${monthLabelOf(sheet.period_month).replace('/', '-')}`,
+    company: DEFAULT_COMPANY,
+    unitLine: `Bộ phận: ${sheet.set_name}`,
+    signerUnitIds,
+    rightTop: personName,
+    title: `BẢNG ĐÁNH GIÁ HIỆU QUẢ CÔNG VIỆC (Tháng ${monthLabelOf(sheet.period_month)})`,
+    subjectLine: `Nhân viên: ${personName}`,
+    items,
+    results: items.map((item, index) => {
+      const input = activeInputs[index];
+      const unit = item.method === 'PENALTY' ? ' lần' : item.value_unit === '%' ? '%' : item.value_unit ? ` ${item.value_unit}` : '';
+      const level = item.levels.find((entry) => Number(entry.score) === Number(driveMgr ? item.mgr_score : item.self_score));
+      const numeric = item.method === 'RANGE' || item.method === 'PENALTY';
+      return {
+        actual: input.na ? 'Không phát sinh' : numeric ? (input.value == null ? '' : `${fmtNum(input.value)}${unit}`) : level?.label ?? '',
+        score: input.na ? null : resolvedScore(item, input),
+        pct: activePoints(index),
+        note: [driveMgr ? item.mgr_reason : null, item.self_note, item.evidence_url].filter(Boolean).join(' · '),
+      };
+    }),
+    totalPct: activeTotal,
+    dateLine: kpiDateLine(sheet.approved_at ? new Date(sheet.approved_at) : new Date()),
+    approver: sheet.approved_by ? nameOf(sheet.approved_by) : undefined,
+    preparer: sheet.reviewer_id ? nameOf(sheet.reviewer_id) : undefined,
+  });
+  const exportSheet = () => exportKpiExcel(sheetDoc());
+  const printSheet = () => printKpi(sheetDoc());
 
   const statusChip = (
-    <span className={`inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>
+    <span className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>
       {SHEET_STATUS_LABEL[sheet.status]}
     </span>
   );
@@ -318,7 +349,7 @@ export function KpiSheetView({
             {sheet.board_review ? ' · BGĐ duyệt cuối' : ''}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-px overflow-hidden border-2 border-slate-400 dark:border-slate-600 bg-slate-300 dark:bg-slate-700 text-center sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden border border-grid bg-grid text-center sm:grid-cols-4">
           <Tile label="Tự chấm" value={fmtPct(selfEditable ? selfPreview.total : sheet.self_pct)} />
           <Tile label="Quản lý" value={fmtPct(mgrEditable ? (mgrPreview.complete ? mgrPreview.total : null) : sheet.manager_pct)} />
           <Tile label="Thưởng" value={fmtPct(mgrEditable ? bonusValue : sheet.bonus_pct)} />
@@ -342,59 +373,66 @@ export function KpiSheetView({
         <p className="text-xs font-bold text-amber-700 dark:text-amber-400">Nhân viên quá hạn tự chấm — quản lý chấm thẳng.</p>
       )}
 
-      {/* Bảng tiêu chí */}
-      <div className="overflow-x-auto border-2 border-slate-400 dark:border-slate-600">
-        <div className="min-w-[760px] text-sm text-slate-800 dark:text-slate-100">
-          <div className="grid grid-cols-[minmax(220px,1.6fr)_70px_minmax(150px,1fr)_minmax(150px,1fr)_minmax(170px,1fr)] border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
-            <div className="px-3 py-2.5">Tiêu chí</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Tỷ trọng</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Tự chấm</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">Minh chứng</div>
-            <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center">{showMgr ? 'Điểm duyệt' : 'Quản lý chấm'}</div>
-          </div>
-          {groups.map(({ group, categories }) => {
-            const groupWeight = categories.reduce((sum, cat) => sum + cat.items.reduce((s, { item }) => s + item.weight, 0), 0);
+      {/* Bảng tiêu chí — cùng cột với mẫu Excel */}
+      <KpiGrid
+        items={items}
+        totalPct={fmtPct(activeTotal)}
+        sheet={{
+          weight: (item, index) => {
+            const e = Math.round(eff[index] * 100) / 100;
+            return Math.abs(eff[index] - item.weight) > 0.005 ? (
+              <span title="Tỷ trọng sau khi chia lại phần không phát sinh">
+                <span className="text-xs text-slate-600 line-through">{weightText(item.weight)}</span>{' '}
+                <span className="font-black">{weightText(e)}</span>
+              </span>
+            ) : weightText(item.weight);
+          },
+          note: (item, index) => (
+            <NoteCell
+              item={item as KpiSheetItem}
+              self={selfDraft[index]}
+              mgr={mgrDraft[index]}
+              selfEditable={selfEditable}
+              mgrEditable={mgrEditable}
+              showMgr={showMgr}
+              needReason={mgrEditable && differs(index)}
+              uploading={busy === `file-${index}`}
+              onSelf={(patch) => setSelf(index, patch)}
+              onMgr={(patch) => setMgr(index, patch)}
+              onAttach={(file) => void attach(index, file)}
+              onOpenFile={async (path) => { const error = await openKpiFile(path); if (error) toast(error, 'error'); }}
+            />
+          ),
+          actual: (item, index) => {
+            const row = item as KpiSheetItem;
+            const hint = row.source === 'LATE_COUNT' && lateCount != null ? lateCount : null;
+            if (mgrEditable && mgrDraft[index]) {
+              const d = mgrDraft[index];
+              return <ScoreInput item={row} value={d.value} score={d.score} na={d.na} hint={hint} onChange={(patch) => setMgr(index, patch)} />;
+            }
+            if (selfEditable && selfDraft[index]) {
+              const d = selfDraft[index];
+              return <ScoreInput item={row} value={d.value} score={d.score} na={d.na} hint={hint} onChange={(patch) => setSelf(index, patch)} />;
+            }
+            return <ActualText item={row} value={driveMgr ? row.mgr_value : row.self_value} score={driveMgr ? row.mgr_score : row.self_score} na={driveMgr ? row.mgr_na : row.self_na} />;
+          },
+          result: (item, index) => {
+            const input = activeInputs[index];
+            const score = input.na ? null : resolvedScore(item, input);
+            const selfScore = driveMgr && fromSelf ? (selfInputs[index].na ? 'KPS' : fmtNum(resolvedScore(item, selfInputs[index]))) : null;
             return (
-              <div key={group}>
-                <div className="border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
-                  {GROUP_ROMAN[group]}. {GROUP_LABEL[group]} · {fmtNum(groupWeight)}%
-                </div>
-                {categories.map((category) => (
-                  <div key={category.name}>
-                    {(category.items.length > 1 || category.items[0].item.name !== category.name) && (
-                      <div className="border-b border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                        {category.name}
-                        <span className="ml-1.5 font-normal text-slate-600">{fmtNum(category.items.reduce((s, { item }) => s + item.weight, 0))}%</span>
-                      </div>
-                    )}
-                    {category.items.map(({ item, index }) => (
-                      <CriterionRow
-                        key={item.id}
-                        item={item}
-                        eff={eff[index]}
-                        self={selfDraft[index]}
-                        mgr={mgrDraft[index]}
-                        selfPoints={selfEditable ? selfPreview.points[index] : item.self_points}
-                        mgrPoints={mgrEditable ? mgrPreview.points[index] : item.mgr_points}
-                        selfEditable={selfEditable}
-                        mgrEditable={mgrEditable}
-                        showMgr={showMgr}
-                        needReason={mgrEditable && differs(index)}
-                        lateCount={lateCount}
-                        uploading={busy === `file-${index}`}
-                        onSelf={(patch) => setSelf(index, patch)}
-                        onMgr={(patch) => setMgr(index, patch)}
-                        onAttach={(file) => void attach(index, file)}
-                        onOpenFile={async (path) => { const error = await openKpiFile(path); if (error) toast(error, 'error'); }}
-                      />
-                    ))}
-                  </div>
-                ))}
+              <div>
+                <span className="text-base font-black tabular-nums">{input.na ? 'KPS' : fmtNum(score)}</span>
+                {selfScore != null && <p className="mt-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-400">Tự chấm: {selfScore}</p>}
               </div>
             );
-          })}
-        </div>
-      </div>
+          },
+          pct: (_item, index) => {
+            const value = activePoints(index);
+            return value == null ? '—' : `${fmtNum(Math.round(value * 100) / 100)}%`;
+          },
+        }}
+      />
 
       {/* Giải trình chung, thưởng trọng điểm */}
       <div className="grid gap-3 md:grid-cols-2">
@@ -407,7 +445,7 @@ export function KpiSheetView({
                 onChange={(event) => { setExplanation(event.target.value); setDirty(true); }}
                 rows={2}
                 placeholder="Tóm tắt kết quả tháng, việc chưa đạt và lý do"
-                className="w-full rounded-none border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
               />
             ) : <p className="whitespace-pre-line text-sm text-slate-700">{sheet.explanation}</p>}
           </div>
@@ -422,7 +460,7 @@ export function KpiSheetView({
                     value={bonus}
                     inputMode="decimal"
                     onChange={(event) => { setBonus(event.target.value.replace(/[^\d.,]/g, '')); setDirty(true); }}
-                    className="h-11 w-full rounded-none border border-slate-300 pl-3 pr-6 text-sm tabular-nums outline-none focus:border-indigo-500"
+                    className="h-11 w-full rounded-md border border-slate-300 pl-3 pr-6 text-sm tabular-nums outline-none focus:border-indigo-500"
                     aria-label="Thưởng trọng điểm %"
                   />
                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-600">%</span>
@@ -431,7 +469,7 @@ export function KpiSheetView({
                   value={bonusNote}
                   onChange={(event) => { setBonusNote(event.target.value); setDirty(true); }}
                   placeholder="Công việc trọng điểm"
-                  className="h-11 min-w-0 flex-1 rounded-none border border-slate-300 px-3 text-sm outline-none focus:border-indigo-500"
+                  className="h-11 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
             ) : (
@@ -504,7 +542,7 @@ export function KpiSheetView({
 
       <Modal square open={returnOpen} onClose={() => setReturnOpen(false)} title={sheet.status === 'BOARD' ? 'Trả phiếu cho quản lý' : 'Trả phiếu cho nhân viên'} size="sm">
         <div className="space-y-3">
-          <Textarea className="!rounded-none" label="Lý do" required rows={3} value={returnReason}
+          <Textarea className="" label="Lý do" required rows={3} value={returnReason}
             onChange={(event) => setReturnReason(event.target.value)} placeholder="Cần bổ sung gì" autoFocus />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setReturnOpen(false)}>Huỷ</Button>
@@ -525,147 +563,87 @@ function Tile({ label, value, strong = false }: { label: string; value: React.Re
   );
 }
 
-function CriterionRow({
-  item, eff, self, mgr, selfPoints, mgrPoints, selfEditable, mgrEditable, showMgr, needReason, lateCount, uploading,
-  onSelf, onMgr, onAttach, onOpenFile,
+function NoteCell({
+  item, self, mgr, selfEditable, mgrEditable, showMgr, needReason, uploading, onSelf, onMgr, onAttach, onOpenFile,
 }: {
   item: KpiSheetItem;
-  eff: number;
   self: SelfDraft | undefined;
   mgr: MgrDraft | undefined;
-  selfPoints: number | null;
-  mgrPoints: number | null;
   selfEditable: boolean;
   mgrEditable: boolean;
   showMgr: boolean;
   needReason: boolean;
-  lateCount: number | null;
   uploading: boolean;
   onSelf: (patch: Partial<SelfDraft>) => void;
   onMgr: (patch: Partial<MgrDraft>) => void;
   onAttach: (file: File) => void;
   onOpenFile: (path: string) => void;
 }) {
-  const rule = item.method === 'RANGE'
-    ? item.ranges.map((range) => `${rangeLabel(range, item.value_unit)} → ${fmtNum(range.score)}`).join('\n')
-    : item.method === 'PENALTY'
-      ? `Trừ ${fmtNum(item.penalty_pct)}% mỗi lần vi phạm`
-      : item.levels.map((level) => `${fmtNum(level.score)}: ${level.label}`).join('\n');
-  const weightChanged = Math.abs(eff - item.weight) > 0.005;
-
   return (
-    <div className="grid grid-cols-[minmax(220px,1.6fr)_70px_minmax(150px,1fr)_minmax(150px,1fr)_minmax(170px,1fr)] border-b border-slate-300 dark:border-slate-700 last:border-b-0 hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
-      <div className="px-3 py-2" title={rule}>
-        <p className="font-bold text-sm text-slate-900 dark:text-slate-100">{item.name}</p>
-        {item.measure && <p className="mt-0.5 text-xs leading-snug text-slate-600 dark:text-slate-400">{item.measure}</p>}
-        <p className="mt-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-          {METHOD_LABEL[item.method]} · chuẩn {fmtNum(item.standard_score)}{item.allow_over ? ' · được vượt chuẩn' : ''}
-          {item.source ? ` · ${SOURCE_LABEL[item.source]}` : ''}
-        </p>
-      </div>
-      <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-2 text-center tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100">
-        {weightChanged ? (
-          <span title="Tỷ trọng sau khi chia lại phần không phát sinh">
-            <span className="text-slate-600 line-through text-xs">{fmtNum(item.weight)}</span>{' '}
-            <span className="font-black text-slate-900 dark:text-slate-100">{fmtNum(Math.round(eff * 100) / 100)}</span>
-          </span>
-        ) : `${fmtNum(item.weight)}%`}
-      </div>
-      <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5">
-        {selfEditable && self ? (
-          <ScoreInput item={item} value={self.value} score={self.score} na={self.na}
-            hint={item.source === 'LATE_COUNT' && lateCount != null ? lateCount : null}
-            onChange={(patch) => onSelf(patch)} />
-        ) : (
-          <ScoreText item={item} value={item.self_value} score={item.self_score} na={item.self_na} />
-        )}
-        <Points value={selfPoints} />
-      </div>
-      <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5">
-        {selfEditable && self ? (
-          <div className="space-y-1">
-            <input
-              value={self.note}
-              onChange={(event) => onSelf({ note: event.target.value })}
-              placeholder="Ghi chú hoặc link"
-              className="h-8 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm font-semibold outline-none focus:border-indigo-500"
-            />
-            <div className="flex items-center gap-1.5">
-              <label className={`inline-flex cursor-pointer items-center gap-1 text-xs font-bold ${uploading ? 'text-slate-600' : 'text-indigo-600 hover:text-indigo-700 dark:text-indigo-400'}`}>
-                <Paperclip className="h-3 w-3" /> {uploading ? 'Đang tải…' : self.fileName ? 'Đổi tệp' : 'Đính tệp'}
-                <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.xls,.xlsx"
-                  onChange={(event) => { const file = event.target.files?.[0]; if (file) onAttach(file); event.target.value = ''; }} />
-              </label>
-              {self.fileName && (
-                <span className="flex min-w-0 items-center gap-1 text-xs text-slate-600">
-                  <span className="truncate">{self.fileName}</span>
-                  <button type="button" onClick={() => onSelf({ filePath: null, fileName: null })} aria-label="Bỏ tệp" className="text-slate-600 hover:text-red-600">
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-0.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
-            {item.self_note && <p className="whitespace-pre-line">{item.self_note}</p>}
-            {item.evidence_url && (
-              <a href={item.evidence_url} target="_blank" rel="noreferrer" className="block truncate font-bold text-indigo-600 dark:text-indigo-400 hover:underline">{item.evidence_url}</a>
-            )}
-            {item.evidence_path && (
-              <button type="button" onClick={() => onOpenFile(item.evidence_path!)} className="flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-                <Paperclip className="h-3 w-3" /> {item.evidence_name ?? 'Tệp đính kèm'}
-              </button>
-            )}
-            {!item.self_note && !item.evidence_url && !item.evidence_path && <span className="text-slate-600 dark:text-slate-400 font-bold">—</span>}
-          </div>
-        )}
-      </div>
-      <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5">
-        {mgrEditable && mgr ? (
-          <div className="space-y-1">
-            <ScoreInput item={item} value={mgr.value} score={mgr.score} na={mgr.na}
-              hint={item.source === 'LATE_COUNT' && lateCount != null ? lateCount : null}
-              onChange={(patch) => onMgr(patch)} />
-            {(needReason || mgr.reason) && (
-              <input
-                value={mgr.reason}
-                onChange={(event) => onMgr({ reason: event.target.value })}
-                placeholder="Lý do điều chỉnh *"
-                className={`h-8 w-full rounded-none border px-2 text-sm font-semibold outline-none focus:border-indigo-500 ${needReason && !mgr.reason.trim() ? 'border-red-400 bg-red-50/50 dark:bg-red-950/40' : 'border-slate-300 dark:border-slate-600'}`}
-              />
+    <div className="space-y-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+      {item.measure && <p className="leading-snug text-slate-600 dark:text-slate-400">{item.measure}</p>}
+      {selfEditable && self ? (
+        <div className="space-y-1">
+          <input
+            value={self.note}
+            onChange={(event) => onSelf({ note: event.target.value })}
+            placeholder="Ghi chú hoặc link"
+            className="h-8 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm font-semibold outline-none focus:border-indigo-500"
+          />
+          <div className="flex items-center gap-1.5">
+            <label className={`inline-flex cursor-pointer items-center gap-1 text-xs font-bold ${uploading ? 'text-slate-600' : 'text-indigo-600 hover:text-indigo-700 dark:text-indigo-400'}`}>
+              <Paperclip className="h-3 w-3" /> {uploading ? 'Đang tải…' : self.fileName ? 'Đổi tệp' : 'Đính tệp'}
+              <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.xls,.xlsx"
+                onChange={(event) => { const file = event.target.files?.[0]; if (file) onAttach(file); event.target.value = ''; }} />
+            </label>
+            {self.fileName && (
+              <span className="flex min-w-0 items-center gap-1 text-xs text-slate-600">
+                <span className="truncate">{self.fileName}</span>
+                <button type="button" onClick={() => onSelf({ filePath: null, fileName: null })} aria-label="Bỏ tệp" className="text-slate-600 hover:text-red-600">
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
             )}
           </div>
-        ) : showMgr ? (
-          <div>
-            <ScoreText item={item} value={item.mgr_value} score={item.mgr_score} na={item.mgr_na} />
-            {item.mgr_reason && <p className="mt-0.5 text-xs font-bold text-amber-700 dark:text-amber-400">{item.mgr_reason}</p>}
-          </div>
-        ) : <span className="text-slate-600 dark:text-slate-400 font-bold">—</span>}
-        {showMgr && <Points value={mgrPoints} />}
-      </div>
-    </div>
-  );
-}
-
-function Points({ value }: { value: number | null }) {
-  if (value == null) return null;
-  return <p className="mt-0.5 text-right text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400">= {fmtNum(Math.round(value * 100) / 100)}%</p>;
-}
-
-function ScoreText({ item, value, score, na }: { item: KpiSheetItem; value: number | null; score: number | null; na: boolean }) {
-  if (na) return <span className="text-xs font-bold text-slate-600 dark:text-slate-400">Không phát sinh</span>;
-  if (score == null && value == null) return <span className="text-slate-600 dark:text-slate-400 font-bold">—</span>;
-  const level = item.levels.find((entry) => Number(entry.score) === Number(score));
-  return (
-    <div className="tabular-nums">
-      {(item.method === 'RANGE' || item.method === 'PENALTY') && value != null && (
-        <span className="text-slate-600 dark:text-slate-400 font-medium">{fmtNum(value)}{item.method === 'PENALTY' ? ' lần' : item.value_unit === '%' ? '%' : item.value_unit ? ` ${item.value_unit}` : ''} → </span>
+        </div>
+      ) : (
+        <>
+          {item.self_note && <p className="whitespace-pre-line">{item.self_note}</p>}
+          {item.evidence_url && (
+            <a href={item.evidence_url} target="_blank" rel="noreferrer" className="block truncate font-bold text-indigo-600 dark:text-indigo-400 hover:underline">{item.evidence_url}</a>
+          )}
+          {item.evidence_path && (
+            <button type="button" onClick={() => onOpenFile(item.evidence_path!)} className="flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <Paperclip className="h-3 w-3" /> {item.evidence_name ?? 'Tệp đính kèm'}
+            </button>
+          )}
+        </>
       )}
-      <span className="font-black text-sm text-slate-900 dark:text-slate-100">{fmtNum(score)}</span>
-      {level && <span className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{level.label}</span>}
+      {mgrEditable && mgr ? (
+        (needReason || mgr.reason) && (
+          <input
+            value={mgr.reason}
+            onChange={(event) => onMgr({ reason: event.target.value })}
+            placeholder="Lý do điều chỉnh *"
+            className={`h-8 w-full rounded-md border px-2 text-sm font-semibold outline-none focus:border-indigo-500 ${needReason && !mgr.reason.trim() ? 'border-red-400 bg-red-50/50 dark:bg-red-950/40' : 'border-slate-300 dark:border-slate-600'}`}
+          />
+        )
+      ) : showMgr && item.mgr_reason ? (
+        <p className="font-bold text-amber-700 dark:text-amber-400">{item.mgr_reason}</p>
+      ) : null}
     </div>
   );
+}
+
+function ActualText({ item, value, score, na }: { item: KpiSheetItem; value: number | null; score: number | null; na: boolean }) {
+  if (na) return <span className="text-xs font-bold text-slate-600 dark:text-slate-400">Không phát sinh</span>;
+  if (item.method === 'RANGE' || item.method === 'PENALTY') {
+    if (value == null) return <span className="font-bold text-slate-600 dark:text-slate-400">—</span>;
+    const unit = item.method === 'PENALTY' ? ' lần' : item.value_unit === '%' ? '%' : item.value_unit ? ` ${item.value_unit}` : '';
+    return <span className="font-bold tabular-nums">{fmtNum(value)}{unit}</span>;
+  }
+  const level = item.levels.find((entry) => Number(entry.score) === Number(score));
+  return level ? <span className="text-xs font-semibold">{level.label}</span> : <span className="font-bold text-slate-600 dark:text-slate-400">—</span>;
 }
 
 function ScoreInput({ item, value, score, na, hint, onChange }: {
@@ -692,7 +670,7 @@ function ScoreInput({ item, value, score, na, hint, onChange }: {
             inputMode="decimal"
             onChange={(event) => onChange({ value: event.target.value.replace(/[^\d.,]/g, '') })}
             placeholder={item.method === 'PENALTY' ? 'Số lần' : 'Giá trị'}
-            className="h-8 w-full min-w-0 rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm font-semibold tabular-nums outline-none focus:border-indigo-500"
+            className="h-8 w-full min-w-0 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm font-semibold tabular-nums outline-none focus:border-indigo-500"
             aria-label={`${item.name} — giá trị`}
           />
           {unit && <span className="shrink-0 text-xs font-semibold text-slate-600">{unit}</span>}

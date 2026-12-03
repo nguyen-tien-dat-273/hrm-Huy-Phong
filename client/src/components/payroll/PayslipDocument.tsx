@@ -32,7 +32,8 @@ export interface PayslipDocumentProps {
   roundingAdjustment?: number;
   monthLabel: string;
   employeeName: string;
-  employeeCode?: string | null;
+  /** Số CCCD của người nhận. */
+  idNumber?: string | null;
   unitName?: string | null;
   standardDays?: number | null;
   /** Mẫu phiếu của đơn vị — không có thì hiện mọi dòng trung gian được truyền vào ở đầu phiếu. */
@@ -46,6 +47,9 @@ const ROMAN = [
 const romanOf = (index: number) => ROMAN[index] ?? String(index + 1);
 
 const money = (value: number) => formatFormulaNumber(Math.round(value));
+/** Số của một dòng: KPI hiện theo phần trăm, còn lại là tiền. */
+const lineAmount = (line: { code: string; amount: number }) =>
+  (line.code === 'KPIS' ? `${formatFormulaNumber(Math.round(line.amount * 10000) / 100)}%` : money(line.amount));
 
 export function formatHeaderValue(value: number, format: PayslipHeaderFormat): string {
   if (format === 'money') return `${money(value)} đ`;
@@ -125,7 +129,7 @@ function joinTerms(terms: ReadonlyArray<number | string>): string {
 }
 
 export function PayslipDocument({
-  lines, netPay, roundingAdjustment = 0, monthLabel, employeeName, employeeCode, unitName, standardDays, layout,
+  lines, netPay, roundingAdjustment = 0, monthLabel, employeeName, idNumber, unitName, standardDays, layout,
 }: PayslipDocumentProps) {
   const { orgName } = useAppSettings();
 
@@ -196,7 +200,7 @@ export function PayslipDocument({
       </div>
 
       <div className="mt-6 grid gap-x-10 gap-y-1.5 sm:grid-cols-2">
-        <p>Tên nhân viên: <strong className="font-black">{employeeName}</strong>{employeeCode ? ` (${employeeCode})` : ''}</p>
+        <p>Tên nhân viên: <strong className="font-black">{employeeName}</strong>{idNumber ? ` · Số CCCD: ${idNumber}` : ''}</p>
         {headerInfo.map(({ line, format }) => (
           <p key={line.code}>{line.name}: <strong className="tabular-nums font-black">{formatHeaderValue(line.amount, format)}</strong></p>
         ))}
@@ -241,7 +245,7 @@ export function PayslipDocument({
                 <td className={`${cell} text-center font-bold`}>{deductionRomans[index]}</td>
                 <td className={`${cell} font-bold`}>{line.name}</td>
                 <td className={`${cell} text-[14px] text-slate-700`}>{line.detail}</td>
-                <td className={`${amountCell} font-bold`}>{money(line.amount)}</td>
+                <td className={`${amountCell} font-bold`}>{lineAmount(line)}</td>
               </tr>
             ))}
             {roundingAdjustment !== 0 && (
@@ -283,7 +287,7 @@ function GroupRows({ group, cell, amountCell }: { group: Group; cell: string; am
           {line.name !== group.title && <span className="block">{line.name}</span>}
           {line.detail}
         </td>
-        <td className={amountCell}>{money(group.total)}</td>
+        <td className={amountCell}>{line.code === 'KPIS' ? lineAmount(line) : money(group.total)}</td>
       </tr>
     );
   }
@@ -299,7 +303,7 @@ function GroupRows({ group, cell, amountCell }: { group: Group; cell: string; am
           <td className={`${cell} text-center`}>{line.no}</td>
           <td className={cell}>{line.name}</td>
           <td className={`${cell} text-[14px] text-slate-700`}>{line.detail}</td>
-          <td className={amountCell}>{money(line.amount)}</td>
+          <td className={amountCell}>{lineAmount(line)}</td>
         </tr>
       ))}
     </>

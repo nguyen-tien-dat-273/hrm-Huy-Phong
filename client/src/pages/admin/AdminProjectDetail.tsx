@@ -397,7 +397,7 @@ export function AdminProjectDetail() {
   // Lỗi tải phải phân biệt với "dự án không tồn tại" — hai nguyên nhân khác nhau.
   if (loadError) {
     return (
-      <div className="bg-white border border-slate-200 rounded-none">
+      <div className="bg-white border border-slate-200 rounded-lg">
         <ErrorState message={loadError} onRetry={() => id && loadData(id)} />
       </div>
     );
@@ -452,7 +452,6 @@ export function AdminProjectDetail() {
 
       {/* Project header */}
 <Card className="p-6 relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-gradient-to-br from-blue-500/10 to-violet-500/10 blur-3xl" />
         <div className="flex items-start justify-between relative">
           <div>
             <div className="flex items-center gap-3 mb-2">
@@ -522,12 +521,12 @@ export function AdminProjectDetail() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {milestones.length === 0 ? (
-                  <div className="md:col-span-2 text-sm text-slate-600 italic py-8 border border-dashed border-slate-200 rounded-none text-center bg-slate-50/50">
+                  <div className="md:col-span-2 text-sm text-slate-600 italic py-8 border border-dashed border-slate-200 rounded-lg text-center bg-slate-50/50">
                     Chưa thiết lập mốc quan trọng (Tác vụ mức Cao/Khẩn cấp)
                   </div>
                 ) : (
                   milestones.map(m => (
-                    <div key={m.id} className="flex items-center gap-4 p-4 bg-white border border-slate-100 rounded-none shadow-sm hover:shadow-md transition-all group">
+                    <div key={m.id} className="flex items-center gap-4 p-4 bg-white border border-grid  shadow-sm hover:shadow-md transition-all group">
                       <div className={`w-1.5 h-12 rounded-full ${m.status === 'done' ? 'bg-emerald-500' : 'bg-orange-500'} group-hover:scale-y-110 transition-transform`} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-slate-800 truncate">{m.title}</p>
@@ -623,14 +622,14 @@ export function AdminProjectDetail() {
 	                        <button
 	                          onClick={() => openEditTask(task)}
 	                          title="Sửa tác vụ"
-	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
 	                        >
 	                          <Edit3 className="w-4 h-4" />
 	                        </button>
 	                        <button
 	                          onClick={() => handleDeleteTask(task)}
 	                          title="Xóa tác vụ"
-	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
 	                        >
 	                          <Trash2 className="w-4 h-4" />
 	                        </button>
@@ -666,7 +665,7 @@ export function AdminProjectDetail() {
                   <div
                     key={column.value}
                     id={column.value}
-                    className="bg-slate-50 rounded-none p-3 min-h-[500px] flex flex-col border border-slate-200/50 w-[85vw] flex-shrink-0 md:w-auto md:flex-shrink"
+                    className="bg-slate-50 rounded-lg p-3 min-h-[500px] flex flex-col border border-slate-200/50 w-[85vw] flex-shrink-0 md:w-auto md:flex-shrink"
                   >
                     <div className={`flex items-center justify-between mb-3 px-1 border-t-4 ${column.accent} rounded-t-none pt-2`}>
                       <h3 className="text-sm font-bold text-slate-700">{column.label}</h3>
@@ -701,7 +700,7 @@ export function AdminProjectDetail() {
 
             <DragOverlay>
               {activeTaskId ? (
-                <div className="bg-white p-4 rounded-none shadow-2xl border-2 border-blue-500 opacity-90 w-72 rotate-3">
+                <div className="bg-white p-4 rounded-lg shadow-2xl border-2 border-blue-500 opacity-90 w-72 rotate-3">
                   <p className="text-sm font-bold text-slate-800">{tasks.find(t => t.id === activeTaskId)?.title}</p>
                 </div>
               ) : null}
@@ -746,7 +745,7 @@ export function AdminProjectDetail() {
                       <Avatar name={m.profile?.name || ''} url={m.profile?.avatar_url} size="md" />
                       <div className="flex-1">
                         <p className="text-sm font-medium text-slate-800">{m.profile?.name}</p>
-                        <p className="text-xs text-slate-600">{m.profile?.employee_code || m.profile?.department || 'Thành viên dự án'}</p>
+                        <p className="text-xs text-slate-600">{m.profile?.department || 'Thành viên dự án'}</p>
                       </div>
                       <Badge className={getMemberRoleView(m).color}>
                         {getMemberRoleView(m).label}
@@ -756,14 +755,14 @@ export function AdminProjectDetail() {
                           <button
                             onClick={() => openEditMember(m)}
                             title="Sửa vai trò"
-                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleRemoveMember(m.id)}
                             title="Xóa thành viên"
-                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -863,14 +862,14 @@ export function AdminProjectDetail() {
             >
               <option value="">— Chọn —</option>
               {availableProfiles.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}{p.employee_code ? ` (${p.employee_code})` : ''}</option>
+                <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </Select>
           )}
           {editingMember && (
-            <div className="p-3 rounded-none bg-slate-50">
+            <div className="p-3 rounded-lg bg-slate-50">
               <p className="text-sm font-medium text-slate-800">{editingMember.profile?.name}</p>
-              <p className="text-xs text-slate-600">{editingMember.profile?.employee_code || editingMember.profile?.department || 'Thành viên dự án'}</p>
+              <p className="text-xs text-slate-600">{editingMember.profile?.department || 'Thành viên dự án'}</p>
             </div>
           )}
           <Select
@@ -911,7 +910,7 @@ function SortableTaskItem({ task, assignee, canMove, onEdit, onDelete, review }:
     <div
       ref={setNodeRef}
       style={style}
-      className={`bg-white p-3 rounded-none border border-slate-200 shadow-sm group ${isDragging ? 'z-50 opacity-50 shadow-2xl' : 'hover:shadow-md'}`}
+      className={`bg-white p-3 rounded-lg border border-slate-200 shadow-sm group ${isDragging ? 'z-50 opacity-50 shadow-2xl' : 'hover:shadow-md'}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div {...attributes} {...listeners} className="mt-1 cursor-grab active:cursor-grabbing text-slate-600 hover:text-slate-600">
@@ -937,7 +936,7 @@ function SortableTaskItem({ task, assignee, canMove, onEdit, onDelete, review }:
             <button
               type="button"
               onClick={review.open}
-              className={`mt-2 w-full rounded-none px-2 py-1.5 text-xs font-semibold transition-colors ${
+              className={`mt-2 w-full rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${
                 review.mine
                   ? 'bg-amber-500 text-white hover:bg-amber-600'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'

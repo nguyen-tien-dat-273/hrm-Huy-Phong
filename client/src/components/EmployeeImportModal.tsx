@@ -77,7 +77,7 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
 
       // Bỏ dòng gợi ý của file mẫu nếu người dùng giữ nguyên nó.
       const body = rows.filter((row) => {
-        const code = String(row['Mã nhân viên'] ?? '').trim();
+        const code = String(row['Số CCCD'] ?? '').trim();
         const email = String(row['Email / Tên đăng nhập'] ?? '').trim();
         return !(code === '' && email === '') || Object.values(row).some((v) => String(v ?? '').trim());
       }).filter((row) => String(row['Ngày vào làm'] ?? '').trim() !== 'dd/mm/yyyy');
@@ -134,11 +134,11 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
       size="xl"
     >
       <div className="space-y-5">
-        <div className="flex items-start gap-3 rounded-none border border-blue-200 bg-blue-50/70 px-4 py-3">
+        <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-3">
           <FileSpreadsheet className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600" />
           <div className="min-w-0 text-sm leading-relaxed text-blue-900">
             <p className="mt-1 text-xs">
-              Khớp theo <strong>Mã nhân viên</strong>, không có thì khớp theo email.
+              Khớp theo <strong>Số CCCD</strong>, không có thì khớp theo email.
               Ô để trống nghĩa là <strong>không đổi</strong> — không phải xoá.
             </p>
           </div>
@@ -175,7 +175,7 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
             </div>
 
             {preview.rejected.length > 0 && (
-              <div className="rounded-none border border-amber-200 bg-amber-50 px-4 py-3">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
                 <p className="flex items-center gap-2 text-xs font-bold text-amber-800">
                   <TriangleAlert className="h-4 w-4" />
                   {preview.rejected.length} dòng bị bỏ qua
@@ -195,7 +195,7 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
             )}
 
             {preview.writable.length > 0 && (
-              <div className="rounded-none border border-slate-200">
+              <div className="rounded-lg border border-slate-200">
                 <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700">
                   Những thay đổi sẽ được ghi
                 </p>
@@ -257,7 +257,7 @@ function Summary({ label, value, tone }: { label: string; value: number; tone: '
   }[tone];
 
   return (
-    <div className={`rounded-none border px-4 py-3 text-center ${style}`}>
+    <div className={`rounded-lg border px-4 py-3 text-center ${style}`}>
       <strong className="block text-2xl font-bold tabular-nums">{value}</strong>
       <span className="text-[11px] font-semibold">{label}</span>
     </div>

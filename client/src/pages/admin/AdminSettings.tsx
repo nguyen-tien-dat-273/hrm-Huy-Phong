@@ -44,6 +44,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { saveSettings, type AppSettings } from '@/lib/settings';
+import { SignerSettings } from '@/components/settings/SignerSettings';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { PERMISSION_FUNCTIONS } from '@/config/permissionCoverage';
@@ -87,7 +88,7 @@ function Toggle({
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div className="flex items-center gap-3">
-        <div className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-none border ${iconTone}`}>
+        <div className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border ${iconTone}`}>
           {icon}
         </div>
         <div>
@@ -117,7 +118,7 @@ export function AdminSettings() {
   // Bản nháp cục bộ: người dùng chỉnh thoải mái rồi mới bấm Lưu.
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'org' | 'roles' | 'rules' | 'security'>('org');
+  const [tab, setTab] = useState<'org' | 'signers' | 'roles' | 'rules' | 'security'>('org');
   const [roles, setRoles] = useState<AccessRole[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
   const [roleFunctionsSupported, setRoleFunctionsSupported] = useState(true);
@@ -267,7 +268,7 @@ export function AdminSettings() {
 
   return (
     <div className="max-w-3xl space-y-6 pb-28">
-      <Tabs items={[{ key: 'org', label: 'Tổ chức' }, { key: 'roles', label: 'Vai trò' }, { key: 'rules', label: 'Vận hành' }, { key: 'security', label: 'Bảo mật' }] as const} value={tab} onChange={setTab} />
+      <Tabs items={[{ key: 'org', label: 'Tổ chức' }, { key: 'signers', label: 'Người ký' }, { key: 'roles', label: 'Vai trò' }, { key: 'rules', label: 'Vận hành' }, { key: 'security', label: 'Bảo mật' }] as const} value={tab} onChange={setTab} />
       {/* ---------------------------------------------------------------- */}
       {tab === 'org' && (
       <Card>
@@ -304,6 +305,10 @@ export function AdminSettings() {
       </Card>
       )}
 
+      {tab === 'signers' && (
+        <SignerSettings value={draft.documentSigners} onChange={(documentSigners) => update({ documentSigners })} />
+      )}
+
       {tab === 'roles' && (
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -321,7 +326,7 @@ export function AdminSettings() {
           {rolesLoading ? (
             <div className="flex items-center gap-2 py-5 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải vai trò…</div>
           ) : roles.length === 0 ? (
-            <p className="rounded-none border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            <p className="rounded border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
               Chưa có dữ liệu vai trò. Hãy chạy migration <code>system_access_roles</code> trên Supabase.
             </p>
           ) : (
@@ -402,7 +407,7 @@ export function AdminSettings() {
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-none border border-emerald-100 bg-emerald-50 text-emerald-700">
+            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-emerald-100 bg-emerald-50 text-emerald-700">
               <Shield className="h-5 w-5" />
             </div>
             <ul className="space-y-1.5 text-sm leading-relaxed text-slate-600">
@@ -471,8 +476,8 @@ export function AdminSettings() {
                     {group.permissions.map((permission) => {
                       const checked = roleForm.permissions.includes(permission);
                       return (
-                        <label key={permission} className={`flex cursor-pointer items-start gap-2.5 rounded-none border p-3 transition-colors ${checked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 hover:bg-slate-50'}`}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleRolePermission(permission)} className="mt-0.5 h-4 w-4 rounded-none border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                        <label key={permission} className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-3 transition-colors ${checked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 hover:bg-slate-50'}`}>
+                          <input type="checkbox" checked={checked} onChange={() => toggleRolePermission(permission)} className="mt-0.5 h-4 w-4 rounded-md border-slate-300 text-indigo-600 focus:ring-indigo-500" />
                           <span className="min-w-0"><span className="block text-sm font-medium text-slate-800">{PERMISSION_LABELS[permission].label}</span><span className="block text-xs text-slate-600">{PERMISSION_LABELS[permission].desc}</span><PermissionFunctionList permission={permission} /></span>
                         </label>
                       );

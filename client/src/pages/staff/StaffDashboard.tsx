@@ -159,7 +159,7 @@ const mList = (memberships || []) as { project_id: string }[];
               {todayAssignments.slice(0, 4).map((a) => {
                 const cfg = ASSIGNMENT_STATUS_CONFIG[a.status];
                 return (
-                  <div key={a.id} className="flex items-center gap-3 p-2.5 rounded-none bg-slate-50/70">
+                  <div key={a.id} className="flex items-center gap-3 p-2.5 rounded-md bg-slate-50/70">
                     <span className={`w-2 h-2 rounded-full flex-shrink-0 ${cfg.dot}`} />
                     <span className={`text-sm flex-1 truncate ${a.status === 'approved' ? 'text-slate-600 line-through' : 'text-slate-700'}`}>
                       {a.title}
@@ -237,7 +237,7 @@ const mList = (memberships || []) as { project_id: string }[];
                   const priority = PRIORITY_CONFIG[task.priority];
                   const overdue = isOverdue(task.due_date, task.status);
                   return (
-                    <div key={task.id} className={`p-3 rounded-none border-l-4 ${priority.border} bg-slate-50/50 hover:bg-slate-50 transition-colors`}>
+                    <div key={task.id} className={`p-3 rounded-lg border-l-4 ${priority.border} bg-slate-50/50 hover:bg-slate-50 transition-colors`}>
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-slate-800 flex-1">{task.title}</p>
                         <Badge className={TASK_STATUSES.find((s) => s.value === task.status)?.color || ''}>
@@ -281,9 +281,9 @@ const mList = (memberships || []) as { project_id: string }[];
             ) : (
               <div className="space-y-2">
                 {attendance.map((a) => (
-                  <div key={a.id} className="flex items-center justify-between p-3 rounded-none bg-slate-50/50">
+                  <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50/50">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-none bg-white border border-slate-200 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-md bg-white border border-slate-200 flex items-center justify-center">
                         <Clock className="w-4 h-4 text-slate-600" />
                       </div>
                       <div>
@@ -314,7 +314,7 @@ const mList = (memberships || []) as { project_id: string }[];
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {projects.map((p) => (
-                <div key={p.id} className="p-4 rounded-none border border-slate-200 hover:shadow-sm transition-shadow">
+                <div key={p.id} className="p-4  border border-grid hover:shadow-sm transition-shadow">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-semibold text-slate-800">{p.name}</p>
                     <Badge className={PROJECT_STATUS_CONFIG[p.status].color}>
@@ -393,9 +393,9 @@ function QuickAction({
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 rounded-none border border-slate-200/80 bg-white/95 px-5 py-4 shadow-card transition hover:border-indigo-300 hover:shadow-md"
+      className="group flex items-center gap-3 rounded-md border border-slate-200/80 bg-white/95 px-5 py-4 shadow-card transition hover:border-indigo-300 hover:shadow-md"
     >
-      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-none bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
+      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -419,7 +419,7 @@ function EmptyHint({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-none bg-slate-50 text-slate-600">
+      <span className="flex h-11 w-11 items-center justify-center rounded bg-slate-50 text-slate-600">
         {icon}
       </span>
       <p className="text-sm font-semibold text-slate-600">{title}</p>

@@ -21,7 +21,7 @@ interface FilterChipsProps<K extends string> {
 /** Bộ lọc trạng thái dùng chung: dải nút vuông viền liền nhau, mục đang chọn tô đặc. Mọi bộ lọc trạng thái/nhóm đều dùng cái này, không dùng tab hay nút tự vẽ. */
 export function FilterChips<K extends string>({ items, value, onChange, label, className = '' }: FilterChipsProps<K>) {
   return (
-    <div className={`inline-flex max-w-full overflow-x-auto border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 no-print ${className}`} role="group" aria-label={label}>
+    <div className={`inline-flex max-w-full overflow-x-auto rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 no-print ${className}`} role="group" aria-label={label}>
       {items.map((item, index) => {
         const active = item.key === value;
         const Icon = item.icon;
@@ -31,10 +31,10 @@ export function FilterChips<K extends string>({ items, value, onChange, label, c
             type="button"
             aria-pressed={active}
             onClick={() => onChange(item.key)}
-            className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-none px-3.5 text-sm font-semibold transition-colors ${index > 0 ? 'border-l border-slate-300 dark:border-slate-600' : ''} ${
+            className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3.5 text-sm font-semibold transition-[background-color,color] duration-150 ease-out ${index > 0 ? 'border-l border-slate-300 dark:border-slate-600' : ''} ${
               active
                 ? 'bg-indigo-600 text-white'
-                : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                : 'text-slate-800 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-800 dark:hover:bg-slate-700 dark:hover:text-white'
             }`}
           >
             {Icon && <Icon className="h-4 w-4" />}

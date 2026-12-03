@@ -25,7 +25,7 @@ interface TabsProps<K extends string> {
 /** Thanh chuyển tab dùng chung: gạch chân tab đang chọn, chữ in hoa, vuông góc. Mọi trang chuyển nhóm nội dung đều dùng cái này. */
 export function Tabs<K extends string>({ items, value, onChange, label, className = '' }: TabsProps<K>) {
   return (
-    <div className={`flex overflow-x-auto border-b border-slate-300 dark:border-slate-700 no-print ${className}`} role="tablist" aria-label={label}>
+    <div className={`flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700 no-print ${className}`} role="tablist" aria-label={label}>
       {items.map((item) => {
         const active = item.key === value;
         const Icon = item.icon;
@@ -35,10 +35,10 @@ export function Tabs<K extends string>({ items, value, onChange, label, classNam
             to={item.to}
             active={active}
             onClick={() => onChange(item.key)}
-            className={`-mb-px inline-flex shrink-0 items-center gap-2 rounded-none border-b-2 px-5 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`-mb-px inline-flex shrink-0 items-center gap-2 rounded-t-md border-b-2 px-5 py-3 text-xs font-bold uppercase tracking-wider transition-[background-color,border-color,color] duration-150 ease-out ${
               active
                 ? 'border-indigo-600 bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400'
-                : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-100'
+                : 'border-transparent text-slate-700 dark:text-slate-300 hover:border-slate-300 hover:bg-white/70 hover:text-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800/40 dark:hover:text-slate-100'
             }`}
           >
             {Icon && <Icon className="h-4 w-4" />}

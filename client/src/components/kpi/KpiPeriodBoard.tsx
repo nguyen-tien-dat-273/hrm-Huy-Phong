@@ -165,9 +165,9 @@ export function KpiPeriodBoard({
     filename: `phieu-kpi-${month.slice(0, 7)}`,
     sheetName: `KPI ${label.replace('/', '-')}`,
     title: `KẾT QUẢ KPI THÁNG ${label}`,
-    subtitle: `${rows.length} phiếu · xuất lúc ${new Date().toLocaleString('vi-VN')}`,
+    subtitle: `${rows.length} phiếu`,
     columns: [
-      { header: 'Mã NV', value: (sheet: KpiSheet) => personById.get(sheet.user_id)?.employee_code ?? '', width: 12 },
+      { header: 'Số CCCD', value: (sheet: KpiSheet) => personById.get(sheet.user_id)?.id_number ?? '', width: 12 },
       { header: 'Họ tên', value: (sheet: KpiSheet) => nameOf(sheet.user_id), width: 28 },
       { header: 'Phòng ban', value: (sheet: KpiSheet) => unitName.get(sheet.unit_id ?? '') ?? '', width: 24 },
       { header: 'Bộ KPI', value: (sheet: KpiSheet) => sheet.set_name, width: 30 },
@@ -194,7 +194,7 @@ export function KpiPeriodBoard({
   return (
     <div className="space-y-4">
       {/* Trạng thái kỳ */}
-      <Card className="!rounded-none">
+      <Card className="">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <p className="flex items-center gap-2 text-sm font-bold text-slate-800">
@@ -251,7 +251,7 @@ export function KpiPeriodBoard({
       )}
 
       {pendingReopen.length > 0 && (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="space-y-2 py-3">
             <p className="text-sm font-bold text-slate-800">Đề nghị mở lại phiếu đã khoá</p>
             {pendingReopen.map((request) => {
@@ -284,7 +284,7 @@ export function KpiPeriodBoard({
       )}
 
       {/* Danh sách phiếu */}
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-300 dark:border-slate-700 px-4 py-3 no-print">
           <div className="w-full sm:w-56">
             <Dropdown
@@ -314,7 +314,7 @@ export function KpiPeriodBoard({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Tìm theo tên, bộ KPI…"
               aria-label="Tìm phiếu"
-              className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
             />
           </div>
           <span className="ml-auto text-xs font-bold text-slate-700 dark:text-slate-300">{rows.length}/{data.sheets.length} phiếu</span>
@@ -329,7 +329,7 @@ export function KpiPeriodBoard({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
               <thead>
-                <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                   <th className="px-2.5 py-1.5 text-left min-w-[140px]"><div className="min-w-[140px] line-clamp-1">Nhân sự</div></th>
                   <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2 py-1.5 text-left min-w-[120px]"><div className="min-w-[120px] line-clamp-1">Bộ KPI</div></th>
                   <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-1.5 py-1.5 text-center min-w-[85px]"><div className="min-w-[85px] text-center line-clamp-1">Trạng thái</div></th>
@@ -353,7 +353,7 @@ export function KpiPeriodBoard({
                       </td>
                       <td className="max-w-[180px] truncate border-l border-slate-300 dark:border-slate-700 px-2 py-1.5 font-bold text-slate-800 dark:text-slate-200 text-xs" title={sheet.set_name}>{sheet.set_name}</td>
                       <td className="border-l border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center">
-                        <span className={`inline-flex items-center rounded-none px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>
+                        <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SHEET_STATUS_TONE[sheet.status]}`}>
                           {SHEET_STATUS_LABEL[sheet.status]}
                         </span>
                         {openReopen.has(sheet.id) && <span className="ml-1 text-[11px] font-bold text-amber-700 dark:text-amber-400">mở lại</span>}
@@ -380,14 +380,14 @@ export function KpiPeriodBoard({
 
       {/* Đối soát chuyển lương */}
       {locked && reconcile.length > 0 && (
-        <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
-          <div className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] px-4 py-3">
-            <p className="text-sm font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">Đối soát chuyển lương</p>
+        <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+          <div className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] px-4 py-3">
+            <p className="text-sm font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">Đối soát chuyển lương</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
               <thead>
-                <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                   <th className="px-4 py-2.5 text-left min-w-[140px]"><div className="min-w-[140px] line-clamp-3">Phòng ban</div></th>
                   <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-2.5 text-center min-w-[95px]"><div className="min-w-[95px] text-center line-clamp-3">Số phiếu</div></th>
                   <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-2.5 text-center min-w-[95px]"><div className="min-w-[95px] text-center line-clamp-3">Đã duyệt</div></th>
@@ -441,7 +441,7 @@ export function KpiPeriodBoard({
 
       <Modal square open={!!rejectId} onClose={() => setRejectId(null)} title="Không duyệt mở lại" size="sm">
         <div className="space-y-3">
-          <Textarea className="!rounded-none" label="Lý do" required rows={3} value={rejectNote}
+          <Textarea className="" label="Lý do" required rows={3} value={rejectNote}
             onChange={(event) => setRejectNote(event.target.value)} autoFocus />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setRejectId(null)}>Huỷ</Button>
@@ -454,7 +454,7 @@ export function KpiPeriodBoard({
         {reopenFor && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">{nameOf(reopenFor.user_id)} · KPI chốt {fmtPct(reopenFor.final_pct)}</p>
-            <Textarea className="!rounded-none" label="Lý do" required rows={3} value={reopenReason}
+            <Textarea className="" label="Lý do" required rows={3} value={reopenReason}
               onChange={(event) => setReopenReason(event.target.value)} placeholder="Sai sót phát hiện sau khoá sổ" />
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold text-slate-700">Biên bản điều chỉnh<span className="ml-1 text-red-500">*</span></span>

@@ -156,8 +156,8 @@ export function Dropdown({
   };
 
   const triggerClass = compact
-    ? 'h-9 rounded-none px-2.5 focus:ring-2 focus:ring-indigo-500/15'
-    : 'h-11 rounded-none px-3.5 shadow-sm focus:ring-4 focus:ring-indigo-500/10';
+    ? 'h-9 rounded-md px-2.5 focus:ring-2 focus:ring-indigo-500/15'
+    : 'h-11 rounded-md px-3.5 shadow-sm focus:ring-4 focus:ring-indigo-500/10';
 
   return (
     <div className={`w-full ${className}`}>
@@ -195,7 +195,7 @@ export function Dropdown({
           ref={panelRef}
           style={{ position: 'fixed', left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}
           tabIndex={-1}
-          className={`z-[70] flex flex-col overflow-hidden rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/10 outline-none`}
+          className={`pop-in z-[70] flex flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/10 outline-none`}
           onKeyDown={onListKey}
         >
           {withSearch && (
@@ -207,7 +207,7 @@ export function Dropdown({
                 onChange={(event) => { setQuery(event.target.value); setActive(0); }}
                 placeholder="Gõ để lọc…"
                 aria-label="Lọc danh sách"
-                className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-900/60 text-slate-900 dark:text-slate-100 pl-8 pr-2 text-sm outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-900"
+                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-900/60 text-slate-900 dark:text-slate-100 pl-8 pr-2 text-sm outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-900"
               />
             </div>
           )}
@@ -229,7 +229,7 @@ export function Dropdown({
                   data-active={isActive}
                   onMouseDown={(event) => { event.preventDefault(); pick(option); }}
                   onMouseEnter={() => setActive(index)}
-                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${
+                  className={`mx-1 flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm ${
                     isActive ? 'bg-indigo-50 dark:bg-indigo-500/15' : ''
                   } ${isSelected ? 'font-semibold text-indigo-700 dark:text-indigo-400' : 'text-slate-800 dark:text-slate-200'}`}
                 >

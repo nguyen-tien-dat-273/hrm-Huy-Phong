@@ -24,7 +24,7 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   /** Admin cấp tài khoản. Trả về mật khẩu tạm để bàn giao cho nhân viên. */
   createUser: (data: { name: string; identifier: string; role: SystemRole; access_role_code?: string; department?: string; permissions?: string[] }) => Promise<{ error: string | null; id?: string; tempPassword?: string; email?: string }>;
-  updateUser: (id: string, updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'training_audience'>>) => Promise<{ error: string | null }>;
+  updateUser: (id: string, updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'id_number' | 'contract_type' | 'sort_order' | 'training_audience'>>) => Promise<{ error: string | null }>;
   /** `partial` = chỉ xóa được hồ sơ, bản ghi đăng nhập trong auth.users vẫn còn. */
   deleteUser: (id: string) => Promise<{ error: string | null; partial?: boolean }>;
   /** Admin cấp lại mật khẩu tạm mới. */
@@ -199,13 +199,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (identifier: string, password: string) => {
     const result = await signInApi(identifier, password);
     if (result.error) return { error: result.error };
-    if (result.user) setProfile(result.user);
+    // Nạp danh sách người dùng TRƯỚC khi gán hồ sơ — giống hệt luồng tải lại
+    // trang. Gán hồ sơ trước thì layout dựng lần đầu với `users` còn rỗng, và
+    // đó là chỗ trắng màn hình ngay sau đăng nhập (F5 mới hết).
     try {
       await loadUsers();
     } catch (error) {
       // Đăng nhập đã thành công; danh sách người dùng nạp lại sau cũng được.
       console.error('[AuthProvider] không nạp được danh sách người dùng', error);
     }
+    if (result.user) setProfile(result.user);
     return { error: null };
   };
 
@@ -243,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   };
 
-  const updateUser = async (id: string, updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'training_audience'>>) => {
+  const updateUser = async (id: string, updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'id_number' | 'contract_type' | 'sort_order' | 'training_audience'>>) => {
     const result = await updateProfile(id, updates);
     if (result.error) return { error: result.error };
     await loadUsers();

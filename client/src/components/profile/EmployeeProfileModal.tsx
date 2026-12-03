@@ -24,7 +24,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`rounded-none border border-slate-200 p-3 ${wide ? 'sm:col-span-2' : ''}`}>
+    <div className={`rounded-lg border border-slate-200 p-3 ${wide ? 'sm:col-span-2' : ''}`}>
       <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-600">{label}</dt>
       <dd className="mt-1 break-words text-sm font-medium text-slate-800">{children}</dd>
     </div>
@@ -65,10 +65,10 @@ export function EmployeeProfileModal({
   useEffect(() => { setTab('info'); }, [user?.id]);
 
   return (
-    <Modal open={!!user} onClose={onClose} title={`Hồ sơ nhân sự${user?.employee_code ? ` · ${user.employee_code}` : ''}`} size="xl">
+    <Modal open={!!user} onClose={onClose} title="Hồ sơ nhân sự" size="xl">
       {user && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-start gap-4 rounded-none bg-gradient-to-br from-slate-50 to-indigo-50 p-4">
+          <div className="flex flex-wrap items-start gap-4 rounded-lg bg-slate-50 p-4">
             <Avatar name={user.name} url={user.avatar_url} size="lg" />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-lg font-bold text-slate-900">{user.name}</h3>
@@ -106,7 +106,7 @@ export function EmployeeProfileModal({
                 <Field label="Nơi ở hiện tại">{user.current_address || 'Chưa cập nhật'}</Field>
                 <Field label="Học vấn" wide>{[user.school_name, user.major, user.graduation_year].filter(Boolean).join(' · ') || 'Chưa cập nhật'}</Field>
               </dl>
-              <section className="rounded-none border border-slate-200 bg-white p-4">
+              <section className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="text-sm font-bold text-slate-900">Công việc tại tổ chức</h4>
                 <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
                   <div><p className="text-xs text-slate-600">Đơn vị</p><p className="font-semibold text-slate-800">{unitName}</p></div>

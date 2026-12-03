@@ -126,7 +126,7 @@ export function ProjectEventsPanel({ projectId, canManage }: { projectId: string
     const cfg = EVENT_TYPE_CONFIG[ev.type];
     return (
       <div key={ev.id} className={`flex items-start gap-3 px-5 py-4 ${dim ? 'opacity-60' : ''} hover:bg-slate-50/60 transition-colors`}>
-        <div className={`w-10 h-10 rounded-none flex items-center justify-center flex-shrink-0 ${cfg.color}`}>
+        <div className={`w-10 h-10 rounded-md flex items-center justify-center flex-shrink-0 ${cfg.color}`}>
           {ev.type === 'meeting' ? <CalendarClock className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
         </div>
         <div className="flex-1 min-w-0">
@@ -156,10 +156,10 @@ export function ProjectEventsPanel({ projectId, canManage }: { projectId: string
         </div>
         {canManage && (
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={() => openEdit(ev)} title="Sửa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+            <button onClick={() => openEdit(ev)} title="Sửa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
               <Edit3 className="w-4 h-4" />
             </button>
-            <button onClick={() => remove(ev)} title="Xóa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors">
+            <button onClick={() => remove(ev)} title="Xóa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors">
               <Trash2 className="w-4 h-4" />
             </button>
           </div>

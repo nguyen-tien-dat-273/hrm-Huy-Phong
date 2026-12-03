@@ -4,7 +4,7 @@ import { STAFF_FUNCTIONS } from '@/lib/permissions';
 /** Phần quyền cá nhân mặc định, không cần cấp trong quyền quản trị. */
 export function StaffFunctionSummary() {
   return (
-    <details className="group rounded-none border border-emerald-200 bg-emerald-50/60 px-3 py-2.5">
+    <details className="group rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5">
       <summary className="cursor-pointer list-none text-xs font-semibold text-emerald-800 marker:hidden">
         <span className="inline-flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />

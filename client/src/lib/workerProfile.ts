@@ -38,7 +38,7 @@ export const WORKER_STATUS_LABEL: Record<WorkerStatus, { label: string; color: s
   WORKING_ABROAD: { label: 'Đang làm việc tại Nhật', color: 'bg-green-50 text-green-700' },
   RETURNED: { label: 'Đã về nước', color: 'bg-stone-100 text-stone-700' },
   FAILED: { label: 'Không đạt', color: 'bg-red-50 text-red-700' },
-  WITHDRAWN: { label: 'Đã dừng', color: 'bg-slate-100 text-slate-500' },
+  WITHDRAWN: { label: 'Đã dừng', color: 'bg-slate-100 text-slate-600' },
 };
 
 export const WORKER_DOCUMENT_LABEL: Record<WorkerDocumentType, string> = {

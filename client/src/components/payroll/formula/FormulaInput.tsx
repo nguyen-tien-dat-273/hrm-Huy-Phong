@@ -429,7 +429,7 @@ export function FormulaInput({
   const renderToken = (token: FormulaToken, index: number) => {
     const isError = issue?.tokenIndex === index;
     const ring = armed === index ? 'ring-2 ring-red-500 bg-red-50' : isError ? 'ring-2 ring-red-400' : '';
-    const common = `cursor-pointer select-none rounded-none transition ${ring}`;
+    const common = `cursor-pointer select-none rounded-md transition ${ring}`;
     if (token.kind === 'ref' || token.kind === 'fn') {
       const entry = entryByCode.get(token.code);
       const soft = token.kind === 'ref' && softCodes?.has(token.code);
@@ -500,15 +500,15 @@ export function FormulaInput({
                 rows={2}
                 autoFocus
                 aria-label={ariaLabel ?? 'Công thức dạng chữ'}
-                className="w-full rounded-none border-2 border-indigo-400 dark:border-indigo-500 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-md border-2 border-indigo-400 dark:border-indigo-500 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button type="button" onClick={applyText}
-                  className="rounded-none bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700">
+                  className="rounded-md bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700">
                   Dùng công thức này
                 </button>
                 <button type="button" onClick={() => setTextMode(false)}
-                  className="rounded-none px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  className="rounded-md px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
                   Huỷ
                 </button>
                 <span className="text-slate-600 dark:text-slate-400">Gõ tên đầu mục / tham số, dấu + − × ÷ và ngoặc; ngăn đối số của hàm bằng “;”.</span>
@@ -517,7 +517,7 @@ export function FormulaInput({
           ) : (
             <div
               onMouseDown={focusInput}
-              className={`flex min-h-11 flex-wrap items-center gap-x-1 gap-y-1.5 rounded-none border-2 bg-white dark:bg-slate-800 px-2.5 py-2 transition ${
+              className={`flex min-h-11 flex-wrap items-center gap-x-1 gap-y-1.5 rounded-md border-2 bg-white dark:bg-slate-800 px-2.5 py-2 transition ${
                 disabled ? 'cursor-not-allowed bg-slate-50 dark:bg-slate-900/50' : 'cursor-text'
               } ${issue && tokens.length > 0 ? 'border-red-400 dark:border-red-500' : focused ? 'border-indigo-500 ring-4 ring-indigo-500/10' : 'border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500'}`}
             >
@@ -555,7 +555,7 @@ export function FormulaInput({
             <div
               id={listId}
               role="listbox"
-              className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto rounded-none border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10"
+              className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10"
             >
               {groups.map((group) => (
                 <div key={group.group} role="group" aria-label={ENTRY_GROUP_LABEL[group.group]}>
@@ -595,7 +595,7 @@ export function FormulaInput({
             </div>
           )}
           {open && !textMode && query.trim() && flat.length === 0 && !/^[\d\s.,%-]+$/.test(query.trim()) && (
-            <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded-none border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-xl">
+            <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-xl">
               Không có gì khớp “{query.trim()}”. Thêm tham số ở trang Tham số lương hoặc đầu mục ở Danh mục.
             </div>
           )}
@@ -636,7 +636,7 @@ export function FormulaInput({
                   type="button"
                   tabIndex={-1}
                   onMouseDown={(event) => { event.preventDefault(); insertOperator(op); inputRef.current?.focus(); }}
-                  className="h-7 min-w-7 rounded-none border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                  className="h-7 min-w-7 rounded-md border border-slate-200 bg-white px-1.5 text-sm font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
                   aria-label={`Chèn ${op === '(' ? 'mở ngoặc' : op === ')' ? 'đóng ngoặc' : OP_DISPLAY[op as FormulaOp]}`}
                 >
                   {op === '(' || op === ')' ? op : OP_DISPLAY[op as FormulaOp]}
@@ -645,7 +645,7 @@ export function FormulaInput({
               <button
                 type="button"
                 onClick={() => { setTextDraft(describeFormula(serializeFormula(tokens), (code) => entryByCode.get(code)?.name)); setTextMode(true); }}
-                className="inline-flex h-7 items-center gap-1 rounded-none px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-700"
                 title="Sửa cả công thức dạng chữ"
               >
                 <PenLine className="h-3.5 w-3.5" /> Dạng chữ

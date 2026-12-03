@@ -135,14 +135,14 @@ export function TaskCompletionReviewModal({
           {loading ? (
             <Skeleton className="h-28" />
           ) : loadError ? (
-            <p className="rounded-none bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
+            <p className="rounded bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
           ) : !request ? (
-            <p className="rounded-none bg-amber-50 p-3 text-sm text-amber-800">
+            <p className="rounded bg-amber-50 p-3 text-sm text-amber-800">
               Không tìm thấy báo cáo nghiệm thu đang chờ duyệt cho task này.
             </p>
           ) : (
             <>
-              <div className="rounded-none border border-slate-200 bg-slate-50 p-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <p className="mb-1 text-xs font-semibold uppercase text-slate-600">Báo cáo kết quả</p>
                 <p className="whitespace-pre-wrap text-sm text-slate-700">{request.request_note}</p>
               </div>

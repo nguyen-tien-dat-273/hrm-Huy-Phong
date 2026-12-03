@@ -126,7 +126,7 @@ export function StaffTraining() {
               <Card key={course.id}>
                 <CardContent>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-none bg-emerald-50 text-emerald-700">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-md bg-emerald-50 text-emerald-700">
                       <BookOpen className="h-5 w-5" />
                     </div>
                     {status ? <Badge className={status.color}>{status.label}</Badge> : <Badge className="bg-amber-100 text-amber-700">Chưa đăng ký</Badge>}
@@ -196,10 +196,10 @@ export function StaffTraining() {
       )}
       <Modal open={!!detailCourse} onClose={() => setDetailCourse(null)} title={detailCourse?.title || 'Chi tiết khóa học'}>
         {detailCourse && <div className="space-y-4">
-          {videoUrls[detailCourse.id] && <video controls preload="metadata" className="aspect-video w-full rounded-none bg-slate-900" src={videoUrls[detailCourse.id]} />}
+          {videoUrls[detailCourse.id] && <video controls preload="metadata" className="aspect-video w-full rounded-md bg-slate-900" src={videoUrls[detailCourse.id]} />}
           <p className="whitespace-pre-wrap text-sm text-slate-600">{detailCourse.description || 'Khóa học chưa có mô tả.'}</p>
           <div className="flex flex-wrap gap-3 text-xs text-slate-600"><span>{detailCourse.category}</span><span>{detailCourse.duration_hours} giờ</span>{detailCourse.instructor && <span>{detailCourse.instructor}</span>}{detailCourse.deadline && <span>Hạn {detailCourse.deadline}</span>}</div>
-          {detailCourse.document_path && documentUrls[detailCourse.id] && <a href={documentUrls[detailCourse.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-none border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700"><FileText className="h-4 w-4" />{detailCourse.document_file_name || 'Mở tài liệu khóa học'}<ExternalLink className="h-4 w-4" /></a>}
+          {detailCourse.document_path && documentUrls[detailCourse.id] && <a href={documentUrls[detailCourse.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700"><FileText className="h-4 w-4" />{detailCourse.document_file_name || 'Mở tài liệu khóa học'}<ExternalLink className="h-4 w-4" /></a>}
           {!enrollmentFor(detailCourse.id) && <Button onClick={() => void enroll(detailCourse)} theme="staff"><PlayCircle className="h-4 w-4" />Đăng ký học</Button>}
         </div>}
       </Modal>

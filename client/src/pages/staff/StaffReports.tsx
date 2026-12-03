@@ -198,15 +198,15 @@ export function StaffReports() {
                 ) : (
                   <>
                     <div className="grid grid-cols-3 gap-3">
-                      <div className="rounded-none bg-slate-50 p-4 text-center">
+                      <div className="rounded-lg bg-slate-50 p-4 text-center">
                         <p className="text-2xl font-extrabold text-slate-800">{monthTotals.total}</p>
                         <p className="text-xs text-slate-600 mt-0.5">Được giao</p>
                       </div>
-                      <div className="rounded-none bg-emerald-50 p-4 text-center">
+                      <div className="rounded-lg bg-emerald-50 p-4 text-center">
                         <p className="text-2xl font-extrabold text-emerald-600">{monthTotals.approved}</p>
                         <p className="text-xs text-slate-600 mt-0.5">Đã xác nhận</p>
                       </div>
-                      <div className="rounded-none bg-blue-50 p-4 text-center">
+                      <div className="rounded-lg bg-blue-50 p-4 text-center">
                         <p className="text-2xl font-extrabold text-blue-600">{monthTotals.rate}%</p>
                         <p className="text-xs text-slate-600 mt-0.5">Tỷ lệ hoàn thành</p>
                       </div>
@@ -214,7 +214,7 @@ export function StaffReports() {
                     <div className="mt-4">
                       <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                          className="h-full rounded-full bg-indigo-500 transition-[width] duration-500"
                           style={{ width: `${monthTotals.rate}%` }}
                         />
                       </div>
@@ -232,7 +232,7 @@ export function StaffReports() {
                 <p className="text-xs font-semibold text-slate-600 uppercase mb-2 px-1">Tỷ lệ hoàn thành 6 tháng gần nhất</p>
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={monthlyTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                     <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} unit="%" />
                     <Tooltip
@@ -243,7 +243,7 @@ export function StaffReports() {
                         return [`${String(value)}% (${total} việc)`, 'Hoàn thành'];
                       }}
                     />
-                    <Bar dataKey="rate" fill="#bf1f2b" radius={[6, 6, 0, 0]} name="Tỷ lệ" />
+                    <Bar dataKey="rate" fill="#3b82f6" radius={[3, 3, 0, 0]} name="Tỷ lệ" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -258,11 +258,11 @@ export function StaffReports() {
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                 <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: '13px', boxShadow: '0 12px 32px -4px rgba(15,23,42,0.15)', padding: '8px 12px' }} cursor={{ fill: '#f8fafc' }} />
-                <Bar dataKey="completed" fill="#bf1f2b" radius={[6, 6, 0, 0]} name="Tác vụ" />
+                <Bar dataKey="completed" fill="#3b82f6" radius={[3, 3, 0, 0]} name="Tác vụ" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -292,11 +292,11 @@ export function StaffReports() {
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={attendanceData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: '13px', boxShadow: '0 12px 32px -4px rgba(15,23,42,0.15)', padding: '8px 12px' }} />
-                <Line type="monotone" dataKey="hours" stroke="#bf1f2b" strokeWidth={3} dot={{ fill: '#bf1f2b', r: 4 }} name="Giờ" />
+                <Line type="monotone" dataKey="hours" stroke="#3b82f6" strokeWidth={3} dot={{ fill: '#3b82f6', r: 4 }} name="Giờ" />
               </LineChart>
             </ResponsiveContainer>
           )}

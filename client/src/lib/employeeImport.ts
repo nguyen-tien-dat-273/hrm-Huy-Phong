@@ -32,8 +32,8 @@ export interface ImportColumn {
 }
 
 export const IMPORT_COLUMNS: ImportColumn[] = [
-  { header: 'Mã nhân viên', field: 'employee_code', hint: 'Dùng để khớp với hồ sơ đã có' },
-  { header: 'Email / Tên đăng nhập', field: 'email', hint: 'Dùng khớp khi chưa có mã nhân viên' },
+  { header: 'Số CCCD', field: 'id_number', hint: 'Dùng để khớp với hồ sơ đã có' },
+  { header: 'Email / Tên đăng nhập', field: 'email', hint: 'Dùng khớp khi hồ sơ chưa có Số CCCD' },
   { header: 'Họ và tên', field: 'name', hint: '' },
   { header: 'Số điện thoại', field: 'phone', hint: '' },
   { header: 'Ngày vào làm', field: 'hire_date', hint: 'dd/mm/yyyy' },
@@ -130,8 +130,10 @@ export function buildImportPreview(
   sheet: Record<string, unknown>[],
   profiles: Profile[],
 ): ImportPreview {
+  // Excel hay bỏ số 0 đầu của Số CCCD: so phần chữ số, đệm đủ 12.
+  const idKey = (value: string) => value.replace(/\D/g, '').padStart(12, '0');
   const byCode = new Map(
-    profiles.filter((p) => p.employee_code).map((p) => [p.employee_code!.toLowerCase(), p]),
+    profiles.filter((p) => p.id_number).map((p) => [idKey(p.id_number!), p]),
   );
   const byEmail = new Map(profiles.map((p) => [p.email.toLowerCase(), p]));
 
@@ -141,14 +143,14 @@ export function buildImportPreview(
     for (const column of IMPORT_COLUMNS) raw[column.header] = clean(record[column.header]);
 
     const problems: string[] = [];
-    const code = raw['Mã nhân viên'].toLowerCase();
+    const code = raw['Số CCCD'].replace(/\D/g, '');
     const email = raw['Email / Tên đăng nhập'].toLowerCase();
 
-    // Mã nhân viên ưu tiên hơn email: email đổi được, mã thì không.
-    const matched = (code && byCode.get(code)) || (email && byEmail.get(email)) || null;
+    // Số CCCD ưu tiên hơn email: email đổi được, CCCD thì không.
+    const matched = (code && byCode.get(idKey(code))) || (email && byEmail.get(email)) || null;
 
     if (!code && !email) {
-      problems.push('Thiếu cả mã nhân viên lẫn email — không biết dòng này của ai.');
+      problems.push('Thiếu cả Số CCCD lẫn email — không biết dòng này của ai.');
     } else if (!matched) {
       problems.push('Không có tài khoản nào khớp. Tạo tài khoản ở Hồ sơ & tài khoản trước rồi import lại.');
     } else {
@@ -165,8 +167,14 @@ export function buildImportPreview(
         const value = raw[column.header];
         // Ô trống = không đổi. Xem ghi chú đầu file.
         if (!value) continue;
-        // Hai cột khớp không phải là cột cập nhật.
-        if (column.field === 'employee_code' || column.field === 'email') continue;
+        // Email chỉ để khớp. Số CCCD: khớp theo email thì ghi luôn Số CCCD mới.
+        if (column.field === 'email') continue;
+        if (column.field === 'id_number') {
+          const digits = value.replace(/\D/g, '');
+          if (!/^\d{9,12}$/.test(digits)) { problems.push(`Số CCCD "${value}" không hợp lệ.`); continue; }
+          if (digits !== (matched.id_number ?? '')) changes.id_number = digits;
+          continue;
+        }
 
         if (column.field === 'hire_date') {
           const parsed = parseExcelDate(value);

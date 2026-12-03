@@ -1,23 +1,29 @@
 // ============================================================================
 // Bảng lương cấu hình được — mỗi bảng là một cách XEM dữ liệu lương tháng như
-// một sheet Excel (BL 01, BL 02, Lương cắt lô, Nghỉ phép, Đầu chai…).
+// một sheet Excel (BL 01, BL 02, Lương doanh thu, Nghỉ phép, Đầu chai…).
 // ----------------------------------------------------------------------------
 // Bảng không tính gì. Mỗi cột lấy số từ một trong năm nguồn:
 //   LINE   dòng phiếu lương của người đó (đầu mục)
 //   DATA   dữ liệu chấm công của tháng (ngày công, ngày phép, giờ OT…)
 //   LEAVE  sổ phép năm (đã nghỉ theo tháng, phép năm, trừ phép đi muộn, còn lại)
 //   TOTAL  tổng của phiếu (tổng cộng, tổng trừ, thực lĩnh)
-//   INFO   chữ: cảnh báo nhập sai ngày công, ngày đi làm chính thức, ô để trống
+//   INFO   chữ: chức vụ, Số CCCD, loại hợp đồng, ngày đi làm chính thức,
+//          ô để trống
 // Cột có `group` giống nhau và đứng liền nhau gộp thành một tiêu đề hai tầng.
+// Cột còn mang cách trình bày như file Excel: ẩn (cột ẩn của Excel — không hiện,
+// không in, file xuất vẫn có nhưng ẩn), không in (nằm ngoài vùng in), độ rộng
+// (đơn vị ký tự Excel) và định dạng số.
 // ============================================================================
 
 import { supabase } from './supabase';
 import { describeDbError } from './dbError';
 import { systemScope, type ComputedPayslip } from './payroll';
 import { SYSTEM_VARIABLES, TOTAL_EARNINGS_CODE } from './payrollVariables';
+import { formatFormulaNumber } from './formulaTokens';
 import type { OrganizationUnit, PayComponent } from '@/types';
 
 export type SheetSource = 'LINE' | 'DATA' | 'LEAVE' | 'TOTAL' | 'INFO';
+export type SheetFormat = 'money' | 'days' | 'percent' | 'ratio' | 'text';
 
 export interface SheetColumn {
   group: string | null;
@@ -25,6 +31,37 @@ export interface SheetColumn {
   code: string;
   label: string | null;
   total: boolean;
+  /** Cột ẩn như Excel: không hiện, không in; file xuất vẫn có (ẩn). */
+  hidden?: boolean;
+  /** false = nằm ngoài vùng in (vẫn hiện và vẫn xuất). */
+  print?: boolean;
+  /** Độ rộng theo đơn vị ký tự của Excel. */
+  width?: number | null;
+  format?: SheetFormat | null;
+}
+
+export const FORMAT_LABEL: Record<SheetFormat, string> = {
+  money: 'Tiền',
+  days: 'Ngày công',
+  percent: 'Phần trăm',
+  ratio: 'Hệ số',
+  text: 'Chữ',
+};
+
+/** Định dạng mặc định khi cột không khai. */
+export function columnFormat(column: Pick<SheetColumn, 'source' | 'code' | 'format'>): SheetFormat {
+  if (column.format) return column.format;
+  if (column.source === 'INFO') return 'text';
+  if (column.source === 'DATA' || column.source === 'LEAVE') return 'days';
+  if (column.code === 'CONG') return 'days';
+  if (column.code === 'KPIS') return 'percent';
+  return 'money';
+}
+
+/** Số hiển thị trên màn hình theo định dạng của cột. */
+export function formatSheetNumber(value: number, format: SheetFormat): string {
+  if (format === 'percent') return `${formatFormulaNumber(Math.round(value * 10000) / 100)}%`;
+  return formatFormulaNumber(value);
 }
 
 export interface PayrollSheet {
@@ -39,6 +76,8 @@ export interface PayrollSheet {
   subtitle: string | null;
   /** In dòng "Số ngày làm việc trong tháng". */
   show_standard_days: boolean;
+  /** Chia khối theo phòng ban (thứ tự các đơn vị đã chọn), như BL 01. */
+  group_by_unit: boolean;
   sort_order: number;
   require_codes: string[];
   unit_ids: string[];
@@ -78,7 +117,9 @@ export const TOTAL_SOURCES: ReadonlyArray<{ code: string; name: string }> = [
 
 /** Cột chữ — không cộng tổng. */
 export const INFO_SOURCES: ReadonlyArray<{ code: string; name: string }> = [
-  { code: 'DAYS_CHECK', name: 'Cảnh báo nhập sai số liệu' },
+  { code: 'POSITION', name: 'Chức vụ' },
+  { code: 'ID_NUMBER', name: 'Số CCCD' },
+  { code: 'CONTRACT_TYPE', name: 'Loại hợp đồng' },
   { code: 'START_DATE', name: 'Ngày đi làm chính thức' },
   { code: 'BLANK', name: 'Ô để trống' },
 ];
@@ -97,7 +138,7 @@ export function sourceName(source: SheetSource, code: string, components: readon
 }
 
 export const columnLabel = (column: SheetColumn, components: readonly PayComponent[]) =>
-  column.label?.trim() || sourceName(column.source, column.code, components);
+  column.label?.trim() || (column.source === 'INFO' && column.code === 'BLANK' ? '' : sourceName(column.source, column.code, components));
 
 /** Tiêu đề hàng trên: cột liền nhau cùng nhóm gộp làm một; cột không nhóm đứng riêng. */
 export function headerGroups<T extends { group?: string | null }>(columns: readonly T[]): Array<{ title: string | null; span: number }> {
@@ -132,6 +173,43 @@ export function isSheetMember(
   return sheet.require_codes.length === 0 || sheet.require_codes.some((code) => lineCodes.has(code.toUpperCase()));
 }
 
+/** Đơn vị trong danh sách của bảng chứa người này: chính đơn vị của họ hoặc một đơn vị cha. */
+export function sheetSectionOf(
+  unitIds: readonly string[],
+  unitId: string | null | undefined,
+  units: readonly OrganizationUnit[],
+): string | null {
+  if (unitIds.length === 0) return null;
+  const chosen = new Set(unitIds);
+  const parentOf = new Map(units.map((unit) => [unit.id, unit.parent_id]));
+  let current = unitId ?? null;
+  for (let depth = 0; current && depth < 50; depth += 1) {
+    if (chosen.has(current)) return current;
+    current = parentOf.get(current) ?? null;
+  }
+  return null;
+}
+
+/** Khoá xếp đơn vị theo cây: thứ tự của từng cấp, từ gốc xuống. Đơn vị chưa có thứ tự xếp sau. */
+export function unitSortPath(unitId: string | null | undefined, units: readonly OrganizationUnit[]): number[] {
+  const byId = new Map(units.map((unit) => [unit.id, unit]));
+  const path: number[] = [];
+  let current = unitId ? byId.get(unitId) : undefined;
+  for (let depth = 0; current && depth < 50; depth += 1) {
+    path.unshift(current.sort_order ?? 9999);
+    current = current.parent_id ? byId.get(current.parent_id) : undefined;
+  }
+  return path.length ? path : [99999];
+}
+
+export function comparePaths(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const diff = (a[i] ?? -1) - (b[i] ?? -1);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 /** Dữ liệu chấm công của một phiếu (tính trực tiếp hoặc đã chốt). */
 export function dataValueOf(computed: ComputedPayslip, code: string, hoursPerDay: number): number | null {
   const snapshot = computed.snapshot as { inputs?: Record<string, number>; hours_per_day?: number } | undefined;
@@ -144,26 +222,15 @@ export function dataValueOf(computed: ComputedPayslip, code: string, hoursPerDay
   return Number.isFinite(value) ? value : null;
 }
 
-export const DAYS_CHECK_OK = 'OK!';
-export const DAYS_CHECK_WRONG = 'Đã nhập sai số ngày công của nhân viên này!';
-
-/**
- * Ô chữ (nguồn INFO). Cảnh báo theo đúng công thức Excel: công + phép + lễ vượt
- * số ngày làm việc trong tháng thì báo sai.
- */
+/** Ô chữ (nguồn INFO). */
 export function infoValueOf(
-  computed: ComputedPayslip,
-  profile: { hire_date?: string | null },
+  profile: { hire_date?: string | null; id_number?: string | null; contract_type?: string | null },
   code: string,
-  hoursPerDay: number,
+  positionTitle?: string | null,
 ): string {
-  if (code === 'DAYS_CHECK') {
-    const cong = computed.lines.find((line) => line.code === 'CONG')?.amount
-      ?? dataValueOf(computed, 'WORK_DAYS', hoursPerDay) ?? 0;
-    const leave = dataValueOf(computed, 'LEAVE_DAYS', hoursPerDay) ?? 0;
-    const holiday = dataValueOf(computed, 'HOLIDAY_DAYS', hoursPerDay) ?? 0;
-    return cong + leave + holiday > computed.standardDays + 1e-9 ? DAYS_CHECK_WRONG : DAYS_CHECK_OK;
-  }
+  if (code === 'POSITION') return positionTitle ?? '';
+  if (code === 'ID_NUMBER') return profile.id_number ?? '';
+  if (code === 'CONTRACT_TYPE') return profile.contract_type ?? '';
   if (code === 'START_DATE') {
     const match = profile.hire_date?.match(/^(\d{4})-(\d{2})-(\d{2})/);
     return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
@@ -265,6 +332,24 @@ export async function fetchLeaveYear(year: number): Promise<{ data: LeaveYear; e
 // Đọc / ghi
 // ---------------------------------------------------------------------------
 
+/** Khối "Ghi chú" in cuối một bảng lương trong một tháng. */
+export async function fetchSheetNote(sheetId: string, monthStart: string): Promise<string> {
+  if (!supabase) return '';
+  const { data } = await supabase.from('payroll_sheet_notes').select('note').eq('sheet_id', sheetId).eq('month_start', monthStart).maybeSingle();
+  return (data as { note?: string } | null)?.note ?? '';
+}
+
+/** Lưu khối "Ghi chú"; để trống thì xoá. */
+export async function saveSheetNote(sheetId: string, monthStart: string, note: string): Promise<string | null> {
+  if (!supabase) return 'Chưa kết nối Supabase.';
+  const text = note.trim();
+  const table = supabase.from('payroll_sheet_notes');
+  const { error } = text
+    ? await table.upsert({ sheet_id: sheetId, month_start: monthStart, note: text, updated_at: new Date().toISOString() }, { onConflict: 'sheet_id,month_start' })
+    : await table.delete().eq('sheet_id', sheetId).eq('month_start', monthStart);
+  return error ? describeDbError(error) : null;
+}
+
 function sheetFromRow(row: Record<string, unknown>): PayrollSheet {
   const columns = Array.isArray(row.columns) ? row.columns as Array<Record<string, unknown>> : [];
   return {
@@ -275,6 +360,7 @@ function sheetFromRow(row: Record<string, unknown>): PayrollSheet {
     issuer: (row.issuer as string) || null,
     subtitle: (row.subtitle as string) || null,
     show_standard_days: row.show_standard_days === true,
+    group_by_unit: row.group_by_unit === true,
     sort_order: Number(row.sort_order) || 0,
     require_codes: Array.isArray(row.require_codes) ? row.require_codes.map(String) : [],
     unit_ids: Array.isArray(row.unit_ids) ? row.unit_ids.map(String) : [],
@@ -284,6 +370,10 @@ function sheetFromRow(row: Record<string, unknown>): PayrollSheet {
       code: String(column.code ?? ''),
       label: (column.label as string) || null,
       total: column.source !== 'INFO' && column.total !== false,
+      hidden: column.hidden === true,
+      print: column.print !== false,
+      width: Number(column.width) > 0 ? Number(column.width) : null,
+      format: (['money', 'days', 'percent', 'ratio', 'text'].includes(String(column.format)) ? column.format : null) as SheetFormat | null,
     })),
     updated_at: (row.updated_at as string) ?? undefined,
   };

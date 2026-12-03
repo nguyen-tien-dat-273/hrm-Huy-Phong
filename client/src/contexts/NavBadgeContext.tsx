@@ -25,7 +25,6 @@ import { notificationRoute } from '@/lib/notificationRoutes';
 /** Một hàng chờ cụ thể — trang có nhiều tab dùng khoá riêng cho từng tab. */
 export type BadgeKey =
   | 'assignments'
-  | 'attendance'
   | 'leave.attendance'
   | 'leave.requests'
   | 'leave.cancellations'
@@ -39,7 +38,6 @@ export type BadgeKey =
 /** Trang nào gom những hàng chờ nào. */
 const ROUTE_KEYS: Record<string, BadgeKey[]> = {
   '/admin/assignments': ['assignments'],
-  '/admin/attendance': ['attendance'],
   '/admin/leave': ['leave.attendance', 'leave.requests', 'leave.cancellations'],
   '/admin/onboarding': ['onboarding'],
   '/admin/recruitment': ['recruitment.hr', 'recruitment.board'],
@@ -94,21 +92,13 @@ export function NavBadgeProvider({ children }: { children: ReactNode }) {
 
   const loadCounts = useCallback(async () => {
     if (!profile) { setCounts({}); return; }
-    const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
     const zero = Promise.resolve(0);
     const [
-      assignments, attendance, leaveAttendance, leaveRequests, leaveCancellations,
+      assignments, leaveAttendance, leaveRequests, leaveCancellations,
       onboarding, recruitmentHr, recruitmentBoard, payrollSchemes, payrollRuns, kpiBoard,
     ] = await Promise.all([
       perms.attendance
         ? headCount(() => supabase.from('daily_assignments').select('id', { count: 'exact', head: true }).eq('status', 'submitted'))
-        : zero,
-      // Ngày công từ máy đã đủ giờ ra nhưng chưa ai xác nhận — chỉ tính 31
-      // ngày gần nhất, tồn đọng cũ hơn đã có thông báo riêng trong trang.
-      perms.attendance
-        ? headCount(() => supabase.from('attendance').select('id', { count: 'exact', head: true })
-          .eq('check_in_method', 'DEVICE').eq('approved_by_lead', false)
-          .not('check_out_time', 'is', null).gte('date', since))
         : zero,
       perms.attendance
         ? headCount(() => supabase.from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'PENDING'))
@@ -140,7 +130,6 @@ export function NavBadgeProvider({ children }: { children: ReactNode }) {
     ]);
     setCounts({
       assignments,
-      attendance,
       'leave.attendance': leaveAttendance,
       'leave.requests': leaveRequests,
       'leave.cancellations': leaveCancellations,

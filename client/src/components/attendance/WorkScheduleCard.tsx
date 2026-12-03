@@ -50,7 +50,7 @@ const toInputTime = (value: string) => value.slice(0, 5);
 /** '2026-04-01' → '01/04/2026'. */
 const toViDate = (iso: string) => iso.split('-').reverse().join('/');
 
-const TH = 'border-l border-[#eed5d8] dark:border-[#4a1c22] first:border-l-0 px-3.5 py-2.5 text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] whitespace-normal break-words';
+const TH = 'border-l border-[#eed5d8] dark:border-[#4a1c22] first:border-l-0 px-3.5 py-2.5 text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] whitespace-normal break-words';
 const TD = 'border-l border-slate-300 dark:border-slate-700 first:border-l-0 px-3.5 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap';
 
 interface Props {
@@ -151,14 +151,14 @@ export function WorkScheduleCard({ set, loading, onChanged }: Props) {
   // Migration chưa chạy — nói thẳng thay vì hiện một thẻ rỗng khó hiểu.
   if (!loading && !set.supported) {
     return (
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
         <CardHeader><CardTitle>Giờ làm cố định</CardTitle></CardHeader>
         <CardContent>
           <p className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-600">
             <TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-500" />
             <span>
               Chưa bật quản lý giờ làm. Chạy migration{' '}
-              <code className="rounded-none bg-slate-100 px-1.5 py-0.5 font-mono text-xs">
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs">
                 20260928110000_work_schedules.sql
               </code>.
             </span>
@@ -169,7 +169,7 @@ export function WorkScheduleCard({ set, loading, onChanged }: Props) {
   }
 
   return (
-    <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+    <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
       <CardHeader className="!py-3 border-b-2 border-slate-300 dark:border-slate-700">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Giờ làm cố định</CardTitle>
@@ -188,7 +188,7 @@ export function WorkScheduleCard({ set, loading, onChanged }: Props) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left border-collapse">
-            <thead className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+            <thead className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
               <tr>
                 <th className={TH}>Tên</th>
                 <th className={TH}>Áp dụng</th>
@@ -232,14 +232,14 @@ export function WorkScheduleCard({ set, loading, onChanged }: Props) {
                     <td className="px-2 text-right">
                       <button
                         onClick={() => openEdit(schedule)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
                         aria-label={`Sửa ${schedule.name}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => void toggleLock(schedule)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-600"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-600"
                         title={schedule.is_active ? 'Khóa' : 'Mở khóa'}
                         aria-label={`${schedule.is_active ? 'Khóa' : 'Mở khóa'} ${schedule.name}`}
                       >

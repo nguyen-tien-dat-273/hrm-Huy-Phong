@@ -247,19 +247,19 @@ function OperationalReports() {
             <>
               {/* KPI của tháng */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-                <div className="rounded-none bg-slate-50 p-4">
+                <div className="rounded-lg bg-slate-50 p-4">
                   <p className="text-2xl font-extrabold text-slate-800">{monthTotals.total}</p>
                   <p className="text-xs text-slate-600 mt-0.5">Việc được giao</p>
                 </div>
-                <div className="rounded-none bg-emerald-50 p-4">
+                <div className="rounded-lg bg-emerald-50 p-4">
                   <p className="text-2xl font-extrabold text-emerald-600">{monthTotals.approved}</p>
                   <p className="text-xs text-slate-600 mt-0.5">Đã xác nhận hoàn thành</p>
                 </div>
-                <div className="rounded-none bg-blue-50 p-4">
+                <div className="rounded-lg bg-blue-50 p-4">
                   <p className="text-2xl font-extrabold text-blue-600">{monthTotals.rate}%</p>
                   <p className="text-xs text-slate-600 mt-0.5">Tỷ lệ hoàn thành</p>
                 </div>
-                <div className="rounded-none bg-red-50 p-4">
+                <div className="rounded-lg bg-red-50 p-4">
                   <p className="text-2xl font-extrabold text-red-500">{monthTotals.rejected}</p>
                   <p className="text-xs text-slate-600 mt-0.5">Đang cần làm lại</p>
                 </div>
@@ -318,7 +318,7 @@ function OperationalReports() {
                   <p className="text-xs font-semibold text-slate-600 uppercase mb-2 px-1">Việc hoàn thành theo ngày</p>
                   <ResponsiveContainer width="100%" height={230}>
                     <BarChart data={dailyApproved}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                       <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval={2} />
                       <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
                       <Tooltip
@@ -326,7 +326,7 @@ function OperationalReports() {
                         cursor={{ fill: '#f8fafc' }}
                         labelFormatter={(d) => `Ngày ${d}/${monthLabel}`}
                       />
-                      <Bar dataKey="approved" fill="#10b981" radius={[4, 4, 0, 0]} name="Việc xác nhận" />
+                      <Bar dataKey="approved" fill="#10b981" radius={[3, 3, 0, 0]} name="Việc xác nhận" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -378,13 +378,13 @@ function OperationalReports() {
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={taskByProject} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" horizontal={false} />
                 <XAxis type="number" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={100} />
                 <Tooltip contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: '13px', boxShadow: '0 12px 32px -4px rgba(15,23,42,0.15)', padding: '8px 12px' }} cursor={{ fill: '#f8fafc' }} />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Bar dataKey="done" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} name="Hoàn thành" />
-                <Bar dataKey="total" stackId="a" fill="#dbeafe" radius={[0, 4, 4, 0]} name="Tổng" />
+                <Bar dataKey="done" stackId="a" fill="#10b981" radius={[3, 3, 0, 0]} name="Hoàn thành" />
+                <Bar dataKey="total" stackId="a" fill="#dbeafe" radius={[0, 3, 3, 0]} name="Tổng" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -399,11 +399,11 @@ function OperationalReports() {
               <AreaChart data={attendanceTrend}>
                 <defs>
                   <linearGradient id="checkinGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.18} />
                     <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: '13px', boxShadow: '0 12px 32px -4px rgba(15,23,42,0.15)', padding: '8px 12px' }} />
@@ -418,11 +418,11 @@ function OperationalReports() {
           <CardContent>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={budgetData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: '13px', boxShadow: '0 12px 32px -4px rgba(15,23,42,0.15)', padding: '8px 12px' }} cursor={{ fill: '#f8fafc' }} />
-                <Bar dataKey="budget" fill="#8b5cf6" radius={[6, 6, 0, 0]} name="Ngân sách" />
+                <Bar dataKey="budget" fill="#8b5cf6" radius={[3, 3, 0, 0]} name="Ngân sách" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

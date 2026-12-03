@@ -62,7 +62,7 @@ function renderHorizontalDeptTick(props: any) {
           y={0}
           dy={12}
           textAnchor="middle"
-          fill="#64748B"
+          fill="#64748b"
           fontSize={10}
           fontWeight={500}
         >
@@ -98,7 +98,7 @@ function renderHorizontalDeptTick(props: any) {
         x={0}
         y={0}
         textAnchor="middle"
-        fill="#64748B"
+        fill="#64748b"
         fontSize={10}
         fontWeight={500}
       >
@@ -171,7 +171,7 @@ export function KpiReportBoard({ data, month, settings, viewer }: {
       <div className="relative w-full sm:w-56">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm nhân viên…" aria-label="Tìm nhân viên"
-          className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
+          className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
       </div>
     </div>
   );
@@ -245,9 +245,9 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
   };
 
   return (
-    <Card className="!rounded-none">
+    <Card className="">
       {filters}
-      <div className="grid grid-cols-2 gap-px border-b border-slate-100 bg-slate-100 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-px border-b border-grid bg-grid sm:grid-cols-3 lg:grid-cols-6">
         {tiles.map(([text, value, tone]) => (
           <div key={text} className="bg-white px-4 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{text}</p>
@@ -265,36 +265,36 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
             </h4>
             <div className="flex items-center gap-3 text-xs">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="h-3 w-3 inline-block rounded-none" style={{ backgroundColor: '#10B981' }} /> Đã duyệt
+                <span className="h-3 w-3 inline-block rounded" style={{ backgroundColor: '#10b981' }} /> Đã duyệt
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="h-3 w-3 inline-block rounded-none" style={{ backgroundColor: '#F59E0B' }} /> Chờ duyệt
+                <span className="h-3 w-3 inline-block rounded" style={{ backgroundColor: '#f59e0b' }} /> Chờ duyệt
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="h-3 w-3 inline-block rounded-none" style={{ backgroundColor: '#94A3B8' }} /> Chưa xong
+                <span className="h-3 w-3 inline-block rounded" style={{ backgroundColor: '#94A3B8' }} /> Chưa xong
               </span>
             </div>
           </div>
           <div className="mt-3 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={unitProgressData} margin={{ top: 5, right: 10, left: -25, bottom: 28 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                 <XAxis
                   dataKey="unit"
                   interval={0}
                   tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
+                  axisLine={{ stroke: '#cbd5e1' }}
                   tick={renderHorizontalDeptTick}
                 />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748B' }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{ borderRadius: '0px', borderColor: '#E2E8F0', fontSize: '12px' }}
                   labelFormatter={(value: any) => `Đơn vị: ${value}`}
                   formatter={(value: any, name: any) => [`${value} phiếu`, name]}
                 />
-                <Bar dataKey="approved" name="Đã duyệt" stackId="a" fill="#10B981" maxBarSize={24} />
-                <Bar dataKey="pending" name="Chờ duyệt" stackId="a" fill="#F59E0B" maxBarSize={24} />
-                <Bar dataKey="draft" name="Chưa xong" stackId="a" fill="#94A3B8" maxBarSize={24} />
+                <Bar dataKey="approved" name="Đã duyệt" stackId="a" fill="#10b981" maxBarSize={24} />
+                <Bar dataKey="pending" name="Chờ duyệt" stackId="a" fill="#f59e0b" maxBarSize={24} />
+                <Bar dataKey="draft" name="Chưa xong" stackId="a" fill="#94a3b8" maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -303,14 +303,14 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
 
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <p className="text-xs text-slate-600">{sheets.length} phiếu</p>
-        <Button size="sm" variant="outline" className="rounded-none shadow-2xs" onClick={() => void remind()} disabled={sheets.every((sheet) => sheet.status === 'APPROVED' || sheet.status === 'BOARD')}>
+        <Button size="sm" variant="outline" className="rounded-md shadow-2xs" onClick={() => void remind()} disabled={sheets.every((sheet) => sheet.status === 'APPROVED' || sheet.status === 'BOARD')}>
           <BellRing className="h-3.5 w-3.5" /> Nhắc người chưa xong
         </Button>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
           <thead>
-            <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-bold text-[#5c0f16] dark:text-[#fde8ea]">
+            <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-bold text-[#1e293b] dark:text-[#e2e8f0]">
               <th className="px-4 py-3 text-left whitespace-normal break-words">Phòng ban</th>
               {(['DRAFT', 'REJECTED', 'PENDING', 'BOARD', 'APPROVED'] as KpiSheetStatus[]).map((status) => (
                 <th key={status} className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-center whitespace-normal break-words">{SHEET_STATUS_LABEL[status]}</th>
@@ -385,13 +385,13 @@ function MonthResult({ data, label, month, grades, gradeFilter, filters, matches
   });
 
   if (data.period?.status !== 'LOCKED' && approved.length === 0) {
-    return <Card className="!rounded-none">{filters}<p className="px-6 py-12 text-center text-sm text-slate-600">Chưa có dữ liệu kỳ đã khoá.</p></Card>;
+    return <Card className="">{filters}<p className="px-6 py-12 text-center text-sm text-slate-600">Chưa có dữ liệu kỳ đã khoá.</p></Card>;
   }
 
   return (
-    <Card className="!rounded-none">
+    <Card className="">
       {filters}
-      <div className="grid grid-cols-2 gap-px border-b border-slate-100 bg-slate-100 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border-b border-grid bg-grid sm:grid-cols-4">
         <Stat label="KPI bình quân" value={fmtPct(avg(values))} />
         <Stat label="Tỷ lệ A+ / A" value={approved.length ? fmtPct((top * 100) / approved.length) : '—'} />
         <Stat label="Xếp loại C / D" value={String(low)} tone={low ? 'text-red-600' : undefined} />
@@ -408,14 +408,14 @@ function MonthResult({ data, label, month, grades, gradeFilter, filters, matches
           <div className="mt-3 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dist} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
-                <XAxis dataKey="grade" tickLine={false} axisLine={{ stroke: '#CBD5E1' }} tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
+                <XAxis dataKey="grade" tickLine={false} axisLine={{ stroke: '#cbd5e1' }} tick={{ fontSize: 11, fill: '#64748b' }} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                   formatter={(value: any) => [`${value} người`, 'Số người']}
                 />
-                <Bar dataKey="count" fill="#4F46E5" radius={[0, 0, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="count" fill="#3b82f6" radius={[3, 3, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -429,21 +429,21 @@ function MonthResult({ data, label, month, grades, gradeFilter, filters, matches
           <div className="mt-3 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={unitKpiData} margin={{ top: 5, right: 10, left: -20, bottom: 28 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                 <XAxis
                   dataKey="unit"
                   interval={0}
                   tickLine={false}
-                  axisLine={{ stroke: '#CBD5E1' }}
+                  axisLine={{ stroke: '#cbd5e1' }}
                   tick={renderHorizontalDeptTick}
                 />
-                <YAxis domain={[0, 120]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748B' }} />
+                <YAxis domain={[0, 120]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                   labelFormatter={(value: any) => `Đơn vị: ${value}`}
                   formatter={(value: any) => [`${value}%`, 'Điểm KPI']}
                 />
-                <Bar dataKey="avg" name="Điểm TB" fill="#7C3AED" radius={[0, 0, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="avg" name="Điểm TB" fill="#8b5cf6" radius={[3, 3, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -454,7 +454,7 @@ function MonthResult({ data, label, month, grades, gradeFilter, filters, matches
       <div className="overflow-x-auto">
         <table className="w-full min-w-[620px] whitespace-nowrap text-sm tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
           <thead>
-            <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+            <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
               <th className="px-4 py-3 text-left min-w-[180px]"><div className="min-w-[180px] line-clamp-3">Nhân sự</div></th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-left min-w-[140px]"><div className="min-w-[140px] line-clamp-3">Phòng ban</div></th>
               <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-center min-w-[90px]"><div className="min-w-[90px] line-clamp-3">Khối</div></th>
@@ -571,7 +571,7 @@ function YearSummary({ year, sheets, lockedMonths, grades, filters, matches, nam
   });
 
   return (
-    <Card className="!rounded-none">
+    <Card className="">
       {filters}
       <div className="flex items-center justify-between px-4 py-2">
         <p className="text-xs text-slate-600">Chỉ tính phiếu đã duyệt của kỳ đã khoá sổ.</p>
@@ -591,10 +591,10 @@ function YearSummary({ year, sheets, lockedMonths, grades, filters, matches, nam
               </div>
               <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#4F46E5' }} /> % KPI bình quân
+                  <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#3b82f6' }} /> % KPI bình quân
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#10B981' }} /> % Đạt Khá - Giỏi
+                  <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: '#10b981' }} /> % Đạt Khá - Giỏi
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600">
                   <span className="w-4 border-b border-dashed border-rose-500 inline-block" /> Mốc 100%
@@ -606,18 +606,18 @@ function YearSummary({ year, sheets, lockedMonths, grades, filters, matches, nam
                 <AreaChart data={monthAverages} margin={{ top: 15, right: 15, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="kpiYearAvgGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
                     </linearGradient>
                     <linearGradient id="kpiYearPassGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
-                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#CBD5E1' }} tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis domain={[0, 130]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748B' }} />
-                  <ReferenceLine y={100} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Chỉ tiêu 100%', fill: '#EF4444', fontSize: 10, position: 'right' }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#cbd5e1' }} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis domain={[0, 130]} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
+                  <ReferenceLine y={100} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Chỉ tiêu 100%', fill: '#ef4444', fontSize: 10, position: 'right' }} />
                   <Tooltip
                     contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderRadius: '0px', fontSize: '12px' }}
                     formatter={(val: any, name: any, item: any) => {
@@ -630,8 +630,8 @@ function YearSummary({ year, sheets, lockedMonths, grades, filters, matches, nam
                     }}
                     labelFormatter={(label) => `Tháng ${label}`}
                   />
-                  <Area type="monotone" dataKey="avg" name="% KPI bình quân" stroke="#4F46E5" strokeWidth={2.5} fill="url(#kpiYearAvgGrad)" />
-                  <Area type="monotone" dataKey="passRate" name="Tỷ lệ Khá - Giỏi" stroke="#10B981" strokeWidth={2} fill="url(#kpiYearPassGrad)" />
+                  <Area type="monotone" dataKey="avg" name="% KPI bình quân" stroke="#3b82f6" strokeWidth={2.5} fill="url(#kpiYearAvgGrad)" />
+                  <Area type="monotone" dataKey="passRate" name="Tỷ lệ Khá - Giỏi" stroke="#10b981" strokeWidth={2} fill="url(#kpiYearPassGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -645,8 +645,8 @@ function YearSummary({ year, sheets, lockedMonths, grades, filters, matches, nam
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] whitespace-nowrap text-sm tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
             <thead>
-              <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
-                <th className="sticky left-0 top-0 z-20 bg-[#fdf2f4] dark:bg-[#201114] border-r-2 border-[#eed5d8] dark:border-[#4a1c22] px-4 py-3 text-left font-black text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76] min-w-[190px]"><div className="min-w-[190px] line-clamp-3">Nhân sự</div></th>
+              <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
+                <th className="sticky left-0 top-0 z-20 bg-[#f6f8fb] dark:bg-[#1e293b] border-r-2 border-[#eed5d8] dark:border-[#4a1c22] px-4 py-3 text-left font-black text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd] min-w-[190px]"><div className="min-w-[190px] line-clamp-3">Nhân sự</div></th>
                 {Array.from({ length: 12 }, (_, i) => <th key={i} className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2 py-3 text-center min-w-[50px]"><div className="min-w-[45px] text-center line-clamp-1">T{i + 1}</div></th>)}
                 {[1, 2, 3, 4].map((q) => <th key={q} className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2 py-3 text-center min-w-[50px]"><div className="min-w-[45px] text-center line-clamp-1">Q{q}</div></th>)}
                 <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-center min-w-[85px]"><div className="min-w-[85px] text-center line-clamp-3">Năm</div></th>
@@ -752,24 +752,24 @@ function Reward({ year, sheets, lockedMonths, grades, filters, matches, nameOf, 
     void load();
   };
 
-  const cell = 'h-8 w-full rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-center text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20';
+  const cell = 'h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-center text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20';
 
   return (
-    <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+    <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
       {filters}
       {canApprove && (
         <CardContent className="space-y-2 border-b-2 border-slate-300 dark:border-slate-700 py-3">
           <p className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">Khung theo xếp loại</p>
           <div className="flex flex-wrap items-end gap-2">
             {grades.map((grade) => (
-              <div key={grade.code} className="flex items-center gap-1 border border-slate-300 dark:border-slate-700 rounded-none px-2 py-1 bg-white dark:bg-slate-800">
+              <div key={grade.code} className="flex items-center gap-1 border border-grid  px-2 py-1 bg-white dark:bg-slate-800">
                 <span className={`w-7 text-xs font-bold ${GRADE_TONE[grade.code] ?? ''}`}>{grade.code}</span>
                 <input placeholder="Thưởng" aria-label={`Thưởng loại ${grade.code}`} value={frame[grade.code]?.bonus ?? ''}
                   onChange={(event) => setFrame((current) => ({ ...current, [grade.code]: { raise: current[grade.code]?.raise ?? '', bonus: event.target.value.replace(/[^\d.,]/g, '') } }))}
-                  className="h-8 w-28 rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
+                  className="h-8 w-28 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
                 <input placeholder="% tăng" aria-label={`Tăng lương loại ${grade.code}`} value={frame[grade.code]?.raise ?? ''}
                   onChange={(event) => setFrame((current) => ({ ...current, [grade.code]: { bonus: current[grade.code]?.bonus ?? '', raise: event.target.value.replace(/[^\d.,]/g, '') } }))}
-                  className="h-8 w-16 rounded-none border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
+                  className="h-8 w-16 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={applyFrame}>Áp khung</Button>
@@ -782,7 +782,7 @@ function Reward({ year, sheets, lockedMonths, grades, filters, matches, nameOf, 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] whitespace-nowrap text-sm tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
             <thead>
-              <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+              <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
                 <th className="px-4 py-3 text-left min-w-[170px]"><div className="min-w-[170px] line-clamp-3">Nhân sự</div></th>
                 <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-center min-w-[90px]"><div className="min-w-[90px] text-center line-clamp-3">KPI năm</div></th>
                 <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-3 text-center min-w-[75px]"><div className="min-w-[75px] text-center line-clamp-3">Loại</div></th>
@@ -829,7 +829,7 @@ function Reward({ year, sheets, lockedMonths, grades, filters, matches, nameOf, 
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
             Chi thưởng vào lương tháng
             <input type="month" value={payout} onChange={(event) => setPayout(event.target.value)}
-              className="h-9 rounded-none border border-slate-300 px-2 text-sm outline-none focus:border-indigo-500" />
+              className="h-9 rounded-md border border-slate-300 px-2 text-sm outline-none focus:border-indigo-500" />
           </label>
           <Button size="sm" variant="outline" onClick={() => void submit(false)} disabled={busy}><Save className="h-3.5 w-3.5" /> Lưu đề xuất</Button>
           <Button size="sm" variant="success" onClick={() => void submit(true)} disabled={busy}><CheckCircle2 className="h-3.5 w-3.5" /> Phê duyệt</Button>

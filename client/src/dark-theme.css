@@ -708,35 +708,35 @@ html:where(.dark) .border-blue-300:where(:not([class*="dark:border-"]):not([clas
 html:where(.dark) .from-blue-50:where(:not([class*="dark:from-"]):not([class*="dark:!from-"])) { --tw-gradient-from: rgb(59 130 246 / 0.14) }
 html:where(.dark) .to-blue-50:where(:not([class*="dark:to-"]):not([class*="dark:!to-"])) { --tw-gradient-to: rgb(59 130 246 / 0.14) }
 html:where(.dark) .via-blue-50:where(:not([class*="dark:via-"]):not([class*="dark:!via-"])) { --tw-gradient-via: rgb(59 130 246 / 0.14) }
-html:where(.dark) .bg-indigo-50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.14) }
-html:where(.dark) .bg-indigo-50\/40:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.1) }
-html:where(.dark) .bg-indigo-50\/50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.1) }
-html:where(.dark) .bg-indigo-50\/60:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.1) }
-html:where(.dark) .bg-indigo-50\/70:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.1) }
-html:where(.dark) .bg-indigo-50\/80:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.1) }
-html:where(.dark) .hover\:bg-indigo-50:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(210 61 75 / 0.22000000000000003) }
-html:where(.dark) .bg-indigo-100:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.2) }
-html:where(.dark) .hover\:bg-indigo-100:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(210 61 75 / 0.28) }
-html:where(.dark) .bg-indigo-200:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(210 61 75 / 0.28) }
-html:where(.dark) .hover\:bg-indigo-200:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(210 61 75 / 0.36000000000000004) }
-html:where(.dark) .text-indigo-400:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #e66a76 }
-html:where(.dark) .hover\:text-indigo-400:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #e66a76 }
-html:where(.dark) .text-indigo-500:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #e66a76 }
-html:where(.dark) .hover\:text-indigo-500:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #e66a76 }
-html:where(.dark) .text-indigo-600:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #e66a76 }
-html:where(.dark) .hover\:text-indigo-600:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #e66a76 }
-html:where(.dark) .text-indigo-700:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #f39aa1 }
-html:where(.dark) .hover\:text-indigo-700:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #f39aa1 }
-html:where(.dark) .text-indigo-800:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #f39aa1 }
-html:where(.dark) .hover\:text-indigo-800:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #f39aa1 }
-html:where(.dark) .text-indigo-900:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #fac5c9 }
-html:where(.dark) .hover\:text-indigo-900:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #fac5c9 }
-html:where(.dark) .border-indigo-100:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(210 61 75 / 0.28) }
-html:where(.dark) .border-indigo-200:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(210 61 75 / 0.38) }
-html:where(.dark) .border-indigo-300:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(210 61 75 / 0.5) }
-html:where(.dark) .from-indigo-50:where(:not([class*="dark:from-"]):not([class*="dark:!from-"])) { --tw-gradient-from: rgb(210 61 75 / 0.14) }
-html:where(.dark) .to-indigo-50:where(:not([class*="dark:to-"]):not([class*="dark:!to-"])) { --tw-gradient-to: rgb(210 61 75 / 0.14) }
-html:where(.dark) .via-indigo-50:where(:not([class*="dark:via-"]):not([class*="dark:!via-"])) { --tw-gradient-via: rgb(210 61 75 / 0.14) }
+html:where(.dark) .bg-indigo-50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.14) }
+html:where(.dark) .bg-indigo-50\/40:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.1) }
+html:where(.dark) .bg-indigo-50\/50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.1) }
+html:where(.dark) .bg-indigo-50\/60:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.1) }
+html:where(.dark) .bg-indigo-50\/70:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.1) }
+html:where(.dark) .bg-indigo-50\/80:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.1) }
+html:where(.dark) .hover\:bg-indigo-50:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(59 130 246 / 0.22000000000000003) }
+html:where(.dark) .bg-indigo-100:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.2) }
+html:where(.dark) .hover\:bg-indigo-100:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(59 130 246 / 0.28) }
+html:where(.dark) .bg-indigo-200:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(59 130 246 / 0.28) }
+html:where(.dark) .hover\:bg-indigo-200:hover:where(:not([class*="dark:hover:bg-"]):not([class*="dark:!hover:bg-"])) { background-color: rgb(59 130 246 / 0.36000000000000004) }
+html:where(.dark) .text-indigo-400:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #60a5fa }
+html:where(.dark) .hover\:text-indigo-400:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #60a5fa }
+html:where(.dark) .text-indigo-500:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #60a5fa }
+html:where(.dark) .hover\:text-indigo-500:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #60a5fa }
+html:where(.dark) .text-indigo-600:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #60a5fa }
+html:where(.dark) .hover\:text-indigo-600:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #60a5fa }
+html:where(.dark) .text-indigo-700:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #93c5fd }
+html:where(.dark) .hover\:text-indigo-700:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #93c5fd }
+html:where(.dark) .text-indigo-800:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #93c5fd }
+html:where(.dark) .hover\:text-indigo-800:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #93c5fd }
+html:where(.dark) .text-indigo-900:where(:not([class*="dark:text-"]):not([class*="dark:!text-"])) { color: #bfdbfe }
+html:where(.dark) .hover\:text-indigo-900:hover:where(:not([class*="dark:hover:text-"]):not([class*="dark:!hover:text-"])) { color: #bfdbfe }
+html:where(.dark) .border-indigo-100:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(59 130 246 / 0.28) }
+html:where(.dark) .border-indigo-200:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(59 130 246 / 0.38) }
+html:where(.dark) .border-indigo-300:where(:not([class*="dark:border-"]):not([class*="dark:!border-"])) { border-color: rgb(59 130 246 / 0.5) }
+html:where(.dark) .from-indigo-50:where(:not([class*="dark:from-"]):not([class*="dark:!from-"])) { --tw-gradient-from: rgb(59 130 246 / 0.14) }
+html:where(.dark) .to-indigo-50:where(:not([class*="dark:to-"]):not([class*="dark:!to-"])) { --tw-gradient-to: rgb(59 130 246 / 0.14) }
+html:where(.dark) .via-indigo-50:where(:not([class*="dark:via-"]):not([class*="dark:!via-"])) { --tw-gradient-via: rgb(59 130 246 / 0.14) }
 html:where(.dark) .bg-violet-50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(139 92 246 / 0.14) }
 html:where(.dark) .bg-violet-50\/40:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(139 92 246 / 0.1) }
 html:where(.dark) .bg-violet-50\/50:where(:not([class*="dark:bg-"]):not([class*="dark:!bg-"])) { background-color: rgb(139 92 246 / 0.1) }

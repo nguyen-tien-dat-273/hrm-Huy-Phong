@@ -88,7 +88,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
     if (query.trim()) {
       const keyword = stripTone(query);
       return data.profiles.filter((person) => stripTone(person.name).includes(keyword)
-        || stripTone(person.employee_code ?? '').includes(keyword));
+        || stripTone(person.id_number ?? '').includes(keyword));
     }
     if (unitId === NO_UNIT) return data.profiles.filter((person) => !person.unit_id || !activeUnitIds.has(person.unit_id));
     if (!unitId) return [];
@@ -133,7 +133,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
                   value={query}
                   onChange={(event) => { setQuery(event.target.value); setPersonId(null); }}
                   placeholder="Tìm nhân viên theo tên / mã..."
-                  className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+                  className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
                 />
               </div>
             </div>
@@ -163,7 +163,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
 
         <div className="min-w-0 space-y-4">
           {tab === 'payslip' ? (
-            <Card className="!rounded-none">
+            <Card className="">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-slate-600" /> {unit?.name ?? 'Chọn đơn vị'}
@@ -199,7 +199,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
               onOpenInputs={() => navigate(`/admin/payroll?month=${monthStart.slice(0, 7)}&user=${person.id}`)}
             />
           ) : (
-            <Card className="!rounded-none">
+            <Card className="">
               <CardHeader className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <CardTitle className="flex items-center gap-2">
@@ -221,14 +221,14 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
               </CardHeader>
               <CardContent className="space-y-3">
                 {people.length === 0 ? (
-                  <p className="rounded-none border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
+                  <p className="rounded border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
                     {searching ? 'Không có nhân viên nào khớp.' : 'Đơn vị này chưa có nhân sự.'}
                   </p>
                 ) : (
-                  <div className="overflow-x-auto rounded-none border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+                  <div className="overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
                     <table className="w-full min-w-[420px] text-xs border-collapse">
                       <thead>
-                        <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                        <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                           <th className="py-1.5 px-2.5">Nhân viên</th>
                           <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] py-1.5 px-2">Số dòng</th>
                           <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] py-1.5 px-2">Tình trạng</th>
@@ -244,7 +244,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
                               <td className="py-1.5 px-2.5">
                                 <div className="min-w-0">
                                   <p className="truncate font-bold text-xs text-slate-900 dark:text-slate-100">{row.name}</p>
-                                  <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{row.employee_code ?? '—'} · {row.department || '—'}</p>
+                                  <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{row.id_number ?? '—'} · {row.department || '—'}</p>
                                 </div>
                               </td>
                               <td className="border-l border-slate-300 dark:border-slate-700 py-1.5 px-2 text-xs font-semibold text-slate-700 dark:text-slate-300">

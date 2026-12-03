@@ -90,8 +90,8 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
 
   const DocIcon = isContracts ? FileSignature : FileText;
 
-  return <section className="rounded-none border border-slate-200 bg-slate-50/60 p-4">
-    {!isContracts && <div className="mb-4 rounded-none border border-amber-200 bg-amber-50/70 p-4">
+  return <section className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+    {!isContracts && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/70 p-4">
       <h4 className="font-bold text-slate-900">Hồ sơ nhận việc</h4>
       <ol className="mt-3 grid gap-2 sm:grid-cols-2">
         {REQUIRED_ONBOARDING_DOCUMENTS.map((item, index) => (
@@ -108,9 +108,9 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
       </div>
       {canManage && <Button size="sm" onClick={() => { setForm(emptyForm); setOpen(true); }}><Plus className="h-4 w-4" />{isContracts ? 'Thêm hợp đồng' : 'Thêm giấy tờ'}</Button>}
     </div>
-    {error ? <p className="mt-3 rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Kho hồ sơ chưa sẵn sàng: {error}</p>
-      : documents.length === 0 ? <div className="mt-3 rounded-none border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-600"><DocIcon className="mx-auto mb-2 h-6 w-6 text-slate-600" />{isContracts ? 'Chưa có hợp đồng nào.' : 'Chưa có giấy tờ nào.'}</div>
-      : <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-none border border-slate-200 bg-white">{documents.map((doc) => {
+    {error ? <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Kho hồ sơ chưa sẵn sàng: {error}</p>
+      : documents.length === 0 ? <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-600"><DocIcon className="mx-auto mb-2 h-6 w-6 text-slate-600" />{isContracts ? 'Chưa có hợp đồng nào.' : 'Chưa có giấy tờ nào.'}</div>
+      : <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">{documents.map((doc) => {
         const status = isContracts ? contractStatus(doc) : null;
         return <div key={doc.id} className="flex items-center gap-3 p-3">
           <DocIcon className="h-5 w-5 shrink-0 text-indigo-500" />

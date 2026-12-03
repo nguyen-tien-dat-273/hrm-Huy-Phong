@@ -2,10 +2,16 @@
 
 Áp dụng cho mọi thay đổi trong `client/src`. Kiểm đủ các luật dưới đây trước khi coi một việc sửa UI là xong.
 
-## 1. Vuông góc
-- Ô nhập, nút, bảng, thẻ, hộp thoại, dropdown, tab: **vuông hẳn** (`rounded-none`).
-- `rounded-full` chỉ dùng cho: ảnh đại diện, nhãn/badge trạng thái, chấm tròn, công tắc bật/tắt.
-- Cấm `rounded`, `rounded-sm/md/lg/xl/2xl/3xl`.
+## 1. Bo góc theo thang cố định
+Mỗi loại phần tử chỉ một mức bo (theo thang của Atlassian):
+- `rounded` (4px): phần tử nhỏ — nhãn chữ, ô nhập nhỏ trong bảng, nút cỡ `xs`.
+- `rounded-md` (6px): nút, ô nhập, ô chọn, dải lọc, ô icon, ảnh.
+- `rounded-lg` (8px): thẻ, khung bảng, menu thả, popover, thông báo.
+- `rounded-xl` (12px): hộp thoại (trên điện thoại chỉ bo hai góc trên).
+- `rounded-full`: ảnh đại diện, nhãn/badge trạng thái, chấm tròn, công tắc bật/tắt.
+- Không bo: ô trong bảng, ô lưới lịch (khung ngoài đã bo và cắt góc). Tab gạch chân chỉ bo hai góc trên (`rounded-t-md`).
+- Phần tử lồng trong khung có đệm: góc trong = góc ngoài − khoảng đệm (không lớn hơn khung).
+- Cấm `rounded-sm`, `rounded-2xl`, `rounded-3xl` và mọi mức ngoài thang trên.
 
 ## 2. Dropdown có ô tìm kiếm
 - Mọi danh sách chọn dùng `components/ui/Dropdown.tsx` (tự hiện ô tìm khi > 7 lựa chọn, gõ không dấu được).

@@ -147,7 +147,7 @@ export function PublicOnboardingPage() {
         </div>
 
         {error && (
-          <p className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
+          <p className="flex items-start gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
             <TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
             {error}
           </p>
@@ -176,7 +176,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10">
-      <div className="relative mx-auto max-w-2xl rounded-none border border-slate-200 bg-white px-6 shadow-sm">
+      <div className="relative mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white px-6 shadow-sm">
         {children}
       </div>
     </div>

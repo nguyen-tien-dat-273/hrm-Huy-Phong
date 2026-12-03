@@ -109,9 +109,9 @@ export function StaffPayroll() {
       {loading ? (
         <PayslipSkeleton />
       ) : payslip ? (
-        <PayslipView payslip={payslip} lines={breakdown} paperLines={paperLines} layout={layout ? fromStoredLayout(layout) : null} monthLabel={monthLabel} employeeName={profile?.name ?? payslip.employee_name} />
+        <PayslipView payslip={payslip} lines={breakdown} paperLines={paperLines} layout={layout ? fromStoredLayout(layout) : null} monthLabel={monthLabel} employeeName={profile?.name ?? payslip.employee_name} idNumber={profile?.id_number} />
       ) : status?.published ? (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="py-12 text-center">
             <LockKeyhole className="mx-auto h-11 w-11 text-emerald-500" />
             <h2 className="mt-3 font-display text-lg font-bold text-slate-800">Phiếu lương {monthLabel}</h2>
@@ -125,7 +125,7 @@ export function StaffPayroll() {
           </CardContent>
         </Card>
       ) : (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="py-12 text-center">
             {status?.inProgress
               ? <Hourglass className="mx-auto h-11 w-11 text-amber-600" />
@@ -161,31 +161,31 @@ export function StaffPayroll() {
   );
 }
 
-function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeName }: {
+function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeName, idNumber }: {
   payslip: Payslip; lines: BreakdownLine[]; paperLines: DocumentLine[]; layout: ResolvedPayslipLayout | null;
-  monthLabel: string; employeeName: string;
+  monthLabel: string; employeeName: string; idNumber?: string | null;
 }) {
   return (
     <>
       {/* Đầu phiếu chỉ hiện khi in (UI_08) — trên màn đã có tiêu đề trang. */}
       <div className="hidden print:block">
         <h2 className="text-xl font-bold">PHIẾU LƯƠNG THÁNG {monthLabel}</h2>
-        <p className="text-sm">Nhân viên: {employeeName}{payslip.employee_code ? ` · Mã NV: ${payslip.employee_code}` : ''}{payslip.department ? ` · ${payslip.department}` : ''}</p>
+        <p className="text-sm">Nhân viên: {employeeName}{idNumber ? ` · Số CCCD: ${idNumber}` : ''}{payslip.department ? ` · ${payslip.department}` : ''}</p>
       </div>
 
-      <Card className="!rounded-none overflow-hidden border-emerald-200 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg shadow-emerald-900/10 print:border-slate-300 print:bg-none print:text-slate-900 print:shadow-none">
+      <Card className=" overflow-hidden border-indigo-800 bg-indigo-700 text-white shadow-md shadow-indigo-950/10 print:border-slate-300 print:bg-none print:text-slate-900 print:shadow-none">
         <CardContent className="relative py-7">
           <CircleDollarSign className="absolute -right-6 -top-8 h-36 w-36 text-white/10 print:hidden" />
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="text-sm font-medium text-emerald-100 print:text-slate-600">Thực nhận tháng {monthLabel}</p>
+              <p className="text-sm font-medium text-indigo-100 print:text-slate-600">Thực nhận tháng {monthLabel}</p>
               <p className="mt-2 font-display text-4xl font-extrabold tracking-tight">{formatVND(Number(payslip.net_pay))}</p>
             </div>
-            <div className="rounded-none border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-sm print:border-slate-300">
-              <p className="text-xs text-emerald-100 print:text-slate-600">Ngày hưởng lương</p>
+            <div className="rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-sm print:border-slate-300">
+              <p className="text-xs text-indigo-100 print:text-slate-600">Ngày hưởng lương</p>
               <p className="mt-1 text-2xl font-extrabold">
                 {Number(payslip.paid_days)}
-                <span className="ml-1 text-sm font-medium text-emerald-100 print:text-slate-600">/{Number(payslip.standard_days)} ngày</span>
+                <span className="ml-1 text-sm font-medium text-indigo-100 print:text-slate-600">/{Number(payslip.standard_days)} ngày</span>
               </p>
             </div>
           </div>
@@ -198,10 +198,10 @@ function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeN
         <Metric icon={<Clock3 className="h-5 w-5" />} label="Giờ làm ghi nhận" value={`${Number(payslip.work_hours)} giờ`} tone="violet" />
       </div>
 
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           <div className="flex items-center gap-3 border-b-2 border-slate-300 dark:border-slate-700 px-5 py-4 sm:px-6 bg-slate-50 dark:bg-slate-800/50">
-            <span className="flex h-10 w-10 items-center justify-center rounded-none bg-emerald-50 text-emerald-600 print:hidden">
+            <span className="flex h-10 w-10 items-center justify-center rounded bg-emerald-50 text-emerald-600 print:hidden">
               <ReceiptText className="h-5 w-5" />
             </span>
             <div>
@@ -219,7 +219,7 @@ function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeN
                 lines: paperLines,
                 monthLabel,
                 employeeName,
-                employeeCode: payslip.employee_code,
+                idNumber,
                 unitName: payslip.department,
                 standardDays: Number(payslip.standard_days),
                 layout,
@@ -239,11 +239,11 @@ function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeN
 }
 
 function Metric({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: 'blue' | 'emerald' | 'violet' }) {
-  const tones = { blue: 'bg-blue-50 text-blue-600', emerald: 'bg-emerald-50 text-emerald-600', violet: 'bg-violet-50 text-violet-600' };
+  const tones = { blue: 'bg-sky-50 text-sky-700', emerald: 'bg-emerald-50 text-emerald-700', violet: 'bg-violet-50 text-violet-700' };
   return (
-    <Card className="!rounded-none border-2 border-slate-300 dark:border-slate-700 shadow-sm">
+    <Card className=" border-2 border-slate-300 dark:border-slate-700 shadow-sm">
       <CardContent className="flex items-center gap-3 py-5">
-        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none ${tones[tone]} print:hidden`}>{icon}</span>
+        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded ${tones[tone]} print:hidden`}>{icon}</span>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</p>
           <p className="mt-1 truncate text-lg font-black tabular-nums text-slate-900 dark:text-slate-100">{value}</p>

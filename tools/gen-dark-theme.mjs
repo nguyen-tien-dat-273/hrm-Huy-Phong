@@ -76,7 +76,7 @@ const hue = {
   cyan: ['#a5f3fc', '#67e8f9', '#22d3ee', '#06b6d4'],
   sky: ['#bae6fd', '#7dd3fc', '#38bdf8', '#0ea5e9'],
   blue: ['#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6'],
-  indigo: ['#fac5c9', '#f39aa1', '#e66a76', '#d23d4b'], // indigo = đỏ thương hiệu
+  indigo: ['#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6'], // indigo = màu chính (xanh đá)
   violet: ['#ddd6fe', '#c4b5fd', '#a78bfa', '#8b5cf6'],
   purple: ['#e9d5ff', '#d8b4fe', '#c084fc', '#a855f7'],
   fuchsia: ['#f5d0fe', '#f0abfc', '#e879f9', '#d946ef'],

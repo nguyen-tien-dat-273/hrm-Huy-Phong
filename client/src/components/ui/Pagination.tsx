@@ -41,7 +41,7 @@ export function Pagination({ page, total, size = PAGE_SIZE_LIST, noun = 'dòng',
   if (total <= size) return null;
   const from = (page - 1) * size + 1;
   const to = Math.min(page * size, total);
-  const step = 'inline-flex min-h-9 items-center gap-1 rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 text-sm font-semibold text-slate-800 dark:text-slate-200 transition hover:bg-slate-100 dark:hover:bg-slate-700 disabled:pointer-events-none disabled:opacity-40';
+  const step = 'inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 text-sm font-semibold text-slate-800 dark:text-slate-200 transition hover:bg-slate-100 dark:hover:bg-slate-700 disabled:pointer-events-none disabled:opacity-40';
   return (
     <nav className={`flex flex-wrap items-center justify-between gap-2 pt-3 no-print ${className}`} aria-label={`Phân trang ${noun}`}>
       <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{from}–{to} / {total} {noun}</span>

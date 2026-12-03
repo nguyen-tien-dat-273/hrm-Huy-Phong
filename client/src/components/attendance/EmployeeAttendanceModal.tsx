@@ -113,15 +113,15 @@ export function EmployeeAttendanceModal({
     <Modal open={open} onClose={onClose} title="Chi tiết công cá nhân" size="2xl" square>
       <div className="space-y-4">
         {/* Header Hồ sơ nhân sự - vuông vức */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#FCFAF8] p-3.5 dark:border-slate-800 dark:bg-slate-900/60 rounded-none">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#FCFAF8] p-3.5 dark:border-slate-800 dark:bg-slate-900/60 rounded-lg">
           <div className="flex items-center gap-3">
             <Avatar name={profile.name} url={profile.avatar_url} size="md" />
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{profile.name}</h3>
-                {profile.employee_code && (
-                  <span className="border border-slate-200 bg-white px-1.5 py-0.2 font-mono text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded-none">
-                    {profile.employee_code}
+                {profile.id_number && (
+                  <span className="border border-slate-200 bg-white px-1.5 py-0.2 font-mono text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded">
+                    {profile.id_number}
                   </span>
                 )}
               </div>
@@ -141,7 +141,7 @@ export function EmployeeAttendanceModal({
 
         {/* Thẻ số liệu tổng hợp trong tháng - vuông vức */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <CalendarDays className="h-3.5 w-3.5 text-indigo-600" />
               <span>Ngày công</span>
@@ -155,7 +155,7 @@ export function EmployeeAttendanceModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <Clock className="h-3.5 w-3.5 text-slate-600" />
               <span>Tổng giờ</span>
@@ -169,7 +169,7 @@ export function EmployeeAttendanceModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
               <span>Đi muộn</span>
@@ -185,7 +185,7 @@ export function EmployeeAttendanceModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <Flame className="h-3.5 w-3.5 text-orange-600" />
               <span>Giờ OT</span>
@@ -201,7 +201,7 @@ export function EmployeeAttendanceModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <Briefcase className="h-3.5 w-3.5 text-violet-600" />
               <span>Nghỉ phép</span>
@@ -215,7 +215,7 @@ export function EmployeeAttendanceModal({
             </div>
           </div>
 
-          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none">
+          <div className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
               <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
               <span>Đúng giờ</span>
@@ -232,13 +232,13 @@ export function EmployeeAttendanceModal({
         </div>
 
         {/* Lịch chi tiết từng ngày trong tháng */}
-        <div className="border-2 border-slate-400 dark:border-slate-600 rounded-none overflow-hidden shadow-sm">
-          <div className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+        <div className="border-2 border-slate-400 dark:border-slate-600 rounded-lg overflow-hidden shadow-sm">
+          <div className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
             Chi tiết ngày làm việc ({month.slice(5, 7)}/{month.slice(0, 4)})
           </div>
           <div className="max-h-[360px] overflow-y-auto">
             <table className="w-full text-left text-sm border-collapse">
-              <thead className="sticky top-0 z-10 border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+              <thead className="sticky top-0 z-10 border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                 <tr>
                   <th className="px-3.5 py-2.5">Ngày</th>
                   <th className="px-3 py-2.5">Thứ</th>

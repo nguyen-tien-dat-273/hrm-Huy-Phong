@@ -125,7 +125,7 @@ export function StaffProcesses() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Tìm theo tên, mã hoặc nội dung tóm tắt..."
-            className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+            className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
           />
         </div>
       </CardContent></Card>
@@ -160,14 +160,14 @@ export function StaffProcesses() {
                         <span className="mt-1 block text-xs leading-relaxed text-slate-600">{doc.summary}</span>
                       )}
                     </span>
-                    <button type="button" onClick={() => setSelectedDoc(doc)} className="inline-flex h-9 items-center gap-1.5 rounded-none border border-indigo-200 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">
+                    <button type="button" onClick={() => setSelectedDoc(doc)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-indigo-200 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50">
                       <Eye className="h-3.5 w-3.5" /> Chi tiết
                     </button>
                     <button
                       type="button"
                       onClick={() => void openFile(doc)}
                       disabled={!doc.file_path}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-none border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-40"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-40"
                     >
                       <Download className="h-3.5 w-3.5" />
                       {doc.file_path ? 'Mở file' : 'Chưa có file'}
@@ -182,9 +182,9 @@ export function StaffProcesses() {
       <Modal open={!!selectedDoc} onClose={() => setSelectedDoc(null)} title={selectedDoc?.title || 'Chi tiết quy trình'}>
         {selectedDoc && <div className="space-y-4">
           <div className="flex flex-wrap gap-2"><Badge className={CATEGORY_COLOR[selectedDoc.category]}>{CATEGORY_LABEL[selectedDoc.category]}</Badge><Badge className="bg-emerald-50 text-emerald-700">Đang hiệu lực</Badge><Badge className="bg-slate-100 text-slate-600">{selectedDoc.version_label}</Badge></div>
-          <dl className="grid grid-cols-2 gap-3 rounded-none bg-slate-50 p-3 text-sm"><div><dt className="text-xs text-slate-600">Mã quy trình</dt><dd className="mt-1 font-mono font-semibold text-slate-800">{selectedDoc.code}</dd></div><div><dt className="text-xs text-slate-600">Ngày hiệu lực</dt><dd className="mt-1 font-medium text-slate-800">{formatDate(selectedDoc.effective_from)}</dd></div></dl>
+          <dl className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm"><div><dt className="text-xs text-slate-600">Mã quy trình</dt><dd className="mt-1 font-mono font-semibold text-slate-800">{selectedDoc.code}</dd></div><div><dt className="text-xs text-slate-600">Ngày hiệu lực</dt><dd className="mt-1 font-medium text-slate-800">{formatDate(selectedDoc.effective_from)}</dd></div></dl>
           <div><h3 className="text-sm font-semibold text-slate-800">Nội dung / tóm tắt</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{selectedDoc.summary || 'Chưa có phần tóm tắt. Mở tệp đính kèm để xem nội dung chi tiết.'}</p></div>
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="truncate text-xs text-slate-600">{selectedDoc.file_name || 'Chưa đính kèm tài liệu'}</span><button type="button" disabled={!selectedDoc.file_path} onClick={() => void openFile(selectedDoc)} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-none bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-40"><Download className="h-4 w-4" />Mở tài liệu</button></div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="truncate text-xs text-slate-600">{selectedDoc.file_name || 'Chưa đính kèm tài liệu'}</span><button type="button" disabled={!selectedDoc.file_path} onClick={() => void openFile(selectedDoc)} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-40"><Download className="h-4 w-4" />Mở tài liệu</button></div>
         </div>}
       </Modal>
     </div>

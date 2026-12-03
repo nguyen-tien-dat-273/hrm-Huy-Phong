@@ -9,7 +9,7 @@ interface CardProps {
 export function Card({ children, className = '', hover = false }: CardProps) {
   return (
     <div
-      className={`bg-white/95 dark:bg-slate-900/80 rounded-none border border-slate-300 dark:border-slate-700 shadow-card ${hover ? 'card-lift' : ''} ${className}`}
+      className={`bg-white dark:bg-slate-900/80 rounded-lg border border-slate-200 dark:border-slate-700 shadow-card ${hover ? 'card-lift' : ''} ${className}`}
     >
       {children}
     </div>

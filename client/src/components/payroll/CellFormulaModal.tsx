@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Save } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { FilterChips } from '@/components/ui/FilterChips';
 import { FormulaInput } from '@/components/payroll/formula/FormulaInput';
 import { parseAmountText, formulaScopeOf } from '@/components/payroll/schemeWorkbench';
 import { buildFormulaEntries } from '@/lib/formulaEntries';
@@ -158,6 +159,13 @@ export function CellFormulaModal({
   const currentValue = line?.amount ?? 0;
   const currentDetail = line?.detail || '';
 
+  // Đổi kiểu: ô nhập không mang công thức sang ô số tiền (và ngược lại).
+  const switchKind = (next: 'FORMULA' | 'VALUE') => {
+    if (next === kind) return;
+    setKind(next);
+    setFormulaText(next === 'VALUE' ? String(Math.round(currentValue)) : personalItem?.formula ?? mRow?.formula ?? '');
+  };
+
   const handleSave = async () => {
     if (!canManage) {
       toast('Bạn không có quyền chỉnh sửa cơ chế lương.', 'warning');
@@ -232,68 +240,29 @@ export function CellFormulaModal({
       square
     >
       <div className="space-y-4">
-        {/* Thông tin giá trị hiện tại & nguồn */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-4 py-3">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Giá trị tính ra:</span>{' '}
-            <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              {formatFormulaNumber(currentValue)} <span className="text-xs font-normal text-slate-600 dark:text-slate-400">đ</span>
-            </span>
-          </div>
-
-        </div>
-
-        {currentDetail && (
-          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
-            <span className="font-semibold text-slate-600 dark:text-slate-400">Diễn giải phép tính: </span>
-            <code className="text-indigo-700 dark:text-indigo-400 font-mono font-medium">{currentDetail}</code>
-          </div>
-        )}
-
-        {/* Phần chỉnh sửa / hiển thị công thức / số tiền */}
-        <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              {readOnly ? 'Cách tính đang áp dụng' : 'Chỉnh sửa cách tính'}
+        {/* Phạm vi của thay đổi + kiểu nhập. Kết quả tính chỉ hiện một chỗ, ngay dưới công thức. */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+              {readOnly ? `Cơ chế tháng ${monthLabel}` : `Cơ chế riêng · áp dụng từ ${monthLabel} trở đi`}
             </span>
             {!readOnly && (
-              <div className="flex rounded-none border border-slate-300 dark:border-slate-700 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setKind('FORMULA')}
-                  className={`px-3 py-1 font-semibold transition ${
-                    kind === 'FORMULA' ? 'bg-indigo-600 text-white rounded-none' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Công thức
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setKind('VALUE')}
-                  className={`px-3 py-1 font-semibold transition ${
-                    kind === 'VALUE' ? 'bg-indigo-600 text-white rounded-none' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Số tiền cố định (VND)
-                </button>
-              </div>
+              <FilterChips
+                label="Kiểu cách tính"
+                items={[{ key: 'FORMULA', label: 'Công thức' }, { key: 'VALUE', label: 'Số tiền cố định' }]}
+                value={kind}
+                onChange={switchKind}
+              />
             )}
           </div>
 
           {readOnly ? (
-            <div className="space-y-2">
-              <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 font-mono text-sm text-slate-800 dark:text-slate-200">
-                {kind === 'FORMULA' ? (
-                  formulaText ? formulaText : '—'
-                ) : (
-                  <span>
-                    {parseAmountText(formulaText) != null
-                      ? `${formatVND(parseAmountText(formulaText) ?? 0)} (${formulaText})`
-                      : formulaText || '—'}
-                  </span>
-                )}
-              </div>
-            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border border-slate-300 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+              <dt className="font-semibold text-slate-600 dark:text-slate-400">Cách tính</dt>
+              <dd className="font-mono text-slate-900 dark:text-slate-100">{currentDetail || formulaText || '—'}</dd>
+              <dt className="font-semibold text-slate-600 dark:text-slate-400">Kết quả</dt>
+              <dd className="font-bold tabular-nums text-slate-900 dark:text-slate-100">{formatVND(currentValue)}</dd>
+            </dl>
           ) : kind === 'FORMULA' ? (
             <div className="space-y-2">
               <FormulaInput
@@ -328,12 +297,6 @@ export function CellFormulaModal({
           )}
         </div>
 
-        {readOnly && (
-          <p className="rounded-none border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-            Kỳ lương đã khoá / phát hành — chỉ xem công thức và diễn giải, không thể chỉnh sửa cơ chế.
-          </p>
-        )}
-
         {/* Footer actions */}
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800 pt-3">
           <div className="flex items-center gap-2">
@@ -342,7 +305,7 @@ export function CellFormulaModal({
             </Button>
             {!readOnly && (
               <Button type="button" onClick={() => void handleSave()} disabled={saving || !formulaText.trim()}>
-                <Save className="h-4 w-4" /> {saving ? 'Đang lưu…' : 'Lưu công thức'}
+                <Save className="h-4 w-4" /> {saving ? 'Đang lưu…' : `Lưu từ ${monthLabel}`}
               </Button>
             )}
           </div>

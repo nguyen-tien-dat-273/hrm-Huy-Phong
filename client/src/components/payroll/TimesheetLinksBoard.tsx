@@ -25,7 +25,7 @@ const toNumber = (value: string) => {
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 
-const inputClass = 'h-9 w-full rounded-none border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-center text-sm font-black tabular-nums outline-none focus:border-indigo-500';
+const inputClass = 'h-9 w-full rounded-md border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-center text-sm font-black tabular-nums outline-none focus:border-indigo-500';
 
 export function TimesheetLinksBoard({ data, canManage, onChanged }: { data: PayrollWorkspace; canManage: boolean; onChanged: () => void }) {
   const { toast } = useToast();
@@ -126,25 +126,25 @@ export function TimesheetLinksBoard({ data, canManage, onChanged }: { data: Payr
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
         <CardContent className="space-y-3 py-4">
           <p className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
             <Link2 className="h-4 w-4 text-indigo-600" /> Điền số Bảng công vào lương
           </p>
-          <div className="border-2 border-slate-400 dark:border-slate-600 shadow-sm">
-            <div className="grid grid-cols-[1fr_1.2fr] border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
+          <div className="border border-grid shadow-sm">
+            <div className="grid grid-cols-[1fr_1.2fr] border-b border-grid bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
               <div className="px-3 py-2.5">Số của Bảng công</div>
-              <div className="border-l border-slate-300 dark:border-slate-700 px-3 py-2.5">Đầu mục lương nhận số</div>
+              <div className="border-l border-grid px-3 py-2.5">Đầu mục lương nhận số</div>
             </div>
             {TIMESHEET_LINK_SOURCES.map(({ source, label, unit, hint }) => {
               const warning = warningFor(source, links[source] ?? '');
               return (
-                <div key={source} className="grid grid-cols-[1fr_1.2fr] border-b border-slate-300 dark:border-slate-700 last:border-b-0">
+                <div key={source} className="grid grid-cols-[1fr_1.2fr] border-b border-grid last:border-b-0">
                   <div className="px-3 py-2.5" title={hint}>
                     <p className="text-sm font-black text-slate-900 dark:text-slate-100">{label}</p>
                     <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{unit}</p>
                   </div>
-                  <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5">
+                  <div className="border-l border-grid px-2 py-1.5">
                     <Dropdown compact searchable disabled={!canManage} aria-label={`Đầu mục nhận ${label}`}
                       value={links[source] ?? ''} options={options}
                       onChange={(value) => setLinks((current) => ({ ...current, [source]: value }))} />
@@ -162,7 +162,7 @@ export function TimesheetLinksBoard({ data, canManage, onChanged }: { data: Payr
         </CardContent>
       </Card>
 
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm">
         <CardContent className="space-y-4 py-4">
           <p className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100">
             <SlidersHorizontal className="h-4 w-4 text-indigo-600" /> Quy tắc tính
@@ -187,19 +187,19 @@ export function TimesheetLinksBoard({ data, canManage, onChanged }: { data: Payr
             <p className="mb-1 text-xs font-bold text-slate-700 dark:text-slate-300">
               Phạt đi muộn quá số lần <span className="font-normal text-slate-600">— từ số lần này trở lên bị phạt ngần ấy ngày công</span>
             </p>
-            <div className="border-2 border-slate-400 dark:border-slate-600 shadow-sm">
-              <div className="grid grid-cols-[1fr_1fr_2.5rem] border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-900 dark:text-slate-100">
+            <div className="border border-grid shadow-sm">
+              <div className="grid grid-cols-[1fr_1fr_2.5rem] border-b border-grid bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-900 dark:text-slate-100">
                 <div className="px-3 py-2">Từ số lần đi muộn</div>
-                <div className="border-l border-slate-300 dark:border-slate-700 px-3 py-2">Ngày công bị phạt</div>
+                <div className="border-l border-grid px-3 py-2">Ngày công bị phạt</div>
                 <div />
               </div>
               {tiers.map((row, index) => (
-                <div key={index} className="grid grid-cols-[1fr_1fr_2.5rem] border-b border-slate-300 dark:border-slate-700 last:border-b-0">
+                <div key={index} className="grid grid-cols-[1fr_1fr_2.5rem] border-b border-grid last:border-b-0">
                   <div className="p-1.5">
                     <input value={row.from} inputMode="numeric" disabled={!canManage} className={inputClass}
                       onChange={(event) => setTiers((rows) => rows.map((item, i) => (i === index ? { ...item, from: event.target.value } : item)))} />
                   </div>
-                  <div className="border-l border-slate-300 dark:border-slate-700 p-1.5">
+                  <div className="border-l border-grid p-1.5">
                     <input value={row.days} inputMode="decimal" disabled={!canManage} className={inputClass}
                       onChange={(event) => setTiers((rows) => rows.map((item, i) => (i === index ? { ...item, days: event.target.value } : item)))} />
                   </div>

@@ -26,15 +26,17 @@ import {
   type DisciplineGrade,
 } from '@/lib/attendanceReportData';
 import { AttendanceDailyReport } from '@/components/attendance/AttendanceDailyReport';
+import { LateByPersonReport } from '@/components/attendance/LateByPersonReport';
 import { EmployeeAttendanceModal } from '@/components/attendance/EmployeeAttendanceModal';
 import type { ExportOptions } from '@/lib/tableExport';
 import { Tabs } from '@/components/ui/Tabs';
 
-type TabKey = 'charts' | 'summary' | 'daily';
+type TabKey = 'charts' | 'summary' | 'late' | 'daily';
 
 const TAB_ITEMS: Array<{ key: TabKey; label: string; icon: any }> = [
   { key: 'charts', label: 'Biểu đồ & Phân tích', icon: TrendingUp },
   { key: 'summary', label: 'Bảng tổng hợp công', icon: Layers },
+  { key: 'late', label: 'Đi muộn', icon: AlertTriangle },
   { key: 'daily', label: 'Báo cáo theo ngày', icon: CalendarDays },
 ];
 
@@ -118,7 +120,7 @@ export function AdminAttendanceReports() {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchName = r.profile.name.toLowerCase().includes(q);
-        const matchCode = (r.profile.employee_code ?? '').toLowerCase().includes(q);
+        const matchCode = (r.profile.id_number ?? '').toLowerCase().includes(q);
         if (!matchName && !matchCode) return false;
       }
 
@@ -176,11 +178,10 @@ export function AdminAttendanceReports() {
       title: `BẢNG TỔNG HỢP CÔNG & KỶ LUẬT LAO ĐỘNG - THÁNG ${format(monthStart, 'MM/yyyy')}`,
       subtitle: `Công chuẩn tháng: ${data.standardDays} ngày | Tổng nhân sự: ${data.totalEmployees}`,
       columns: [
-        { header: 'Mã NV', value: (r) => r.profile.employee_code ?? '' },
+        { header: 'Số CCCD', value: (r) => r.profile.id_number ?? '' },
         { header: 'Họ và tên', value: (r) => r.profile.name },
         { header: 'Phòng ban', value: (r) => r.profile.department ?? '' },
         { header: 'Ngày công thực tế', value: (r) => r.workDays },
-        { header: 'Công chuẩn', value: (r) => r.standardDays },
         { header: 'Tỷ lệ hoàn thành (%)', value: (r) => r.completionRate },
         { header: 'Tổng giờ làm (h)', value: (r) => r.totalHours },
         { header: 'Lượt đi muộn', value: (r) => r.lateCount },
@@ -234,10 +235,10 @@ export function AdminAttendanceReports() {
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} className="h-24 w-full !rounded-none" />
+            <Skeleton key={i} className="h-24 w-full " />
           ))}
         </div>
-        <Skeleton className="h-96 w-full !rounded-none" />
+        <Skeleton className="h-96 w-full " />
       </div>
     );
   }
@@ -282,7 +283,7 @@ export function AdminAttendanceReports() {
       {activeTab !== 'daily' && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {/* Thẻ 1: Tổng ngày công */}
-          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Tổng ngày công</span>
               <CalendarDays className="h-3.5 w-3.5 text-indigo-600" />
@@ -305,7 +306,7 @@ export function AdminAttendanceReports() {
           </div>
 
           {/* Thẻ 2: Đi muộn & Về sớm */}
-          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Đi muộn & Về sớm</span>
               <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
@@ -325,7 +326,7 @@ export function AdminAttendanceReports() {
           </div>
 
           {/* Thẻ 3: Làm thêm giờ OT */}
-          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Làm thêm giờ (OT)</span>
               <Flame className="h-3.5 w-3.5 text-orange-600" />
@@ -345,7 +346,7 @@ export function AdminAttendanceReports() {
           </div>
 
           {/* Thẻ 4: Nghỉ phép & Vắng mặt */}
-          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Nghỉ phép</span>
               <Briefcase className="h-3.5 w-3.5 text-violet-600" />
@@ -365,7 +366,7 @@ export function AdminAttendanceReports() {
           </div>
 
           {/* Thẻ 5: Tỷ lệ đúng giờ */}
-          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-none shadow-2xs">
+          <div className="border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 rounded-lg shadow-2xs">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold uppercase tracking-wider text-[11px]">Tỷ lệ đúng giờ</span>
               <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -391,17 +392,17 @@ export function AdminAttendanceReports() {
       {activeTab === 'charts' && (
         <div className="space-y-4">
           {/* Biểu đồ 1: Cột cơ bản đi làm vs đi muộn theo từng ngày trong tháng - Không sóng sánh */}
-          <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+          <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
                 Có mặt và đi muộn
               </h3>
               <div className="flex items-center gap-4 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                  <span className="h-3 w-3 rounded-none inline-block" style={{ backgroundColor: '#4F46E5' }} /> Có mặt
+                  <span className="h-3 w-3 rounded inline-block" style={{ backgroundColor: '#3b82f6' }} /> Có mặt
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                  <span className="h-3 w-3 rounded-none inline-block" style={{ backgroundColor: '#F59E0B' }} /> Đi muộn
+                  <span className="h-3 w-3 rounded inline-block" style={{ backgroundColor: '#f59e0b' }} /> Đi muộn
                 </span>
               </div>
             </div>
@@ -409,18 +410,18 @@ export function AdminAttendanceReports() {
             <div className="mt-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.dailyTrend} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.6} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef1f5" opacity={0.6} />
                   <XAxis
                     dataKey="dayNum"
                     tickLine={false}
-                    axisLine={{ stroke: '#CBD5E1' }}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    axisLine={{ stroke: '#cbd5e1' }}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
                     tickFormatter={(val) => `${val}`}
                   />
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
                     allowDecimals={false}
                   />
                   <Tooltip
@@ -437,8 +438,8 @@ export function AdminAttendanceReports() {
                     ]}
                     labelFormatter={(label) => `Ngày ${label}/${data.month.slice(5, 7)}`}
                   />
-                  <Bar dataKey="checkins" name="Có mặt" fill="#4F46E5" radius={[0, 0, 0, 0]} maxBarSize={16} />
-                  <Bar dataKey="late" name="Đi muộn" fill="#F59E0B" radius={[0, 0, 0, 0]} maxBarSize={16} />
+                  <Bar dataKey="checkins" name="Có mặt" fill="#3b82f6" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                  <Bar dataKey="late" name="Đi muộn" fill="#f59e0b" radius={[3, 3, 0, 0]} maxBarSize={16} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -447,7 +448,7 @@ export function AdminAttendanceReports() {
           {/* Lưới 2 Bảng: Làm thêm giờ OT nhiều nhất & Đi muộn nhiều nhất */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* OT nhiều nhất */}
-            <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+            <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
               <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <Clock className="h-4 w-4 text-orange-600" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -478,7 +479,7 @@ export function AdminAttendanceReports() {
             </div>
 
             {/* Đi muộn nhiều nhất */}
-            <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-none p-4">
+            <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-lg p-4">
               <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
@@ -514,12 +515,13 @@ export function AdminAttendanceReports() {
       )}
 
       {/* TAB 2: BẢNG TỔNG HỢP CÔNG NHÂN SỰ */}
+      {activeTab === 'late' && <LateByPersonReport lateRecords={data.lateRecords} />}
       {activeTab === 'daily' && <AttendanceDailyReport />}
 
       {activeTab === 'summary' && (
         <div className="space-y-3">
           {/* Thanh công cụ lọc - Vuông vức, clean */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-none no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 rounded-lg no-print">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-60">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-600" />
@@ -528,7 +530,7 @@ export function AdminAttendanceReports() {
                   placeholder="Tìm theo tên hoặc mã NV…"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                  className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
 
@@ -573,10 +575,10 @@ export function AdminAttendanceReports() {
               title="Không tìm thấy nhân sự nào"
             />
           ) : (
-            <div className="border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 rounded-none overflow-hidden shadow-sm">
+            <div className="border-2 border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 rounded-lg overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                  <thead className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                     <tr>
                       <th
                         className="cursor-pointer px-2.5 py-1.5 hover:text-indigo-600 transition-colors"
@@ -661,9 +663,9 @@ export function AdminAttendanceReports() {
                                 <p className="truncate font-black text-xs text-slate-900 dark:text-slate-100">
                                   {r.profile.name}
                                 </p>
-                                {r.profile.employee_code && (
-                                  <span className="border border-slate-300 bg-slate-100 px-1 py-0 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 rounded-none">
-                                    {r.profile.employee_code}
+                                {r.profile.id_number && (
+                                  <span className="border border-slate-300 bg-slate-100 px-1 py-0 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 rounded">
+                                    {r.profile.id_number}
                                   </span>
                                 )}
                               </div>
@@ -785,7 +787,7 @@ export function AdminAttendanceReports() {
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-6 text-[11px] rounded-none px-2 shadow-2xs"
+                              className="h-6 text-[11px] rounded-md px-2 shadow-2xs"
                               onClick={() => setSelectedRollup(r)}
                             >
                               <Eye className="h-3 w-3" /> Chi tiết

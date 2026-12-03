@@ -150,29 +150,29 @@ export function PayrollDryRunModal({
   };
 
   const field = (key: string, label: string) => (
-    <Input className="!rounded-none" key={key} label={label} inputMode="decimal" value={assumed[key] ?? ''}
+    <Input className="" key={key} label={label} inputMode="decimal" value={assumed[key] ?? ''}
       onChange={(event) => setAssumed((current) => ({ ...current, [key]: event.target.value.replace(/[^\d.,]/g, '') }))} />
   );
 
   return (
     <Modal square open={open} onClose={onClose} title="Chạy thử cơ chế lương" size="xl">
       <div className="space-y-5">
-        <p className="rounded-none border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm leading-relaxed text-indigo-900">
+        <p className="rounded border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm leading-relaxed text-indigo-900">
           Chạy đúng phép tính của Bảng lương với số liệu tháng {monthStartStr.slice(5, 7)}/{monthStartStr.slice(0, 4)} của
           một nhân sự, đè bằng số liệu giả định bạn nhập.
           Không ghi gì xuống hệ thống.
         </p>
 
         {!params ? (
-          <p className="flex items-start gap-2 rounded-none bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="flex items-start gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 h-4 w-4" /> Chưa có bộ tham số lương hiệu lực cho tháng này.
           </p>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <Select className="!rounded-none" label="Nhân sự" value={personId} onChange={(event) => setPersonId(event.target.value)}>
+              <Select className="" label="Nhân sự" value={personId} onChange={(event) => setPersonId(event.target.value)}>
                 {data.profiles.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}{item.employee_code ? ` · ${item.employee_code}` : ''}</option>
+                  <option key={item.id} value={item.id}>{item.name}{item.id_number ? ` · ${item.id_number}` : ''}</option>
                 ))}
               </Select>
               <div className="flex items-end">
@@ -185,7 +185,7 @@ export function PayrollDryRunModal({
               </p>
             )}
 
-            <div className="rounded-none border border-slate-200 p-4">
+            <div className="rounded-lg border border-slate-200 p-4">
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-600">Số liệu giả định</p>
               <div className="grid gap-3 sm:grid-cols-4">
                 {field('standardDays', 'Công chuẩn của tháng')}
@@ -204,7 +204,7 @@ export function PayrollDryRunModal({
           </>
         )}
 
-        {error && <p className="rounded-none bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         {result && (
           <div className="space-y-4">
@@ -214,14 +214,14 @@ export function PayrollDryRunModal({
               <Stat label="Thực lĩnh" value={formatVND(result.computed.netPay)} strong />
             </div>
 
-            <div className="overflow-hidden rounded-none border border-slate-200">
-              <p className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+            <div className="overflow-hidden rounded-lg border border-slate-200">
+              <p className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
                 Nhật ký tính — theo đúng thứ tự tính
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-xs">
                   <thead>
-                    <tr className="border-b-2 border-[#bf1f2b] dark:border-[#e66a76] bg-[#fdf2f4] dark:bg-[#201114] text-left text-[11px] font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
+                    <tr className="border-b-2 border-[#2563eb] dark:border-[#93c5fd] bg-[#f6f8fb] dark:bg-[#1e293b] text-left text-[11px] font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
                       <th className="px-3 py-2">#</th>
                       <th className="px-3 py-2 border-l border-[#eed5d8] dark:border-[#4a1c22]">Đầu mục</th>
                       <th className="px-3 py-2 border-l border-[#eed5d8] dark:border-[#4a1c22]">Cách lấy</th>
@@ -262,7 +262,7 @@ export function PayrollDryRunModal({
                 layout: resolvePayslipLayout(person.unit_id, data.units, data.payslipLayouts, data.components),
                 monthLabel: `${monthStartStr.slice(5, 7)}/${monthStartStr.slice(0, 4)}`,
                 employeeName: person.name,
-                employeeCode: person.employee_code,
+                idNumber: person.id_number,
                 unitName: data.units.find((unit) => unit.id === person.unit_id)?.name ?? person.department,
                 standardDays: result.computed.standardDays,
               } : undefined}
@@ -276,7 +276,7 @@ export function PayrollDryRunModal({
 
 function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="rounded-none bg-slate-50 px-3 py-2.5">
+    <div className="rounded-md bg-slate-50 px-3 py-2.5">
       <p className="text-[11px] font-bold uppercase tracking-widest text-slate-600">{label}</p>
       <p className={`mt-0.5 truncate text-sm font-bold tabular-nums ${strong ? 'text-indigo-700' : 'text-slate-800'}`}>{value}</p>
     </div>

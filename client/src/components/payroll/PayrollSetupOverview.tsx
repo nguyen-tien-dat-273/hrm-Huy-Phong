@@ -115,7 +115,7 @@ export function PayrollSetupOverview({ data, monthStart, monthEnd, onDryRun }: P
 
   return (
     <div className="space-y-4">
-      <Card className="!rounded-none">
+      <Card className="">
         <CardContent className="divide-y divide-slate-100 p-0">
           {steps.map((step, index) => (
             <button
@@ -154,7 +154,7 @@ export function PayrollSetupOverview({ data, monthStart, monthEnd, onDryRun }: P
       </Card>
 
       {gaps.length > 0 && (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent className="space-y-2">
             <h3 className="text-sm font-bold text-slate-800">Người cần xử lý ({gaps.length})</h3>
             <ul className="divide-y divide-slate-50">
@@ -167,7 +167,7 @@ export function PayrollSetupOverview({ data, monthStart, monthEnd, onDryRun }: P
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-bold text-slate-800 dark:text-slate-100">{gap.person.name}</span>
-                      <span className="block truncate text-[11px] text-slate-600">{gap.person.employee_code ?? '—'} · {gap.person.department || '—'}</span>
+                      <span className="block truncate text-[11px] text-slate-600">{gap.person.id_number ?? '—'} · {gap.person.department || '—'}</span>
                     </span>
                     <span
                       className={`max-w-[16rem] truncate rounded-full px-2 py-0.5 text-[11px] font-bold ${gap.noScheme ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'}`}

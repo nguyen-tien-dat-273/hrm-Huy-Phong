@@ -558,7 +558,7 @@ export function StaffKanban() {
 
   if (loadError) {
     return (
-      <div className="bg-white border border-slate-200 rounded-none">
+      <div className="bg-white border border-slate-200 rounded-lg">
         <ErrorState message={loadError} onRetry={loadData} />
       </div>
     );
@@ -574,7 +574,7 @@ export function StaffKanban() {
 
   return (
     <div className="space-y-5">
-      <header className="rounded-none border border-slate-200/80 bg-white px-5 py-4 shadow-sm sm:px-6">
+      <header className="rounded-lg border border-slate-200/80 bg-white px-5 py-4 shadow-sm sm:px-6">
         <p className="text-lg font-bold tracking-tight text-slate-800">{selectedProject?.name || 'Dự án của tôi'}</p>
         <div className="mt-1 flex items-center gap-2 text-xs text-slate-600">
           <span>Dự án</span><span className="text-slate-600">/</span><span className="font-medium text-emerald-700">Bảng tác vụ</span>
@@ -582,7 +582,7 @@ export function StaffKanban() {
         </div>
       </header>
 
-      <section className="rounded-none border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
+      <section className="rounded-lg border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <FilterChips label="Lọc tác vụ" value={taskView} onChange={setTaskView} items={[
             { key: 'all', label: 'Tất cả', count: projectTasks.length, icon: KanbanSquare },
@@ -635,7 +635,7 @@ export function StaffKanban() {
               <KanbanDropColumn
                 id={column.value}
                 key={column.value}
-                className="bg-slate-50/90 rounded-none p-3 min-h-[440px] flex flex-col border border-slate-200/70 shadow-sm
+                className="bg-slate-50/90 rounded-lg p-3 min-h-[440px] flex flex-col border border-slate-200/70 shadow-sm
                            w-[85vw] flex-shrink-0 snap-start md:w-auto md:flex-shrink"
               >
                 <div className={`flex items-center justify-between mb-3 px-1 border-t-4 ${column.accent} rounded-t-none pt-2`}>
@@ -812,8 +812,8 @@ export function StaffKanban() {
               />
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-slate-700">File minh chứng (bắt buộc)</p>
-                <label htmlFor="completion-evidence-file" className="flex cursor-pointer items-center gap-3 rounded-none border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-indigo-400 hover:bg-indigo-50/50">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-white text-indigo-600 shadow-sm"><Paperclip className="h-5 w-5" /></span>
+                <label htmlFor="completion-evidence-file" className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-indigo-400 hover:bg-indigo-50/50">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-white text-indigo-600 shadow-sm"><Paperclip className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-indigo-700">Chọn file từ máy tính</span>
 
@@ -829,14 +829,14 @@ export function StaffKanban() {
                   />
                 </label>
                 {workflowEvidenceFile && (
-                  <div className="flex items-center gap-3 rounded-none border border-indigo-100 bg-indigo-50 px-3 py-2">
+                  <div className="flex items-center gap-3 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2">
                     <Paperclip className="h-4 w-4 shrink-0 text-indigo-600" />
                     <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">{workflowEvidenceFile.name}</span>
                     <span className="shrink-0 text-[11px] text-slate-600">{(workflowEvidenceFile.size / (1024 * 1024)).toFixed(2)} MB</span>
                     <button
                       type="button"
                       onClick={() => setWorkflowEvidenceFile(null)}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-slate-600 hover:bg-white hover:text-red-600"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-white hover:text-red-600"
                       aria-label="Gỡ file minh chứng"
                     >
                       <X className="h-4 w-4" />
@@ -923,7 +923,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
 
   return (
 <div
-      className={`bg-white rounded-none p-3 border border-slate-200 border-l-4 ${priority.border} ${canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'} shadow-soft transition-all duration-200 ${
+      className={`bg-white rounded-lg p-3 border border-slate-200 border-l-4 ${priority.border} ${canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'} shadow-soft transition-all duration-200 ${
         dragging ? 'shadow-lifted scale-[1.02] rotate-1 ring-2 ring-emerald-500/30' : 'hover:shadow-card'
       }`}
     >
@@ -933,7 +933,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
           {onEdit && (
             <button
               onClick={(e) => { e.stopPropagation(); onEdit(); }}
-              className="p-1 rounded-none text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              className="p-1 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
               title="Sửa"
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -942,7 +942,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
           {onDelete && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(); }}
-              className="p-1 rounded-none text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+              className="p-1 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
               title="Xóa"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -951,7 +951,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
           {onRequestDeadline && (
             <button
               onClick={(e) => { e.stopPropagation(); onRequestDeadline(); }}
-              className="p-1 rounded-none text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+              className="p-1 rounded-md text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors"
               title="Yêu cầu gia hạn deadline"
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -960,7 +960,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
           {onRequestCompletion && (
             <button
               onClick={(e) => { e.stopPropagation(); onRequestCompletion(); }}
-              className="p-1 rounded-none text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+              className="p-1 rounded-md text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
               title="Gửi nghiệm thu"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -1015,17 +1015,17 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
       {(onStart || onRequestCompletion || onReview) && (
         <div className="mt-2">
           {onReview && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onReview(); }} className="w-full rounded-none bg-amber-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-amber-600">
+            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onReview(); }} className="w-full rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-amber-600">
               Chờ bạn duyệt · Nghiệm thu
             </button>
           )}
           {onStart && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onStart(); }} className="w-full rounded-none bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onStart(); }} className="w-full rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
               Bắt đầu tác vụ
             </button>
           )}
           {onRequestCompletion && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRequestCompletion(); }} className="w-full rounded-none bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700">
+            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRequestCompletion(); }} className="w-full rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700">
               Nộp task · gửi nghiệm thu
             </button>
           )}

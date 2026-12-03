@@ -173,7 +173,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Tìm nhanh và điều hướng"
-        className="modal-in relative w-full max-w-xl bg-white rounded-none shadow-2xl ring-1 ring-slate-900/5 overflow-hidden"
+        className="modal-in relative w-full max-w-xl bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/5 overflow-hidden"
       >
         <div className="flex items-center gap-3 px-4 border-b border-slate-100">
           <Search className="w-4.5 h-4.5 text-slate-600 flex-shrink-0" />
@@ -186,7 +186,7 @@ export function CommandPalette() {
             aria-autocomplete="list"
             className="flex-1 h-14 bg-transparent text-[15px] text-slate-800 placeholder:text-slate-600 focus:outline-none"
           />
-          <kbd className="hidden sm:block text-[11px] font-medium text-slate-600 border border-slate-200 rounded-none px-1.5 py-0.5">
+          <kbd className="hidden sm:block text-[11px] font-medium text-slate-600 border border-slate-200 rounded px-1.5 py-0.5">
             ESC
           </kbd>
         </div>
@@ -220,7 +220,7 @@ export function CommandPalette() {
                     }`}
                   >
                     <span
-                      className={`w-8 h-8 rounded-none flex items-center justify-center flex-shrink-0 ${
+                      className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${
                         active ? 'bg-indigo-100 text-indigo-600' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -239,7 +239,7 @@ export function CommandPalette() {
           <span className="flex items-center gap-1"><ArrowUp className="w-3 h-3" /><ArrowDown className="w-3 h-3" /> di chuyển</span>
           <span className="flex items-center gap-1"><CornerDownLeft className="w-3 h-3" /> chọn</span>
           <span className="hidden sm:flex items-center gap-1">
-            <kbd className="border border-slate-200 rounded-none px-1">/</kbd> mở nhanh
+            <kbd className="border border-slate-200 rounded px-1">/</kbd> mở nhanh
           </span>
           <span className="ml-auto">{visible.length} mục</span>
         </div>

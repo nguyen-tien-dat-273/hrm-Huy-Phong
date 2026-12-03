@@ -34,7 +34,7 @@ interface PayslipLayoutEditorProps {
   onChanged: () => void;
 }
 
-const inputClass = 'h-9 w-full rounded-none border border-slate-200 px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50';
+const inputClass = 'h-9 w-full rounded-md border border-slate-200 px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50';
 
 export function PayslipLayoutEditor({ data, unit, monthStart, canManage, onChanged }: PayslipLayoutEditorProps) {
   const { toast } = useToast();
@@ -139,7 +139,7 @@ export function PayslipLayoutEditor({ data, unit, monthStart, canManage, onChang
   return (
     <div className="space-y-4 pb-20">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`rounded-none px-1.5 py-0.5 text-[11px] font-semibold ${draft ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-600'}`}>
+        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${draft ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-600'}`}>
           {draft ? 'Mẫu riêng của đơn vị' : origin ? `Theo ${origin}` : 'Mặc định'}
         </span>
         <div className="flex flex-wrap gap-2">
@@ -213,7 +213,7 @@ export function PayslipLayoutEditor({ data, unit, monthStart, canManage, onChang
 
       <Modal square open={previewOpen && !!result} onClose={() => setPreviewOpen(false)} title={`Phiếu mẫu — ${unit.name}`} size="xl">
         {result && (
-          <div className="overflow-hidden rounded-none border border-slate-200">
+          <div className="overflow-hidden rounded-lg border border-slate-200">
             <PayslipDocument
               lines={documentLinesFromCatalog(result.lines, data.components, data.categories, layout)}
               netPay={result.netPay}
@@ -264,7 +264,7 @@ function PickList({ title, empty, items, isOn, onToggle, readOnly, extra }: {
       {items.length === 0 ? (
         <p className="text-sm text-slate-600">{empty}</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-none border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
           {items.map((component) => {
             const on = isOn(component);
             return (

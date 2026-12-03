@@ -179,7 +179,7 @@ export function AdjustmentsTab({
       </div>
 
       {readOnly && (
-        <p className="rounded-none border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <p className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           Kỳ lương tháng {monthLabel} đã khoá nên không thêm / sửa điều chỉnh được. Sai sót
           phát hiện lúc này ghi vào điều chỉnh của kỳ đang mở.
         </p>
@@ -187,9 +187,9 @@ export function AdjustmentsTab({
 
       {adjustments.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Card className="!rounded-none">
+          <Card className="">
             <CardContent className="flex items-center gap-3 py-4">
-              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none bg-emerald-50 text-emerald-600">
+              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-emerald-50 text-emerald-600">
                 <ArrowUpRight className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -200,9 +200,9 @@ export function AdjustmentsTab({
               </div>
             </CardContent>
           </Card>
-          <Card className="!rounded-none">
+          <Card className="">
             <CardContent className="flex items-center gap-3 py-4">
-              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none bg-red-50 text-red-600">
+              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-red-50 text-red-600">
                 <ArrowDownLeft className="h-4.5 w-4.5" />
               </span>
               <div>
@@ -216,7 +216,7 @@ export function AdjustmentsTab({
         </div>
       )}
 
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           {adjustments.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm font-semibold text-slate-600">
@@ -262,7 +262,7 @@ export function AdjustmentsTab({
                       {!readOnly && (
                         <button
                           onClick={() => remove(adjustment)}
-                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
                           aria-label="Xóa điều chỉnh"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -280,7 +280,7 @@ export function AdjustmentsTab({
       <Modal square open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? "Sửa điều chỉnh lương" : "Thêm điều chỉnh lương"} size="md">
         {draft && (
           <div className="space-y-4">
-            <Select className="!rounded-none"
+            <Select className=""
               label="Nhân sự"
               value={draft.user_id}
               onChange={(e) => setDraft({ ...draft, user_id: e.target.value })}
@@ -294,7 +294,7 @@ export function AdjustmentsTab({
             </Select>
 
             <div>
-              <Select className="!rounded-none"
+              <Select className=""
                 label="Điều chỉnh vào đầu mục"
                 value={draft.component_code}
                 onChange={(e) => setDraft({ ...draft, component_code: e.target.value })}
@@ -316,7 +316,7 @@ export function AdjustmentsTab({
             </div>
 
             <div>
-              <Select className="!rounded-none"
+              <Select className=""
                 label="Loại điều chỉnh"
                 value={draft.kind}
                 onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}
@@ -335,14 +335,14 @@ export function AdjustmentsTab({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input className="!rounded-none"
+              <Input className=""
                 label="Số tiền (VND)"
                 inputMode="numeric"
                 placeholder="VD: 1500000"
                 value={draft.amount}
                 onChange={(e) => setDraft({ ...draft, amount: e.target.value.replace(/[^\d]/g, '') })}
               />
-              <Input className="!rounded-none"
+              <Input className=""
                 label="Kỳ phát sinh (nếu bù / thu kỳ trước)"
                 type="month"
                 value={draft.origin_month}
@@ -353,7 +353,7 @@ export function AdjustmentsTab({
               <p className="-mt-2 text-xs text-slate-600">= {formatVND(Number(draft.amount))}</p>
             )}
 
-            <Textarea className="!rounded-none"
+            <Textarea className=""
               label="Lý do điều chỉnh"
               required
               rows={2}

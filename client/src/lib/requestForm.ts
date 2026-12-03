@@ -11,8 +11,6 @@ export interface FormSigner {
   /** Dòng nhắc dưới chức danh, mặc định "(Ký, ghi rõ họ tên)". */
   hint?: string;
   name?: string | null;
-  /** Có cả `name` lẫn `signedAt` thì in khung "Đã ký điện tử". */
-  signedAt?: string | null;
 }
 
 export interface RequestForm {
@@ -45,16 +43,8 @@ const DOTS = '....................';
 
 const orDots = (value: string | null | undefined) => (value && value.trim() ? esc(value.trim()).replace(/\n/g, '<br>') : DOTS);
 
-const fmtStamp = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('vi-VN');
-};
-
 function signerHtml(signer: FormSigner): string {
-  const signed = !!signer.name && !!signer.signedAt;
-  const body = signed
-    ? `<div class="esign"><b>Đã ký điện tử</b><br>${esc(signer.name as string)}<br><span class="small">${esc(fmtStamp(signer.signedAt as string))}</span></div>`
-    : `<div class="blank"></div>${signer.name ? `<b>${esc(signer.name)}</b>` : ''}`;
+  const body = `<div class="blank"></div>${signer.name ? `<b>${esc(signer.name)}</b>` : ''}`;
   return `<td class="sign"><b>${esc(signer.role)}</b><br><i>${esc(signer.hint ?? '(Ký, ghi rõ họ tên)')}</i>${body}</td>`;
 }
 
@@ -101,8 +91,6 @@ td, th { vertical-align: top; }
 .sigs { margin-top: 22px; }
 .sigs td.sign { width: 33%; text-align: center; padding: 0 4px; }
 .blank { height: 78px; }
-.esign { margin: 8px auto 0; display: inline-block; padding: 4px 10px; border: 1.5px solid #1d4ed8; color: #1d4ed8; font-size: 11pt; }
-.small { font-size: 9pt; }
 i { font-weight: normal; }`;
 
   const wordHead = forWord

@@ -35,7 +35,7 @@ export function targetUrl(type: string): string {
     case 'reminder_att_checkin_late':
     case 'reminder_att_checkout':
     case 'reminder_att_missing_checkout': return '/staff/attendance';
-    case 'reminder_att_approval': return '/admin/attendance';
+    case 'reminder_att_approval': return '/admin/timesheet';
     case 'reminder_att_request_pending':
     case 'reminder_leave_pending': return '/admin/leave';
     case 'reminder_leave_upcoming': return '/staff/leave';

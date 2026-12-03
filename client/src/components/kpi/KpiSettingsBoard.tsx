@@ -117,29 +117,29 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
     return null;
   };
 
-  const numInput = 'h-9 w-full rounded-none border-2 border-slate-300 dark:border-slate-600 px-2 text-center text-sm font-black tabular-nums outline-none focus:border-indigo-500';
+  const numInput = 'h-9 w-full rounded-md border-2 border-slate-300 dark:border-slate-600 px-2 text-center text-sm font-black tabular-nums outline-none focus:border-indigo-500';
   const versions = [...data.settings].sort((a, b) => b.effective_from.localeCompare(a.effective_from));
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       {/* Liên kết lương */}
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm xl:order-2">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm xl:order-2">
         <CardContent className="space-y-3 py-4">
           <p className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100"><Link2 className="h-4 w-4 text-indigo-600" /> Điền kết quả KPI vào lương</p>
-          <div className="border-2 border-slate-400 dark:border-slate-600 shadow-sm">
-            <div className="grid grid-cols-[1fr_1.2fr] border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
+          <div className="border border-grid shadow-sm">
+            <div className="grid grid-cols-[1fr_1.2fr] border-b border-grid bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
               <div className="px-3 py-2.5">Kết quả KPI</div>
-              <div className="border-l border-slate-300 dark:border-slate-700 px-3 py-2.5">Đầu mục lương nhận số</div>
+              <div className="border-l border-grid px-3 py-2.5">Đầu mục lương nhận số</div>
             </div>
             {LINK_SOURCES.map(({ source, label, unit, hint }) => {
               const warning = linkWarning(links[source] ?? '');
               return (
-                <div key={source} className="grid grid-cols-[1fr_1.2fr] border-b border-slate-300 dark:border-slate-700 last:border-b-0">
+                <div key={source} className="grid grid-cols-[1fr_1.2fr] border-b border-grid last:border-b-0">
                   <div className="px-3 py-2.5" title={hint}>
                     <p className="text-sm font-black text-slate-900 dark:text-slate-100">{label}</p>
                     <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{unit}</p>
                   </div>
-                  <div className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5">
+                  <div className="border-l border-grid px-2 py-1.5">
                     <Dropdown compact searchable aria-label={`Đầu mục nhận ${label}`} value={links[source] ?? ''}
                       options={componentOptions}
                       onChange={(value) => setLinks((current) => ({ ...current, [source as KpiLinkSource]: value }))} />
@@ -161,14 +161,14 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
       </Card>
 
       {/* Tham số */}
-      <Card className="!rounded-none border-2 border-slate-400 dark:border-slate-600 shadow-sm xl:order-1">
+      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm xl:order-1">
         <CardContent className="space-y-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-100"><SlidersHorizontal className="h-4 w-4 text-indigo-600" /> Tham số KPI</p>
             <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
               Áp dụng từ tháng
               <input type="month" value={form.effective_from} onChange={(event) => set({ effective_from: event.target.value })}
-                className="h-9 rounded-none border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-sm font-black outline-none focus:border-indigo-500" />
+                className="h-9 rounded-md border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-sm font-black outline-none focus:border-indigo-500" />
             </label>
           </div>
 
@@ -185,9 +185,9 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
 
           <div>
             <p className="mb-1 text-xs font-bold text-slate-700 dark:text-slate-300">Xếp loại <span className="font-normal text-slate-600">(KPI% từ mức này trở lên)</span></p>
-            <div className="border-2 border-slate-400 dark:border-slate-600 shadow-sm">
+            <div className="border border-grid shadow-sm">
               {form.grades.map((grade, index) => (
-                <div key={index} className="grid grid-cols-[64px_1fr_96px_36px] border-b border-slate-300 dark:border-slate-700 last:border-b-0">
+                <div key={index} className="grid grid-cols-[64px_1fr_96px_36px] border-b border-grid last:border-b-0">
                   <input value={grade.code} aria-label="Ký hiệu"
                     onChange={(event) => set({ grades: form.grades.map((row, i) => (i === index ? { ...row, code: event.target.value } : row)) })}
                     className="h-9 border-0 border-r border-slate-300 dark:border-slate-700 px-2 text-center text-sm font-black text-slate-900 dark:text-slate-100 outline-none focus:bg-indigo-50/40" />
@@ -259,10 +259,10 @@ function DayField({ label, day, time, onDay, onTime }: {
       <span>{label}</span>
       <span className="flex items-center gap-1">
         <input value={day} inputMode="numeric" aria-label={`${label} — ngày`} onChange={(event) => onDay(event.target.value.replace(/\D/g, ''))}
-          className="h-8 w-12 rounded-none border border-slate-300 px-1 text-center tabular-nums outline-none focus:border-indigo-500" />
+          className="h-8 w-12 rounded-md border border-slate-300 px-1 text-center tabular-nums outline-none focus:border-indigo-500" />
         {onTime && (
           <input type="time" value={time} aria-label={`${label} — giờ`} onChange={(event) => onTime(event.target.value)}
-            className="h-8 rounded-none border border-slate-300 px-1 tabular-nums outline-none focus:border-indigo-500" />
+            className="h-8 rounded-md border border-slate-300 px-1 tabular-nums outline-none focus:border-indigo-500" />
         )}
       </span>
     </label>

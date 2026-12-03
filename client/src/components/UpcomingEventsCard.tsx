@@ -55,7 +55,7 @@ export function UpcomingEventsCard() {
             const isLink = !!ev.location && /^https?:\/\//.test(ev.location);
             return (
               <div key={ev.id} className="flex items-start gap-3 px-5 py-3.5">
-                <div className={`w-9 h-9 rounded-none flex items-center justify-center flex-shrink-0 ${cfg.color}`}>
+                <div className={`w-9 h-9 rounded-md flex items-center justify-center flex-shrink-0 ${cfg.color}`}>
                   {ev.type === 'meeting' ? <CalendarClock className="w-4.5 h-4.5" /> : <Bell className="w-4.5 h-4.5" />}
                 </div>
                 <div className="flex-1 min-w-0">

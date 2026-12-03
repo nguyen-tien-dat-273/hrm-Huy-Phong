@@ -213,7 +213,7 @@ export function StaffAssignments() {
                   <Badge className={status.style}>{status.label}</Badge>
                   <Link
                     to={`/staff/kanban?project=${encodeURIComponent(task.project_id)}&task=${encodeURIComponent(task.id)}`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-none border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
                   >
                     {task.status === 'in_progress' ? 'Nộp task' : 'Mở Kanban'}
                   </Link>
@@ -263,7 +263,7 @@ export function StaffAssignments() {
                 }`}>
                   <Clock className="h-3.5 w-3.5" />
                   {formatDate(dateStr)}
-                  {isToday && <span className="rounded-none bg-indigo-600 px-1.5 py-0.5 text-[11px] text-white">HÔM NAY</span>}
+                  {isToday && <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[11px] text-white">HÔM NAY</span>}
                   <span className="font-normal text-slate-600">({items.length} việc)</span>
                 </p>
 
@@ -328,7 +328,7 @@ export function StaffAssignments() {
             onChange={(event) => setSubmitNote(event.target.value)}
             rows={4}
             placeholder="VD: Đã giao đủ 12 đơn, còn 1 đơn khách hẹn mai."
-            className="w-full rounded-none border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"
+            className="w-full rounded-md border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setSubmitTarget(null)} disabled={sending}>Hủy</Button>

@@ -226,18 +226,18 @@ export function PersonAdjustmentModal({
     <Modal square open={!!person} onClose={close} title={`Điều chỉnh lương ${monthLabel}`} size="md">
       {person && (
         <div className="space-y-5">
-          <div className="flex items-center gap-3 rounded-none bg-slate-50 px-3.5 py-3">
+          <div className="flex items-center gap-3 rounded-md bg-slate-50 px-3.5 py-3">
             <Avatar name={person.name} url={person.avatar_url} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-slate-800">{person.name}</p>
               <p className="truncate text-xs text-slate-600">
-                {[person.employee_code, person.department].filter(Boolean).join(' · ') || '—'}
+                {[person.id_number, person.department].filter(Boolean).join(' · ') || '—'}
               </p>
             </div>
           </div>
 
           {readOnly && (
-            <p className="rounded-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+            <p className="rounded border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
               Kỳ lương đã khoá / phát hành — chỉ xem các khoản điều chỉnh, không thể tạo mới hay xoá.
             </p>
           )}
@@ -245,7 +245,7 @@ export function PersonAdjustmentModal({
           {own.length > 0 && (
             <section>
               <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-slate-600">Đã điều chỉnh trong tháng</p>
-              <ul className="divide-y divide-slate-100 rounded-none border border-slate-200">
+              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {own.map((item) => {
                   const effect = effectOf(item);
                   return (
@@ -264,7 +264,7 @@ export function PersonAdjustmentModal({
                         <button
                           type="button"
                           onClick={() => void remove(item)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
                           aria-label="Xoá điều chỉnh"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -280,7 +280,7 @@ export function PersonAdjustmentModal({
           {readOnly ? (
             <div className="space-y-4">
               {own.length === 0 && (
-                <p className="rounded-none border border-dashed border-slate-200 py-6 text-center text-xs text-slate-600">
+                <p className="rounded border border-dashed border-slate-200 py-6 text-center text-xs text-slate-600">
                   Không có khoản điều chỉnh nào trong tháng {monthLabel} cho nhân sự này.
                 </p>
               )}
@@ -304,7 +304,7 @@ export function PersonAdjustmentModal({
             </Field>
 
             {chosen && targetName && (
-              <div className="rounded-none border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm" aria-label="Công thức lương">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm" aria-label="Công thức lương">
                 <p className="text-[11px] font-bold uppercase tracking-widest text-slate-600">Công thức lương</p>
                 {targetRow ? (
                   <>
@@ -331,7 +331,7 @@ export function PersonAdjustmentModal({
             {valueMode ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Giá trị hiện tại">
-                  <div className="flex h-11 items-center justify-end rounded-none border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm tabular-nums text-slate-700">
+                  <div className="flex h-11 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm tabular-nums text-slate-700">
                     {formatFormulaNumber(currentValue)}
                   </div>
                 </Field>
@@ -354,7 +354,7 @@ export function PersonAdjustmentModal({
                           type="button"
                           onClick={() => setOp(value)}
                           aria-pressed={active}
-                          className={`flex h-11 items-center justify-center gap-2 rounded-none border px-3 text-sm font-semibold transition ${
+                          className={`flex h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-semibold transition ${
                             active ? tone : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                           }`}
                         >
@@ -372,7 +372,7 @@ export function PersonAdjustmentModal({
             )}
 
             {targetName && !valueMode && amount > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-none border border-slate-200 px-3.5 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 px-3.5 py-3 text-sm">
                 <span className="font-semibold text-slate-700">{targetName}</span>
                 <span className="flex items-center gap-2 tabular-nums">
                   <span className="text-slate-600">{formatFormulaNumber(before)}</span>
@@ -386,7 +386,7 @@ export function PersonAdjustmentModal({
             )}
 
             {valueMode && targetName && Number.isFinite(newValue) && Math.abs(valueDelta) > 1e-9 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-none border border-slate-200 px-3.5 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 px-3.5 py-3 text-sm">
                 <span className="font-semibold text-slate-700">{targetName}</span>
                 <span className="flex items-center gap-2 tabular-nums">
                   <span className="text-slate-600">{formatFormulaNumber(currentValue)}</span>
@@ -401,7 +401,7 @@ export function PersonAdjustmentModal({
               label="Bù cho tháng (không bắt buộc)"
               hint="Chỉ chọn khi đây là sửa sai sót của một tháng trước — ví dụ tháng 7 tính thiếu thì chọn 07/2026, phiếu sẽ ghi “bù cho kỳ 07/2026”. Bỏ trống nếu là điều chỉnh của riêng tháng này."
             >
-              <Input className="!rounded-none"
+              <Input className=""
                 type="month"
                 value={originMonth}
                 max={monthStart.slice(0, 7)}
@@ -410,7 +410,7 @@ export function PersonAdjustmentModal({
             </Field>
 
             <Field label="Lý do điều chỉnh">
-              <Textarea className="!rounded-none"
+              <Textarea className=""
                 rows={2}
                 required
                 placeholder="VD: Tháng 7 tính thiếu 8 giờ tăng ca ngày lễ"

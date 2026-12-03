@@ -77,7 +77,7 @@ export function PagedList({
     if (next >= 1 && next <= pageCount) onPage(next);
   };
 
-  const side = 'sticky top-[42vh] flex h-8 w-8 items-center justify-center self-start rounded-none border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:pointer-events-none disabled:opacity-30 no-print';
+  const side = 'sticky top-[42vh] flex h-8 w-8 items-center justify-center self-start rounded-md border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:pointer-events-none disabled:opacity-30 no-print';
   return (
     <div
       ref={boxRef}

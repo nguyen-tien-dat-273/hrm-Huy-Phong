@@ -99,11 +99,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         >
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]" onClick={() => settle(false)} />
 
-          <div ref={dialogRef} className="modal-in relative bg-white rounded-none shadow-2xl ring-1 ring-slate-900/5 w-full max-w-md overflow-hidden">
+          <div ref={dialogRef} className="modal-in relative bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/5 w-full max-w-md overflow-hidden">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div
-                  className={`w-11 h-11 rounded-none flex items-center justify-center flex-shrink-0 ${
+                  className={`w-11 h-11 rounded-md flex items-center justify-center flex-shrink-0 ${
                     danger ? 'bg-red-50 text-red-600' : 'bg-indigo-50 text-indigo-600'
                   }`}
                 >
@@ -125,7 +125,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => settle(true)}
-                className={`flex-1 h-11 rounded-none text-sm font-semibold text-white shadow-sm transition-all active:translate-y-px ${
+                className={`flex-1 h-11 rounded-md text-sm font-semibold text-white shadow-sm transition-all active:translate-y-px ${
                   danger
                     ? 'bg-red-600 hover:bg-red-700'
                     : 'bg-indigo-600 hover:bg-indigo-700'

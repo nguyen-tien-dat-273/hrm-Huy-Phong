@@ -106,7 +106,7 @@ export function OrgChart(props: OrgChartProps) {
 
     if (!autoFit || width === 0) return;
     // Trừ padding hai bên của khung nhìn.
-    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (available - 40) / width));
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (available - 24) / width));
     setScale((current) => (Math.abs(current - next) < 0.01 ? current : next));
   }, [autoFit]);
 
@@ -127,7 +127,7 @@ export function OrgChart(props: OrgChartProps) {
 
   // Cây nhỏ hơn khung thì không có gì để co — giấu thanh điều khiển đi thay vì
   // bày ba nút không làm gì.
-  const needsScaling = size.width > 0 && (scale < MAX_SCALE || size.width > viewportWidth - 40);
+  const needsScaling = size.width > 0 && (scale < MAX_SCALE || size.width > viewportWidth - 24);
 
   return (
     <div className="relative">
@@ -135,17 +135,17 @@ export function OrgChart(props: OrgChartProps) {
           Dat de len thi no che mat dung phan goc cay - cho nho cay cang de
           dam, vi goc luon nam giua phia tren. */}
       {needsScaling && (
-        <div className="flex items-center justify-end gap-0.5 border-b border-slate-100 px-4 py-2">
+        <div className="flex items-center justify-end gap-0.5 border-b border-grid px-4 py-1">
           <button
             type="button"
             onClick={() => zoomBy(-0.1)}
             disabled={scale <= MIN_SCALE}
             aria-label="Thu nhỏ sơ đồ"
-            className="flex h-7 w-7 items-center justify-center rounded-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="w-10 text-center text-[11px] font-bold tabular-nums text-slate-600">
+          <span className="w-10 text-center text-xs font-bold tabular-nums text-slate-900">
             {Math.round(scale * 100)}%
           </span>
           <button
@@ -153,7 +153,7 @@ export function OrgChart(props: OrgChartProps) {
             onClick={() => zoomBy(0.1)}
             disabled={scale >= MAX_SCALE}
             aria-label="Phóng to sơ đồ"
-            className="flex h-7 w-7 items-center justify-center rounded-none text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -163,7 +163,7 @@ export function OrgChart(props: OrgChartProps) {
             onClick={() => setAutoFit(true)}
             aria-pressed={autoFit}
             title="Co cả cây cho vừa khung"
-            className={`flex h-7 items-center gap-1 rounded-none px-2 text-[11px] font-bold transition ${
+            className={`flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
               autoFit ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
             }`}
           >
@@ -174,7 +174,7 @@ export function OrgChart(props: OrgChartProps) {
 
       {/* Khung nhìn. Cây rộng hơn khung thì vẫn cuộn ngang được — thu nhỏ có
           giới hạn, không ép mọi cây phải vừa bằng mọi giá. */}
-      <div ref={viewportRef} className="overflow-auto px-5 py-6">
+      <div ref={viewportRef} className="overflow-auto px-3 py-3">
         {/* Hộp giữ chỗ mang kích thước SAU khi co: `transform` không làm đổi
             vùng cuộn, thiếu hộp này thì phần dưới cây bị cắt mất. */}
         <div
@@ -188,10 +188,10 @@ export function OrgChart(props: OrgChartProps) {
       <div className="flex flex-col items-center">
         {props.rootLabel && (
           <>
-            <span className="rounded-none border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600">
+            <span className=" border-2 border-grid bg-white px-4 py-2 text-sm font-extrabold text-slate-900">
               {props.rootLabel}
             </span>
-            <span aria-hidden className="h-5 w-px bg-slate-300" />
+            <span aria-hidden className="h-5 w-0.5 bg-grid" />
           </>
         )}
 
@@ -207,14 +207,14 @@ export function OrgChart(props: OrgChartProps) {
               );
             }
             return (
-              <div key={root.id} className="relative flex flex-col items-center px-2 pt-5">
+              <div key={root.id} className="relative flex flex-col items-center px-1.5 pt-5">
                 <span
                   aria-hidden
-                  className={`absolute top-0 h-px bg-slate-300 ${index === 0 ? 'left-1/2' : 'left-0'} ${
+                  className={`absolute top-0 h-0.5 bg-grid ${index === 0 ? 'left-1/2' : 'left-0'} ${
                     index === props.roots.length - 1 ? 'right-1/2' : 'right-0'
                   }`}
                 />
-                <span aria-hidden className="absolute left-1/2 top-0 h-5 w-px bg-slate-300" />
+                <span aria-hidden className="absolute left-1/2 top-0 h-5 w-0.5 -translate-x-1/2 bg-grid" />
                 <Subtree unit={root} {...props} />
               </div>
             );
@@ -242,7 +242,7 @@ function Subtree({ unit, ...props }: OrgChartProps & { unit: OrganizationUnit })
           <button
             type="button"
             onClick={() => props.onToggle(unit.id)}
-            className="rounded-none border border-dashed border-slate-300 bg-white px-3 py-1 text-[11px] font-bold text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600"
+            className=" border-2 border-dashed border-grid bg-white px-3 py-1 text-xs font-bold text-slate-900 transition hover:border-indigo-400 hover:text-indigo-600"
           >
             +{children.length} đơn vị con
           </button>
@@ -254,16 +254,16 @@ function Subtree({ unit, ...props }: OrgChartProps & { unit: OrganizationUnit })
           <Stem />
           <div className="flex items-start">
             {children.map((child, index) => (
-              <div key={child.id} className="relative flex flex-col items-center px-2 pt-5">
+              <div key={child.id} className="relative flex flex-col items-center px-1.5 pt-5">
                 {/* Thanh ngang nối các đơn vị ngang cấp. */}
                 <span
                   aria-hidden
-                  className={`absolute top-0 h-px bg-slate-300 ${index === 0 ? 'left-1/2' : 'left-0'} ${
+                  className={`absolute top-0 h-0.5 bg-grid ${index === 0 ? 'left-1/2' : 'left-0'} ${
                     index === children.length - 1 ? 'right-1/2' : 'right-0'
                   }`}
                 />
                 {/* Cuống dọc thả xuống node con. */}
-                <span aria-hidden className="absolute left-1/2 top-0 h-5 w-px bg-slate-300" />
+                <span aria-hidden className="absolute left-1/2 top-0 h-5 w-0.5 -translate-x-1/2 bg-grid" />
                 <Subtree unit={child} {...props} />
               </div>
             ))}
@@ -276,7 +276,7 @@ function Subtree({ unit, ...props }: OrgChartProps & { unit: OrganizationUnit })
 
 /** Đoạn dọc từ đáy một node xuống thanh ngang của lớp con. */
 function Stem() {
-  return <span aria-hidden className="h-5 w-px bg-slate-300" />;
+  return <span aria-hidden className="h-5 w-0.5 bg-grid" />;
 }
 
 function NodeBox({
@@ -293,17 +293,17 @@ function NodeBox({
         type="button"
         onClick={() => onSelect(unit.id)}
         aria-current={isSelected ? 'true' : undefined}
-        className={`flex w-44 flex-col gap-2 rounded-none border-2 px-3 py-2.5 text-left shadow-sm transition ${
+        className={`flex w-44 flex-col gap-2  border-2 px-3 py-2.5 text-left shadow-sm transition ${
           isSelected
-            ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-500/20'
+            ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600'
             : unit.is_active
-              ? 'border-slate-200 bg-white hover:border-indigo-400 hover:shadow-md'
-              : 'border-slate-200 bg-slate-50 opacity-70 hover:border-slate-300'
+              ? 'border-grid bg-white hover:border-indigo-600 hover:shadow-md'
+              : 'border-dashed border-grid bg-slate-100'
         }`}
       >
         <div className="flex items-start gap-2">
           <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-none ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${
               unit.is_active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-600'
             }`}
           >
@@ -311,30 +311,30 @@ function NodeBox({
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-start gap-1">
-              <strong className="line-clamp-2 text-[13px] leading-snug text-slate-900">{unit.name}</strong>
+              <strong className="line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900">{unit.name}</strong>
               {needsAttention(unit.id) && (
                 <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="Cần bổ sung thông tin" />
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[11px] text-slate-600">{typeLabel(unit)}</span>
+            <span className="mt-0.5 block truncate text-xs font-semibold text-slate-900">{typeLabel(unit)}</span>
             {/* Nhan nay phai nam NGOAI phan to mau theo trang thai: kieu "dang
                 chon" de len tren kieu "ngung hoat dong", nen mot don vi vua
                 bam xoa ma dang duoc chon se trong y het don vi binh thuong —
                 nguoi dung tuong lenh xoa khong an. */}
             {!unit.is_active && (
-              <span className="mt-1 inline-block rounded-none bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
+              <span className="mt-1 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-900">
                 NGỪNG HOẠT ĐỘNG
               </span>
             )}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
-          <span className={`flex min-w-0 items-center gap-1 ${manager ? 'text-slate-600' : 'text-amber-600'}`}>
+        <div className="flex items-center justify-between gap-2 border-t border-grid pt-2 text-xs font-bold">
+          <span className={`flex min-w-0 items-center gap-1 ${manager ? 'text-slate-900' : 'text-amber-800'}`}>
             <UserRound className="h-3 w-3 shrink-0" />
             <span className="truncate">{manager || 'Chưa có phụ trách'}</span>
           </span>
-          <span className="shrink-0 font-bold text-slate-600">{employeeCount(unit.id)} ns</span>
+          <span className="shrink-0 font-extrabold text-slate-900">{employeeCount(unit.id)} ns</span>
         </div>
 
         {/* Ten nguoi trong don vi, cat o 4 dong.
@@ -347,14 +347,14 @@ function NodeBox({
           const shown = members.slice(0, 4);
           const rest = members.length - shown.length;
           return (
-            <div className="mt-1.5 flex flex-col gap-0.5 border-t border-slate-100 pt-1.5">
+            <div className="flex flex-col gap-0.5 border-t border-grid pt-1.5">
               {shown.map((person) => (
-                <span key={person.id} className="truncate text-[11px] leading-tight text-slate-600">
+                <span key={person.id} className="truncate text-[13px] font-semibold leading-tight text-slate-900">
                   {person.name}
                 </span>
               ))}
               {rest > 0 && (
-                <span className="text-[11px] font-semibold leading-tight text-slate-600">
+                <span className="text-xs font-bold leading-tight text-slate-900">
                   +{rest} người nữa
                 </span>
               )}

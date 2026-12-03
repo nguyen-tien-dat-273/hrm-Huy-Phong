@@ -6,6 +6,7 @@
 // ra giấy đủ mọi dòng (không bị cuộn / phân trang / cột dính), có tiêu đề, ngày
 // in và dòng ký tên, và hộp thoại in của trình duyệt cho phép "Lưu thành PDF".
 // ============================================================================
+import { signerSlots } from './signers';
 import { bodyRowsOf, type ExportOptions, type Letterhead } from './tableExport';
 
 export interface PrintTable {
@@ -20,19 +21,16 @@ export interface PrintTable {
   totalRow?: (string | number | null | undefined)[];
 }
 
-/** Một ô ký ở chân chứng từ. Có `name` + `signedAt` thì in chữ ký điện tử; không thì để trống cho ký tay. */
+/** Một ô ký ở chân chứng từ: chừa chỗ ký tay, in `name` bên dưới nếu có. */
 export interface PrintSigner {
   role: string;
   name?: string | null;
-  signedAt?: string | null;
   /** Dòng ngày ghi phía trên chức danh (vd. "Ngày … tháng … năm 2026"). */
   date?: string | null;
 }
 
 export interface PrintSignOff {
   signers: PrintSigner[];
-  /** Có thì đóng con dấu "ĐÃ DUYỆT" kèm người và giờ duyệt. */
-  approvedStamp?: { by: string; at: string } | null;
 }
 
 export interface PrintOptions {
@@ -65,24 +63,13 @@ const formatCell = (value: string | number | null | undefined) => {
   return value;
 };
 
-const fmtStamp = (iso: string) => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString('vi-VN');
-};
-
 function signOffHtml(signOff: PrintSignOff): string {
   const boxes = signOff.signers.map((signer) => {
-    const signed = !!signer.name && !!signer.signedAt;
-    const body = signed
-      ? `<div class="esign"><b>Đã ký điện tử</b><span class="who">${escapeHtml(signer.name as string)}</span><span class="when">${escapeHtml(fmtStamp(signer.signedAt as string))}</span></div>`
-      : `<div class="esign-blank"><i>(Ký, ghi rõ họ tên)</i></div>`;
     const date = signer.date ? `<span class="sdate">${escapeHtml(signer.date)}</span>` : '';
-    return `<div class="signer">${date}<b>${escapeHtml(signer.role)}</b>${body}</div>`;
+    const name = signer.name ? `<b>${escapeHtml(signer.name)}</b>` : '';
+    return `<div class="signer">${date}<b>${escapeHtml(signer.role)}</b><div class="sign-blank"><i>(Ký, ghi rõ họ tên)</i></div>${name}</div>`;
   }).join('');
-  const stamp = signOff.approvedStamp
-    ? `<div class="stamp"><span class="big">ĐÃ DUYỆT</span><span>${escapeHtml(signOff.approvedStamp.by)}</span><span>${escapeHtml(fmtStamp(signOff.approvedStamp.at))}</span></div>`
-    : '';
-  return `<div class="foot">${boxes}${stamp}</div>`;
+  return `<div class="foot">${boxes}</div>`;
 }
 
 function headHtml(table: PrintTable): string {
@@ -145,22 +132,17 @@ h1 { font-size: 16px; text-align: center; margin: 0 0 4px; text-transform: upper
 .sub { text-align: center; color: #444; margin: 0 0 10px; }
 h2 { font-size: 12px; margin: 14px 0 4px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #555; padding: 3px 5px; vertical-align: top; word-break: break-word; }
+th, td { border: 1px solid #555; padding: 3px 5px; vertical-align: top; }
 th { background: #e8edf3; font-weight: 700; text-align: center; }
 thead { display: table-header-group; }
 tr { page-break-inside: avoid; }
 td.num { text-align: right; white-space: nowrap; }
 td.empty { text-align: center; color: #666; }
 td.band { text-align: center; font-weight: 700; background: #f1f5f9; }
-.foot { display: flex; justify-content: space-between; margin-top: 18px; page-break-inside: avoid; position: relative; }
+.foot { display: flex; justify-content: space-between; margin-top: 18px; page-break-inside: avoid; }
 .foot > div { text-align: center; min-width: 160px; }
 .signer { flex: 1; }
-.esign { margin: 8px auto 0; display: inline-flex; flex-direction: column; gap: 1px; padding: 5px 10px; border: 1.5px solid #1d4ed8; color: #1d4ed8; border-radius: 4px; }
-.esign .who { font-weight: 700; font-size: 12px; }
-.esign .when { font-size: 9px; }
-.esign-blank { height: 52px; padding-top: 4px; }
-.stamp { position: absolute; right: 40%; top: -6px; transform: rotate(-12deg); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 14px; border: 3px double #c0262d; color: #c0262d; border-radius: 6px; font-size: 10px; opacity: .85; pointer-events: none; }
-.stamp .big { font-size: 20px; font-weight: 900; letter-spacing: 2px; }
+.sign-blank { height: 52px; padding-top: 4px; }
 .meta { color: #666; font-size: 10px; margin-top: 12px; }
 .lh { display: flex; justify-content: space-between; align-items: flex-start; margin: 0 0 8px; font-size: 11px; }
 .lh .code { font-weight: 700; }
@@ -174,7 +156,7 @@ ${preface}${tables}
 ${options.hidePrintedAt ? '' : `<p class="meta">In lúc ${escapeHtml(printedAt)}</p>`}
 ${options.signOff
     ? signOffHtml(options.signOff)
-    : '<div class="foot"><div><b>Người lập</b><br><i>(Ký, ghi rõ họ tên)</i></div><div><b>Người duyệt</b><br><i>(Ký, ghi rõ họ tên)</i></div></div>'}
+    : signOffHtml({ signers: signerSlots('list').map((slot) => ({ role: slot.label, name: slot.name })) })}
 </body></html>`;
 }
 
@@ -184,18 +166,39 @@ export function printTables(options: PrintOptions): Promise<void> {
   return printHtml(buildHtml(options, landscape));
 }
 
+/** Bề ngang phần in được (px) theo `@page` A4 của trang: khổ giấy trừ lề trái / phải. */
+function printableWidth(html: string): number {
+  const page = /@page\s*\{\s*size:\s*A4\s+(landscape|portrait);\s*margin:\s*([^;}]+)/.exec(html);
+  const margins = (page?.[2] ?? '12mm').trim().split(/\s+/).map((value) => parseFloat(value) || 0);
+  const right = margins[1] ?? margins[0];
+  const left = margins[3] ?? right;
+  const paper = page?.[1] === 'landscape' ? 297 : 210;
+  return Math.floor(((paper - left - right) * 96) / 25.4);
+}
+
+/** Bảng nhiều cột rộng hơn giấy thì thu nhỏ cho vừa, thay vì mất cột bên phải hay cắt chữ. */
+function fitTables(doc: Document) {
+  const available = doc.body.clientWidth;
+  doc.querySelectorAll('table').forEach((table) => {
+    const needed = table.offsetWidth;
+    if (needed > available + 1) table.style.zoom = String(Math.floor((available / needed) * 1000) / 1000);
+  });
+}
+
 /** In một trang HTML hoàn chỉnh qua iframe ẩn. */
 export function printHtml(html: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
-    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0' });
+    // Khung rộng đúng bằng trang giấy (đặt ngoài màn hình) để đo được bảng có tràn không.
+    Object.assign(frame.style, { position: 'fixed', left: '-10000px', top: '0', width: `${printableWidth(html)}px`, height: '600px', border: '0' });
     const cleanup = () => window.setTimeout(() => frame.remove(), 1000);
 
     frame.onload = () => {
       const win = frame.contentWindow;
       if (!win) { cleanup(); reject(new Error('Không mở được khung in.')); return; }
       win.addEventListener('afterprint', cleanup);
+      fitTables(win.document);
       win.focus();
       win.print();
       resolve();

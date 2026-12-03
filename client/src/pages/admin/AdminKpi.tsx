@@ -74,7 +74,7 @@ export function AdminKpi({ section }: { section: KpiSection }) {
 
   if (!canView) {
     return (
-      <Card className="!rounded-none">
+      <Card className="">
         <CardContent>
           <p className="flex items-start gap-2.5 py-4 text-sm leading-relaxed text-slate-600">
             <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-500" />
@@ -96,7 +96,7 @@ export function AdminKpi({ section }: { section: KpiSection }) {
       <div className="space-y-5">
         {monthNav}
         <div className="space-y-2 border border-slate-200 bg-white p-4">
-          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-9 w-full !rounded-none" />)}
+          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-9 w-full " />)}
         </div>
       </div>
     );

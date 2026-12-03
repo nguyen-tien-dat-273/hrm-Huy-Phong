@@ -51,7 +51,7 @@ function MonthlyChip({ on, disabled, onToggle }: { on: boolean; disabled: boolea
       onClick={onToggle}
       aria-pressed={on}
       title={on ? 'Số được nhập mỗi tháng ở Bảng lương — bấm để quay lại công thức' : 'Bấm để nhập số mỗi tháng ở Bảng lương thay vì công thức'}
-      className={`rounded-none border px-1.5 py-0.5 text-[11px] font-bold leading-tight transition ${
+      className={`rounded-md border px-1.5 py-0.5 text-[11px] font-bold leading-tight transition ${
         on
           ? 'border-indigo-600 bg-indigo-600 text-white'
           : 'border-slate-300 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
@@ -156,7 +156,7 @@ export function SchemeRowsEditor({
     includeCatalog: !readOnly,
   });
 
-  const boxClass = (bad: boolean) => `flex min-h-11 items-center rounded-none border-2 bg-white px-3 text-sm dark:bg-slate-800 ${
+  const boxClass = (bad: boolean) => `flex min-h-11 items-center rounded-md border-2 bg-white px-3 text-sm dark:bg-slate-800 ${
     bad ? 'border-red-400' : 'border-slate-300 dark:border-slate-600'
   }`;
 
@@ -237,7 +237,7 @@ export function SchemeRowsEditor({
                       onClick={() => void removeRow(row)}
                       title="Bỏ dòng này"
                       aria-label={`Bỏ ${component.name}`}
-                      className="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
+                      className="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -253,7 +253,7 @@ export function SchemeRowsEditor({
         <AddLine candidates={candidates} groupOf={groupOf} onPick={(component) => addComponent(component.id)} onCreate={createLine} boxClass={boxClass} empty={ordered.length === 0} />
       )}
       {readOnly && ordered.length === 0 && (
-        <p className="rounded-none border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-600">Chưa có dòng nào.</p>
+        <p className="rounded border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-600">Chưa có dòng nào.</p>
       )}
     </div>
   );
@@ -330,7 +330,7 @@ function AddLine({ candidates, groupOf, onPick, onCreate, boxClass, empty }: {
         {open && total > 0 && (
           <div
             role="listbox"
-            className="absolute left-0 top-full z-40 mt-1 max-h-72 w-[min(22rem,80vw)] overflow-y-auto rounded-none border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
+            className="absolute left-0 top-full z-40 mt-1 max-h-72 w-[min(22rem,80vw)] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
           >
             {matches.map((component, index) => (
               <div

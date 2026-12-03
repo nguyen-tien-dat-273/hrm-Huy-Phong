@@ -178,7 +178,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm theo mã đề xuất, tên nhân viên / đơn vị, tháng…"
-            className="h-11 w-full rounded-none border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
+            className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
           />
         </div>
         <div className="w-48">
@@ -191,7 +191,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
       </div>
 
       {!canApprove && view === 'pending' && pendingTotal > 0 && (
-        <p className="rounded-none border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
           Bạn đang xem với quyền đọc. Chỉ người có chức năng <strong>Phê duyệt lương</strong> được ký.
         </p>
       )}
@@ -199,7 +199,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
       {loading ? (
         <ApprovalListSkeleton />
       ) : shownSchemes.length === 0 && shownRuns.length === 0 ? (
-        <Card className="!rounded-none">
+        <Card className="">
           <CardContent>
             <p className="py-10 text-center text-sm text-slate-600">
               {view === 'pending' ? 'Không có hồ sơ nào chờ duyệt.' : 'Chưa có lịch sử phê duyệt.'}
@@ -213,7 +213,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
             const total = totals.get(run.id);
             const open = expanded === key;
             return (
-              <Card className="!rounded-none" key={key}>
+              <Card className="" key={key}>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <button type="button" onClick={() => void toggle(key, 'RUN', run.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -231,7 +231,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
                     </span>
                   </div>
                   {total && (
-                    <div className="grid gap-2 rounded-none bg-slate-50 p-3 text-xs sm:grid-cols-4">
+                    <div className="grid gap-2 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-4">
                       <Stat label="Số phiếu" text={String(total.count)} />
                       <Stat label="Tổng các khoản cộng" text={formatVND(total.gross)} />
                       <Stat label="Tổng các khoản trừ" text={formatVND(total.deductions)} />
@@ -264,7 +264,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
             // Database miễn quy tắc "người trình không tự duyệt" cho Admin/CEO — giao diện khớp theo.
             const ownRequest = request.submitted_by === profile?.id && !isFullAdmin(profile);
             return (
-              <Card className="!rounded-none" key={key}>
+              <Card className="" key={key}>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <button type="button" onClick={() => void toggle(key, 'SCHEME', request.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -357,7 +357,7 @@ function PayloadList({ items, componentById, nameOf }: {
 }) {
   if (items.length === 0) return <p className="text-xs text-slate-600">Không có giá trị khai riêng.</p>;
   return (
-    <ul className="divide-y divide-slate-100 rounded-none border border-slate-200 text-xs">
+    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs">
       {items.map((item) => (
         <li key={item.component_id} className="flex items-center gap-2 px-3 py-1.5">
           <span className="font-semibold text-slate-700">{componentById.get(item.component_id)?.name ?? '?'}</span>
@@ -393,10 +393,10 @@ function SchemeChanges({ request, data, componentById }: {
       {changes.length === 0 ? (
         <p className="text-xs text-slate-600">Không đổi gì so với cơ chế hiện hành.</p>
       ) : (
-        <div className="overflow-x-auto rounded-none border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
           <table className="w-full min-w-[480px] text-xs border-collapse">
-            <thead className="bg-[#fdf2f4] dark:bg-[#201114] border-b-2 border-[#bf1f2b] dark:border-[#e66a76] shadow-[inset_0_-2px_0_#bf1f2b] dark:shadow-[inset_0_-2px_0_#e66a76]">
-              <tr className="text-left text-xs font-black uppercase tracking-wider text-[#5c0f16] dark:text-[#fde8ea]">
+            <thead className="bg-[#f6f8fb] dark:bg-[#1e293b] border-b-2 border-[#2563eb] dark:border-[#93c5fd] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
+              <tr className="text-left text-xs font-black uppercase tracking-wider text-[#1e293b] dark:text-[#e2e8f0]">
                 <th className="px-3.5 py-2.5">Nội dung</th>
                 <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3.5 py-2.5">Hiện hành</th>
                 <th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3.5 py-2.5">Đề xuất</th>
@@ -409,7 +409,7 @@ function SchemeChanges({ request, data, componentById }: {
                   <tr key={change.componentId} className="group hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors">
                     <td className="px-3.5 py-2.5 font-bold text-slate-900 dark:text-slate-100">
                       {component?.name ?? '?'}
-                      <span className={`ml-1.5 rounded-none px-1.5 py-0.5 text-[11px] font-bold ${
+                      <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[11px] font-bold ${
                         change.kind === 'ADDED' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : change.kind === 'REMOVED' ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                       }`}>
                         {change.kind === 'ADDED' ? 'MỚI' : change.kind === 'REMOVED' ? 'BỎ' : 'ĐỔI'}
@@ -438,8 +438,8 @@ export function Timeline({ rows, nameOf }: { rows: PayrollApprovalEvent[] | unde
     return (
       <div className="space-y-2 border-l-2 border-slate-100 pl-3" role="status" aria-busy="true">
         <span className="sr-only">Đang tải lịch sử…</span>
-        <Skeleton className="h-3.5 w-3/4 !rounded-none" />
-        <Skeleton className="h-3.5 w-1/2 !rounded-none" />
+        <Skeleton className="h-3.5 w-3/4 " />
+        <Skeleton className="h-3.5 w-1/2 " />
       </div>
     );
   }
