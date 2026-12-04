@@ -18,7 +18,8 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown';
 import { Input, Textarea } from '@/components/ui/Input';
-import { MoneyInput } from '@/components/payroll/MoneyInput';
+import { EditScopeBanner } from '@/components/payroll/EditScopeBanner';
+import { MoneyInput, isMoneyItem } from '@/components/payroll/MoneyInput';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { formatVND } from '@/lib/utils';
@@ -28,6 +29,7 @@ import { withKindSign } from '@/lib/formulaEntries';
 import { deletePayrollAdjustment, savePayrollAdjustment } from '@/lib/payrollData';
 import type { ComputedLine, MechanismRow, PayrollAdjustment } from '@/lib/payroll';
 import type { PayComponentKind, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface CatalogItem {
   code: string;
@@ -200,15 +202,15 @@ export function PersonAdjustmentModal({
 
   const remove = async (item: PayrollAdjustment) => {
     const ok = await confirm({
-      title: 'Xoá điều chỉnh này?',
+      title: 'Ẩn điều chỉnh này?',
       message: `Điều chỉnh này của ${person?.name ?? 'nhân sự'} sẽ không còn trên phiếu lương tháng ${monthLabel}.`,
-      confirmLabel: 'Xoá',
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
     const error = await deletePayrollAdjustment(item.id);
-    if (error) return toast('Xoá thất bại: ' + error, 'error');
-    toast('Đã xoá điều chỉnh.', 'success');
+    if (error) return toast('Ẩn thất bại: ' + error, 'error');
+    toast('Đã ẩn điều chỉnh.', 'success');
     onChanged();
   };
 
@@ -223,9 +225,11 @@ export function PersonAdjustmentModal({
   };
 
   return (
-    <Modal square open={!!person} onClose={close} title={`Điều chỉnh lương ${monthLabel}`} size="md">
+    <Modal square open={!!person} onClose={close} title="Điều chỉnh lương" size="md">
       {person && (
         <div className="space-y-5">
+          {!readOnly && <EditScopeBanner scope="month" month={monthLabel} />}
+
           <div className="flex items-center gap-3 rounded-md bg-slate-50 px-3.5 py-3">
             <Avatar name={person.name} url={person.avatar_url} size="sm" />
             <div className="min-w-0 flex-1">
@@ -238,7 +242,7 @@ export function PersonAdjustmentModal({
 
           {readOnly && (
             <p className="rounded border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-              Kỳ lương đã khoá / phát hành — chỉ xem các khoản điều chỉnh, không thể tạo mới hay xoá.
+              Kỳ lương đã khoá / phát hành — chỉ xem các khoản điều chỉnh, không thể tạo mới hay ẩn.
             </p>
           )}
 
@@ -265,7 +269,7 @@ export function PersonAdjustmentModal({
                           type="button"
                           onClick={() => void remove(item)}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
-                          aria-label="Xoá điều chỉnh"
+                          aria-label="Ẩn điều chỉnh"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -336,7 +340,7 @@ export function PersonAdjustmentModal({
                   </div>
                 </Field>
                 <Field label="Giá trị mới">
-                  <MoneyInput large value={newValue} onChange={setNewValue} placeholder="Nhập số" aria-label="Giá trị mới" />
+                  <MoneyInput money={isMoneyItem(target, targetName ?? '', targetKind ?? undefined, currentValue)} large value={newValue} onChange={setNewValue} placeholder="Nhập số" aria-label="Giá trị mới" />
                 </Field>
               </div>
             ) : (
@@ -419,10 +423,10 @@ export function PersonAdjustmentModal({
               />
             </Field>
 
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <FormActions>
               <Button type="button" variant="outline" onClick={close} disabled={saving}>Đóng</Button>
               <Button type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu điều chỉnh'}</Button>
-            </div>
+            </FormActions>
           </form>
           )}
         </div>

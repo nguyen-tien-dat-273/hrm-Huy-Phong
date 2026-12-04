@@ -2,7 +2,7 @@ import { type ReactNode, useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, KanbanSquare,
-  Bell, ChevronDown, Menu, X, ArrowLeft, KeyRound, LogOut, ShieldCheck,
+  Bell, ChevronDown, ArrowLeft, KeyRound, LogOut, ShieldCheck,
   UserCircle, BookOpen, Target, WalletCards, Clock, LayoutGrid, Moon, Sun,
   ClipboardList,
 } from 'lucide-react';
@@ -18,9 +18,11 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { notificationRoute } from '@/lib/notificationRoutes';
 import type { Notification } from '@/types';
 import { STAFF_NAV_ITEMS } from '@/config/navigation';
+import { MobileNav } from '@/components/layouts/MobileNav';
 import { PageErrorBoundary } from '@/components/PageErrorBoundary';
 import { useNavBadges } from '@/contexts/NavBadgeContext';
 import { CountBadge } from '@/components/ui/CountBadge';
+import { Breadcrumb } from '@/components/ui/Breadcrumb';
 
 /**
  * Cum chuc nang cua khu nhan vien.
@@ -97,7 +99,6 @@ export function StaffLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   /** Số thông báo chưa xem dẫn tới từng trang — hiện ở sidebar, ô module và nút bảng module. */
   const { countFor, countForAll } = useNavBadges();
@@ -209,7 +210,6 @@ export function StaffLayout({ children }: { children: ReactNode }) {
 
   const openModule = (name: string) => {
     setOpenGroup(name);
-    setSidebarOpen(false);
     setLauncherOpen(false);
     if (name === groupOfCurrentPath) return;
     const first = groupsWithItems.find((group) => group.name === name)?.items[0];
@@ -267,79 +267,6 @@ export function StaffLayout({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      {/* ================================================================
-          Off-canvas cho điện thoại — danh sách chức năng của module đang mở,
-          hiện đủ chữ; đổi module ở nút lưới trên header (giống khu quản trị).
-          ================================================================ */}
-      <aside className={`app-sidebar fixed md:hidden top-0 left-0 z-40 h-screen w-[18.5rem] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="min-h-20 flex items-center px-5 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logo-mark.png?v=3"
-              alt=""
-              aria-hidden="true"
-              className="h-9 w-9 flex-shrink-0 object-contain"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{orgName || 'HRM Huy Phong'}</p>
-            </div>
-          </div>
-          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Đóng menu điều hướng" className="ml-auto flex h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
-          {activeGroup ? (
-            <div className="space-y-1">
-              <div className="mb-3 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-3 pb-3">
-                <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded ${activeGroup.iconOn}`}>
-                  <activeGroup.icon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[15px] font-bold leading-snug text-slate-900 dark:text-slate-100">{activeGroup.name}</span>
-                  <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">{activeGroup.items.length} chức năng</span>
-                </span>
-              </div>
-
-              {activeGroup.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setSidebarOpen(false)}
-                    className={({ isActive }) =>
-                      `group flex items-start gap-3 rounded-md px-3 py-2.5 transition-colors duration-200 ${
-                        isActive ? 'relative bg-indigo-50 ring-1 ring-indigo-200 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-indigo-600 dark:bg-indigo-500/15 dark:ring-indigo-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
-                      }`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <Icon className={`mt-0.5 h-5 w-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-105 ${
-                          isActive ? 'text-indigo-700 dark:text-indigo-300' : 'text-indigo-600 dark:text-indigo-400'
-                        }`} />
-                        <span className="min-w-0 flex-1">
-                          <span className={`block text-sm font-semibold leading-snug ${
-                            isActive ? 'text-indigo-800 dark:text-indigo-200' : 'text-slate-800 dark:text-slate-200'
-                          }`}>
-                            {item.label}
-                          </span>
-                        </span>
-                        <CountBadge count={countFor(item.to)} className="mt-0.5" />
-                      </>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          ) : null}
-        </nav>
-      </aside>
-
-      {sidebarOpen && <div className="fixed inset-0 bg-slate-900/50 z-[38] md:hidden" onClick={() => setSidebarOpen(false)} />}
-
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
@@ -348,15 +275,17 @@ export function StaffLayout({ children }: { children: ReactNode }) {
               duoc duoi kich thuoc noi dung - thieu no thi header phinh ra va
               day ca trang tran ngang, dung loi da gap ben khu quan tri. */}
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Mở menu điều hướng" className="flex h-11 w-11 items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:hidden">
-              <Menu className="w-5 h-5" />
-            </button>
             <div className="flex min-w-0 flex-col">
-              <div className="flex items-center gap-2">
-                {currentPage?.group && <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">{currentPage.group}</span>}
-                {currentPage?.group && <span className="hidden sm:inline text-slate-600 dark:text-slate-400">/</span>}
-                <h1 className="font-display truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">{currentPage?.label || 'Cổng nhân viên'}</h1>
-              </div>
+              <Breadcrumb
+                items={currentPage
+                  ? [
+                      ...(currentPage.group
+                        ? [{ label: currentPage.group, to: groupsWithItems.find((group) => group.name === currentPage.group)?.items[0]?.to }]
+                        : []),
+                      { label: currentPage.label, to: currentPage.to.split(/[?#]/, 1)[0] },
+                    ]
+                  : [{ label: 'Cổng nhân viên' }]}
+              />
               {!currentPage && (
                 <p className="hidden max-w-[560px] truncate text-xs text-slate-600 dark:text-slate-400 sm:block">
                   {`${getGreeting()}, ${profile?.name}`}
@@ -436,16 +365,6 @@ export function StaffLayout({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
-
-            {/* Chuyển sáng/tối */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex h-11 w-11 items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-            >
-              {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </button>
 
             {/* Notifications */}
             <div className="relative" ref={notifRef}>
@@ -540,6 +459,16 @@ export function StaffLayout({ children }: { children: ReactNode }) {
                     Đổi mật khẩu
                   </button>
                   <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors text-left"
+                  >
+                    <span className="w-7 h-7 rounded bg-amber-50 dark:bg-amber-500/15 flex items-center justify-center">
+                      {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-600 dark:text-amber-400" /> : <Moon className="w-4 h-4 text-amber-600" />}
+                    </span>
+                    {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+                  </button>
+                  <button
                     onClick={handleSignOut}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors text-left"
                   >
@@ -560,6 +489,17 @@ export function StaffLayout({ children }: { children: ReactNode }) {
           <PageErrorBoundary>{children}</PageErrorBoundary>
         </main>
       </div>
+
+      <MobileNav
+        items={(activeGroup?.items ?? []).map((item) => {
+          const base = item.to.split(/[?#]/, 1)[0];
+          return {
+            to: item.to, label: item.label, icon: item.icon,
+            active: location.pathname === base || location.pathname.startsWith(base + '/'),
+            count: countFor(item.to),
+          };
+        })}
+      />
     </div>
   );
 }

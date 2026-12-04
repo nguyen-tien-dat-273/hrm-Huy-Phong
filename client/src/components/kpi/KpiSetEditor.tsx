@@ -10,6 +10,7 @@
 // dòng vừa thêm chưa lưu mới bỏ được. Bộ không xoá, chỉ khoá (ngừng áp dụng).
 // ============================================================================
 
+import { MoneyInput, isDongText } from '@/components/payroll/MoneyInput';
 import { Fragment, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, FileSpreadsheet, Lock, LockOpen, Plus, Printer, Save, Trash2, TriangleAlert } from 'lucide-react';
@@ -417,7 +418,7 @@ export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedde
         </Button>
 
         {showBar && (
-          <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
+          <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 lg:pl-64">
               <p className={`flex min-w-0 items-center gap-1.5 text-sm ${problems.length > 0 ? 'text-red-600' : 'text-slate-600'}`}
                 title={problems.join(' · ')}>
@@ -557,11 +558,11 @@ function ItemBlock({ item, no, open, categories, onToggle, onChange, onRemove }:
             {range ? (
               <div className="flex items-center gap-1 text-xs text-slate-700 dark:text-slate-300">
                 Từ
-                <input value={range.min} inputMode="decimal" aria-label="Từ" className={`${numCls} !w-16`}
-                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, min: numeric(event.target.value) } : entry)) })} />
+                <MoneyInput bare min={0} money={isDongText(item.value_unit)} value={parseNum(range.min) ?? Number.NaN} aria-label="Từ" className={`${numCls} !w-16`}
+                  onChange={(v) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, min: Number.isFinite(v) ? String(v).replace('.', ',') : '' } : entry)) })} />
                 dưới
-                <input value={range.max} inputMode="decimal" aria-label="Dưới" className={`${numCls} !w-16`}
-                  onChange={(event) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, max: numeric(event.target.value) } : entry)) })} />
+                <MoneyInput bare min={0} money={isDongText(item.value_unit)} value={parseNum(range.max) ?? Number.NaN} aria-label="Dưới" className={`${numCls} !w-16`}
+                  onChange={(v) => onChange({ ranges: item.ranges.map((entry, k) => (k === i ? { ...entry, max: Number.isFinite(v) ? String(v).replace('.', ',') : '' } : entry)) })} />
                 {unit}
                 <IconButton label="Bỏ dải" danger onClick={() => onChange({ ranges: item.ranges.filter((_, k) => k !== i) })}><Trash2 className="h-3.5 w-3.5" /></IconButton>
               </div>

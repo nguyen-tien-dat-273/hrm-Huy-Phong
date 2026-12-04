@@ -21,6 +21,7 @@ import { hasPermission } from '@/lib/permissions';
 import { formatDate } from '@/lib/utils';
 import type { DocumentType, ProjectDocument } from '@/types';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 type Source = 'upload' | 'link';
 
@@ -170,11 +171,11 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
 
   const handleDelete = async (doc: ProjectDocument) => {
     const ok = await confirm({
-      title: `Xóa "${doc.title}"?`,
+      title: `Ẩn "${doc.title}"?`,
       message: doc.storage_path
-        ? 'File sẽ bị xóa vĩnh viễn khỏi hệ thống. Không thể hoàn tác.'
+        ? 'Tài liệu sẽ không còn hiển thị.'
         : 'Liên kết sẽ bị gỡ khỏi dự án. File gốc trên Google Drive không bị ảnh hưởng.',
-      confirmLabel: 'Xóa',
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
@@ -184,7 +185,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
       toast(error, 'error');
       return;
     }
-    toast('Đã xóa tài liệu.', 'success');
+    toast('Đã ẩn tài liệu.', 'success');
     load();
   };
 
@@ -298,7 +299,7 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
                   )}
                   <button
                     onClick={() => handleDelete(doc)}
-                    title="Xóa"
+                    title="Ẩn"
                     className="p-2 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -408,12 +409,12 @@ export function ProjectDocuments({ projectId }: { projectId: string }) {
             </label>
           )}
 
-          <div className="flex gap-3 pt-1">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting} theme="admin">
               {submitting ? 'Đang lưu...' : 'Thêm tài liệu'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
     </div>

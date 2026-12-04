@@ -26,6 +26,7 @@ import { describeDbError } from '@/lib/dbError';
 import { formatDate } from '@/lib/utils';
 import { isFullAdmin } from '@/lib/permissions';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 const BUCKET = 'process-documents';
 
@@ -106,7 +107,7 @@ export function AdminProcessLibrary() {
   useEffect(() => { void load(); }, []);
 
   const unitName = (id: string | null) =>
-    id ? units.find((u) => u.id === id)?.name ?? 'Đơn vị đã xoá' : 'Toàn công ty';
+    id ? units.find((u) => u.id === id)?.name ?? 'Đơn vị đã ẩn' : 'Toàn công ty';
 
   const visible = useMemo(
     () => docs.filter((doc) => showSuperseded || doc.status !== 'SUPERSEDED'),
@@ -267,7 +268,7 @@ export function AdminProcessLibrary() {
           <div className="flex flex-wrap gap-2"><Badge className="bg-slate-100 text-slate-700">{CATEGORY_LABEL[selectedDoc.category]}</Badge><Badge className={STATUS_STYLE[selectedDoc.status].color}>{STATUS_STYLE[selectedDoc.status].label}</Badge><Badge className="bg-indigo-50 text-indigo-700">{selectedDoc.version_label}</Badge></div>
           <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3"><div><dt className="text-xs text-slate-600">Mã tài liệu</dt><dd className="mt-1 font-mono font-semibold">{selectedDoc.code}</dd></div><div><dt className="text-xs text-slate-600">Phạm vi</dt><dd className="mt-1 font-medium">{unitName(selectedDoc.unit_id)}</dd></div><div><dt className="text-xs text-slate-600">Ngày hiệu lực</dt><dd className="mt-1 font-medium">{formatDate(selectedDoc.effective_from)}</dd></div></dl>
           <div><h3 className="text-sm font-semibold text-slate-800">Nội dung / tóm tắt</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{selectedDoc.summary || 'Chưa có phần tóm tắt.'}</p></div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="text-xs text-slate-600">{selectedDoc.file_name || 'Chưa đính kèm file'}</span>{selectedDoc.file_path && <Button variant="outline" onClick={() => void openFile(selectedDoc)}><FileText className="h-4 w-4" />Mở tài liệu đầy đủ</Button>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="text-xs text-slate-600">{selectedDoc.file_name || 'Chưa đính kèm file'}</span>{selectedDoc.file_path && <Button variant="outline" onClick={() => void openFile(selectedDoc)}><FileText className="h-4 w-4" />Mở tài liệu</Button>}</div>
         </div>}
       </Modal>
 
@@ -334,12 +335,12 @@ export function AdminProcessLibrary() {
           <Textarea label="Tóm tắt" value={draft.summary}
             onChange={(e) => setDraft({ ...draft, summary: e.target.value })} />
 
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setOpen(false)} disabled={saving}>Hủy</Button>
             <Button theme="admin" onClick={() => void save()} disabled={saving}>
               {saving ? 'Đang lưu…' : 'Ban hành'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </div>

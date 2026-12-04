@@ -1,23 +1,21 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CalendarDays, CheckCircle2, Clock, Fingerprint,
-  ClipboardList, LogIn, LogOut, Flame, Briefcase,
+  CalendarDays, CheckCircle2, Clock,
+  ClipboardList, Flame, Briefcase,
 } from 'lucide-react';
 import { startOfMonth, endOfMonth, getDaysInMonth, format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/contexts/ToastContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { formatDate, formatTime, getTodayString, toDateString } from '@/lib/utils';
 import { LEAVE_TYPE_CONFIG } from '@/lib/leave';
 import { EMPTY_SCHEDULES, fetchWorkSchedules, dayWeight, monthStandardDays, scheduleForDate, halfDayWindow, measurePunctuality, type ScheduleSet } from '@/lib/workSchedule';
-import { Card, CardContent } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Button } from '@/components/ui/Button';
 import { MonthNav } from '@/components/ui/MonthNav';
 import type { Attendance, LeaveRequest } from '@/types';
 import { Tabs } from '@/components/ui/Tabs';
@@ -101,7 +99,6 @@ const statusLabel = (record: Attendance): string => {
 };
 
 const TABS = [
-  { key: 'today', label: 'Hôm nay' },
   { key: 'calendar', label: 'Lịch công' },
   { key: 'log', label: 'Nhật ký' },
   { key: 'report', label: 'Báo cáo' },
@@ -109,17 +106,13 @@ const TABS = [
 
 export function StaffDeviceAttendance() {
   const { profile } = useAuth();
-  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [checkingOut, setCheckingOut] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statTab, setStatTab] = useState<'incurred' | 'normal'>('incurred');
-  const [tab, setTab] = useState<'today' | 'calendar' | 'log' | 'report'>('today');
+  const [tab, setTab] = useState<'calendar' | 'log' | 'report'>('calendar');
 
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()));
   const [monthRecords, setMonthRecords] = useState<Attendance[]>([]);
-  const [recentRecords, setRecentRecords] = useState<Attendance[]>([]);
   const [monthLeaves, setMonthLeaves] = useState<LeaveRequest[]>([]);
   const [monthRequests, setMonthRequests] = useState<StaffAttendanceRequestRow[]>([]);
   const [schedules, setSchedules] = useState<ScheduleSet>(EMPTY_SCHEDULES);
@@ -146,21 +139,13 @@ export function StaffDeviceAttendance() {
     if (!profile) return;
     if (!silent) setLoading(true);
 
-    const recentCutoff = toDateString(new Date(Date.now() - 3 * 86_400_000));
-    const [attRes, recentRes, leaveRes, reqRes, schedSet, holRes] = await Promise.all([
+    const [attRes, leaveRes, reqRes, schedSet, holRes] = await Promise.all([
       supabase
         .from('attendance')
         .select('*')
         .eq('user_id', profile.id)
         .gte('date', monthStartStr)
         .lte('date', monthEndStr)
-        .order('date', { ascending: false })
-        .order('check_in_time', { ascending: false }),
-      supabase
-        .from('attendance')
-        .select('*')
-        .eq('user_id', profile.id)
-        .gte('date', recentCutoff)
         .order('date', { ascending: false })
         .order('check_in_time', { ascending: false }),
       supabase
@@ -187,7 +172,6 @@ export function StaffDeviceAttendance() {
 
     setLoadError(attRes.error ? describeDbError(attRes.error) : null);
     setMonthRecords((attRes.data || []) as Attendance[]);
-    setRecentRecords((recentRes.data || []) as Attendance[]);
     setMonthLeaves(((leaveRes.data || []) as LeaveRequest[]).filter((l) => !l.is_cancelled));
     setMonthRequests((reqRes.error ? [] : (reqRes.data || [])) as StaffAttendanceRequestRow[]);
     setSchedules(schedSet);
@@ -205,21 +189,6 @@ export function StaffDeviceAttendance() {
     () => void loadData(true),
     { enabled: !!profile, channelKey: `staff-device-attendance-${profile?.id || 'anonymous'}` },
   );
-
-  const allKnownRecords = useMemo(() => {
-    const map = new Map<string, Attendance>();
-    for (const r of recentRecords) map.set(r.id, r);
-    for (const r of monthRecords) map.set(r.id, r);
-    return Array.from(map.values());
-  }, [recentRecords, monthRecords]);
-
-  const todayRecord = allKnownRecords.find((record) => record.date === today) || null;
-  const checkoutRecord = allKnownRecords.find((record) => {
-    if (record.check_out_time || !record.check_in_time) return false;
-    const ageHours = (Date.now() - new Date(record.check_in_time).getTime()) / 3_600_000;
-    return ageHours >= 0 && ageHours <= 36;
-  }) || null;
-  const focusRecord = (todayRecord && !todayRecord.check_out_time ? todayRecord : checkoutRecord) || todayRecord;
 
   // Xây dựng dữ liệu từng ngày trong tháng (1..daysInMonth)
   const calendarData = useMemo(() => {
@@ -438,112 +407,6 @@ export function StaffDeviceAttendance() {
     [calendarData.days, selectedDate],
   );
 
-  // Check-in trên HRM là LỐI NGOẠI LỆ: quên quét máy, hoặc làm ngoài văn
-  // phòng. Đã quét máy rồi thì trigger attendance_block_manual_after_device
-  // dưới database chặn — giao diện ẩn nút chỉ là lớp ngoài, người dùng gọi
-  // thẳng API vẫn không tạo được dòng thứ hai cùng ngày.
-  const handleCheckIn = async () => {
-    if (!profile) return;
-    if (todayRecord) {
-      if (!todayRecord.check_in_time) {
-        setCheckingIn(true);
-        const { error } = await supabase
-          .from('attendance')
-          .update({ check_in_time: new Date().toISOString() })
-          .eq('id', todayRecord.id)
-          .eq('user_id', profile.id);
-        setCheckingIn(false);
-        if (error) {
-          toast(`Check-in thất bại: ${describeDbError(error)}`, 'error');
-          return;
-        }
-        toast('Đã bổ sung giờ check-in.', 'success');
-        await loadData(true);
-        setTab('calendar');
-      }
-      return;
-    }
-    setCheckingIn(true);
-    const { error } = await supabase.from('attendance').insert({
-      user_id: profile.id,
-      date: today,
-      check_in_time: new Date().toISOString(),
-      status: 'active',
-      check_in_method: 'MANUAL',
-      approved_by_lead: false,
-    });
-    setCheckingIn(false);
-    if (error) {
-      toast(`Check-in thất bại: ${describeDbError(error)}`, 'error');
-      await loadData(true);
-      return;
-    }
-    toast('Đã check-in. Nhớ bấm Check-out khi về.', 'success');
-    await loadData(true);
-    setTab('calendar');
-  };
-
-  const handleCheckOut = async (targetId?: string) => {
-    if (!profile) return;
-    const target = (targetId ? allKnownRecords.find((r) => r.id === targetId) : null)
-      || (todayRecord && !todayRecord.check_out_time ? todayRecord : null)
-      || checkoutRecord;
-
-    setCheckingOut(true);
-    const nowIso = new Date().toISOString();
-
-    if (target && !target.check_out_time) {
-      const { data, error } = await supabase
-        .from('attendance')
-        .update({ check_out_time: nowIso, status: 'completed' })
-        .eq('id', target.id)
-        .eq('user_id', profile.id)
-        .is('check_out_time', null)
-        .select('id')
-        .maybeSingle();
-      setCheckingOut(false);
-      if (error) {
-        toast(`Checkout thất bại: ${describeDbError(error)}`, 'error');
-        return;
-      }
-      if (!data) {
-        toast('Bản ghi vừa được cập nhật ở nơi khác. Đang tải lại dữ liệu.', 'warning');
-      } else {
-        toast('Checkout thành công. Giờ ra đã được ghi nhận.', 'success');
-      }
-      await loadData(true);
-      setTab('calendar');
-      return;
-    }
-
-    // Chưa có bản ghi hôm nay: cho phép check out khi chưa check in.
-    // Nguồn luôn là MANUAL: nguồn DEVICE chỉ máy chấm công được ghi (database chặn
-    // nhân viên tự tạo), nếu không thì ngày này sẽ tự được duyệt không cần quản lý.
-    const { error } = await supabase
-      .from('attendance')
-      .insert({
-        user_id: profile.id,
-        date: today,
-        check_in_time: null,
-        check_out_time: nowIso,
-        status: 'completed',
-        check_in_method: 'MANUAL',
-        approved_by_lead: false,
-      })
-      .select('id')
-      .maybeSingle();
-
-    setCheckingOut(false);
-    if (error) {
-      toast(`Checkout thất bại: ${describeDbError(error)}`, 'error');
-      await loadData(true);
-      return;
-    }
-    toast('Checkout thành công. Giờ vào sẽ được bổ sung sau.', 'success');
-    await loadData(true);
-    setTab('calendar');
-  };
-
   if (loading) return <div className="space-y-5"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full rounded-md" /><Skeleton className="h-80 w-full rounded-md" /></div>;
   if (loadError) return <Card><ErrorState message={loadError} onRetry={() => loadData()} /></Card>;
 
@@ -552,7 +415,7 @@ export function StaffDeviceAttendance() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs items={TABS.map((item) => ({ key: item.key, label: item.label, count: item.key === 'log' ? monthRecords.length : undefined }))} value={tab} onChange={setTab} />
         <div className="flex flex-wrap items-center gap-2">
-          {tab !== 'today' && <MonthNav value={monthStart} onChange={setMonthStart} theme="staff" />}
+          <MonthNav value={monthStart} onChange={setMonthStart} />
           <Link to="/staff/leave" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-700">
             <Briefcase className="h-4 w-4" /> Đơn từ & Nghỉ phép
           </Link>
@@ -561,90 +424,6 @@ export function StaffDeviceAttendance() {
           </Link>
         </div>
       </div>
-
-      {tab === 'today' && (
-        <>
-          {!todayRecord && focusRecord && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5">
-            <p className="text-sm font-semibold text-slate-900">Chưa có giờ vào hôm nay</p>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-              <Button theme="staff" onClick={handleCheckIn} disabled={checkingIn || checkingOut}>
-                <LogIn className="h-4 w-4" />
-                {checkingIn ? 'Đang check-in…' : 'Check-in hôm nay'}
-              </Button>
-              <Button variant="outline" onClick={() => handleCheckOut()} disabled={checkingOut || checkingIn}>
-                <LogOut className="h-4 w-4" />
-                {checkingOut ? 'Đang checkout…' : 'Check-out hôm nay'}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <Card className="overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-6 sm:py-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900"><CalendarDays className="h-4 w-4" />{focusRecord?.date === today ? 'Hôm nay' : 'Ca cần checkout'} · {formatDate(focusRecord?.date || today)}</div>
-          </div>
-          <CardContent className="p-4 sm:p-6">
-            {!focusRecord ? (
-              <div className="py-8 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-md bg-slate-100 text-slate-600"><Fingerprint className="h-8 w-8" /></div>
-                <h2 className="mt-4 font-display text-lg font-bold text-slate-800">Chưa có giờ vào hôm nay</h2>
-                <div className="mt-5 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center sm:gap-3">
-                  <Button theme="staff" onClick={handleCheckIn} disabled={checkingIn || checkingOut}>
-                    <LogIn className="h-4 w-4" />
-                    {checkingIn ? 'Đang check-in…' : 'Check-in trên HRM'}
-                  </Button>
-                  <Button variant="outline" onClick={() => handleCheckOut()} disabled={checkingOut || checkingIn}>
-                    <LogOut className="h-4 w-4" />
-                    {checkingOut ? 'Đang checkout…' : 'Check-out (chưa check-in)'}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-                <div className={`min-w-0 rounded-lg border p-4 sm:p-5 ${!focusRecord.check_in_time && focusRecord.check_out_time ? 'border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/70' : 'border-emerald-200 bg-emerald-50/60'}`}>
-                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <div className="min-w-0">
-                      <p className={`text-xs font-bold uppercase tracking-widest ${!focusRecord.check_in_time && focusRecord.check_out_time ? 'text-slate-600 dark:text-slate-400' : 'text-emerald-700'}`}>
-                        {focusRecord.check_in_time ? 'Giờ vào đã ghi nhận' : 'Giờ ra đã ghi nhận'}
-                      </p>
-                      <p className="mt-2 font-display text-4xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
-                        {focusRecord.check_in_time ? formatTime(focusRecord.check_in_time) : formatTime(focusRecord.check_out_time)}
-                      </p>
-                    </div>
-                    <Badge className="max-w-full whitespace-normal bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700">
-                      <Fingerprint className="mr-1 h-3.5 w-3.5" />{sourceLabel(focusRecord)}
-                    </Badge>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                    {!focusRecord.check_in_time && focusRecord.check_out_time
-                      ? `Checkout lúc ${formatTime(focusRecord.check_out_time)} · Chưa có giờ vào (sẽ bổ sung qua máy chấm công).`
-                      : focusRecord.check_out_time
-                      ? `Checkout lúc ${formatTime(focusRecord.check_out_time)}`
-                      : 'Chưa checkout'}
-                  </p>
-                  {!focusRecord.check_out_time && (
-                    <Button theme="staff" onClick={() => handleCheckOut(focusRecord.id)} disabled={checkingOut} className="mt-4 h-12 w-full text-base sm:mt-5 sm:h-auto sm:w-auto sm:text-sm">
-                      <LogOut className="h-4 w-4" />
-                      {checkingOut ? 'Đang checkout…' : 'Checkout cuối ngày'}
-                    </Button>
-                  )}
-                  {!focusRecord.check_in_time && focusRecord.check_out_time && (
-                    <Button variant="outline" size="sm" onClick={handleCheckIn} disabled={checkingIn} className="mt-4 w-full sm:w-auto">
-                      <LogIn className="h-4 w-4" />
-                      {checkingIn ? 'Đang check-in…' : 'Check-in bổ sung'}
-                    </Button>
-                  )}
-                </div>
-                <div className="min-w-0 space-y-3">
-                  <InfoRow icon={<CheckCircle2 className="h-4 w-4" />} label="Trạng thái" value={statusLabel(focusRecord)} />
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        </>
-      )}
 
       {tab === 'calendar' && (
         <div className="space-y-3">
@@ -980,8 +759,4 @@ export function StaffDeviceAttendance() {
       )}
     </div>
   );
-}
-
-function InfoRow({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return <div className="flex items-center gap-3 rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3"><span className="flex-shrink-0 text-slate-600">{icon}</span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</p><p className="break-words text-sm font-black leading-snug text-slate-900 dark:text-slate-100">{value}</p></div></div>;
 }

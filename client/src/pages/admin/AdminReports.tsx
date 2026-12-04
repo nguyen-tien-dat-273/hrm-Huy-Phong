@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { describeDbError } from '@/lib/dbError';
 import { fetchProfileMap } from '@/lib/profileDirectory';
 import { toDateString } from '@/lib/utils';
@@ -148,7 +149,7 @@ function OperationalReports() {
     ] = await Promise.all([
       supabase.from('projects').select('*'),
       supabase.from('tasks').select('*'),
-      supabase.from('attendance').select('*'),
+      fetchAll((from, to) => supabase.from('attendance').select('*').order('id').range(from, to)),
     ]);
 
     const firstError = projErr ?? taskErr ?? attErr;

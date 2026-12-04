@@ -47,8 +47,8 @@ export const ADMIN_FUNCTIONS: Record<AdminFunctionCode, { label: string; descrip
 };
 
 export const PERMISSION_LABELS: Record<AdminPermission, { label: string; desc: string }> = {
-  users:      { label: 'Quản lý User',    desc: 'Thêm, sửa, xóa tài khoản và cấp mật khẩu tạm' },
-  projects:   { label: 'Quản lý Dự án',   desc: 'Tạo/sửa/xóa dự án, tác vụ và thành viên' },
+  users:      { label: 'Quản lý User',    desc: 'Thêm, sửa, ẩn tài khoản và cấp mật khẩu tạm' },
+  projects:   { label: 'Quản lý Dự án',   desc: 'Tạo/sửa/ẩn dự án, tác vụ và thành viên' },
   reports:    { label: 'Báo cáo',         desc: 'Xem báo cáo tổng hợp toàn công ty' },
   attendance: { label: 'Chấm công',       desc: 'Quản lý máy chấm công, bảng công và giờ làm chuẩn' },
   leave:      { label: 'Nghỉ phép',         desc: 'Xem và duyệt nghỉ phép, hủy phép và quản lý quỹ phép năm' },

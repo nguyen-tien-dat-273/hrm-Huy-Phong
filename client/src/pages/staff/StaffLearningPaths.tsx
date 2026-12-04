@@ -1,5 +1,7 @@
+import type { ProcessState } from '@/components/ui/ProcessRail';
+import { Timeline } from '@/components/ui/Timeline';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock3, Send } from 'lucide-react';
+import { CheckCircle2, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -9,14 +11,14 @@ import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { notifyUser, notifyUsers } from '@/lib/assignments';
-import { createTrainingVideoUrl } from '@/lib/training';
+import { createTrainingDocumentUrl, createTrainingVideoUrl } from '@/lib/training';
 
 type Assignment = { id: string; path_id: string; user_id: string; status: string };
 type PathRow = { id: string; title: string; description: string | null };
 type Milestone = { id: string; path_id: string; title: string; sort_order: number };
 type Step = { id: string; milestone_id: string; title: string; instructions: string | null; approver_id: string; alternate_approver_id: string | null; course_id: string | null; sort_order: number };
 type Submission = { id: string; assignment_id: string; step_id: string; attempt: number; submission_text: string | null; file_path: string | null; file_name: string | null; status: string; review_note: string | null };
-type Course = { id: string; title: string; resource_url: string | null; video_path: string | null };
+type Course = { id: string; title: string; resource_url: string | null; video_path: string | null; document_path: string | null; document_file_name: string | null };
 
 export function StaffLearningPaths() {
   const { profile } = useAuth();
@@ -27,6 +29,7 @@ export function StaffLearningPaths() {
   const [steps, setSteps] = useState<Step[]>([]);
   const [courses, setCourses] = useState<Record<string, Course>>({});
   const [courseVideos, setCourseVideos] = useState<Record<string, string>>({});
+  const [courseDocuments, setCourseDocuments] = useState<Record<string, string>>({});
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [reviewQueue, setReviewQueue] = useState<Submission[]>([]);
   const [assignmentUsers, setAssignmentUsers] = useState<Record<string, string>>({});
@@ -77,15 +80,17 @@ export function StaffLearningPaths() {
     setReviewQueue(queueRows);
     const courseIds = [...new Set([...allSteps, ...reviewSteps].map((step) => step.course_id).filter((id): id is string => Boolean(id)))];
     if (courseIds.length) {
-      const coursesResult = await supabase.from('training_courses').select('id,title,resource_url,video_path').in('id', courseIds);
+      const coursesResult = await supabase.from('training_courses').select('id,title,resource_url,video_path,document_path,document_file_name').in('id', courseIds);
       const nextCourses: Record<string, Course> = {};
       const nextVideos: Record<string, string> = {};
+      const nextDocuments: Record<string, string> = {};
       for (const course of (coursesResult.data || []) as Course[]) {
         nextCourses[course.id] = course;
         if (course.video_path) { const signed = await createTrainingVideoUrl(course.video_path); if (signed.url) nextVideos[course.id] = signed.url; }
+        if (course.document_path) { const signed = await createTrainingDocumentUrl(course.document_path); if (signed.url) nextDocuments[course.id] = signed.url; }
       }
-      setCourses(nextCourses); setCourseVideos(nextVideos);
-    } else { setCourses({}); setCourseVideos({}); }
+      setCourses(nextCourses); setCourseVideos(nextVideos); setCourseDocuments(nextDocuments);
+    } else { setCourses({}); setCourseVideos({}); setCourseDocuments({}); }
     const queueAssignments = queueRows.length ? await supabase.from('training_path_assignments').select('id,user_id').in('id', [...new Set(queueRows.map((x) => x.assignment_id))]) : { data: [], error: null };
     const userIds = [...new Set((queueAssignments.data || []).map((row) => row.user_id))];
     const userProfiles = userIds.length ? await supabase.from('profiles_directory').select('id,name').in('id', userIds) : { data: [], error: null };
@@ -139,15 +144,16 @@ export function StaffLearningPaths() {
       let unlocked = true;
       const doneCount = ordered.filter(({ step }) => latest(assignment.id, step.id)?.status === 'approved').length;
       const percent = ordered.length ? Math.round(doneCount / ordered.length * 100) : 0;
-      return <Card key={assignment.id}><CardContent><div className="flex items-center justify-between gap-2"><div><h4 className="font-semibold text-slate-800">{path?.title || 'Lộ trình'}</h4><p className="text-xs text-slate-600">{path?.description}</p></div><Badge className={assignment.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}>{assignment.status === 'completed' ? 'Hoàn tất' : `${percent}% hoàn thành`}</Badge></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-600" style={{ width: `${percent}%` }} /></div><div className="mt-4 space-y-3">{ordered.map(({ step, milestone }, index) => {
+      return <Card key={assignment.id}><CardContent><div className="flex items-center justify-between gap-2"><div><h4 className="font-semibold text-slate-800">{path?.title || 'Lộ trình'}</h4><p className="text-xs text-slate-600">{path?.description}</p></div><Badge className={assignment.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}>{assignment.status === 'completed' ? 'Hoàn tất' : `${percent}% hoàn thành`}</Badge></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-600" style={{ width: `${percent}%` }} /></div><div className="mt-4"><Timeline items={ordered.map(({ step, milestone }, index) => {
         const last = latest(assignment.id, step.id);
         const isUnlocked = unlocked;
         if (last?.status !== 'approved') unlocked = false;
         const key = `${assignment.id}:${step.id}`;
         const canSend = isUnlocked && last?.status !== 'pending' && assignment.status !== 'completed';
         const course = step.course_id ? courses[step.course_id] : null;
-        return <div key={step.id} className={`rounded-lg border p-3 ${isUnlocked ? 'border-indigo-100 bg-indigo-50/30' : 'border-slate-100 opacity-70'}`}><div className="flex items-center gap-2 text-xs text-slate-600"><span>{milestone.title} · Bước {index + 1}</span>{last?.status === 'approved' ? <Badge className="bg-emerald-50 text-emerald-700">Đã duyệt</Badge> : last?.status === 'pending' ? <Badge className="bg-amber-50 text-amber-700">Chờ duyệt</Badge> : last?.status === 'revision' ? <Badge className="bg-rose-50 text-rose-700">Cần làm lại</Badge> : !isUnlocked ? <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3"/>Đang khóa</span> : null}</div><p className="mt-1 font-medium text-slate-800">{step.title}</p>{step.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{step.instructions}</p>}{course && <div className="mt-3 rounded-lg border border-indigo-100 bg-white p-3"><p className="text-sm font-semibold text-indigo-900">Nội dung học: {course.title}</p>{courseVideos[course.id] && <video controls preload="metadata" className="mt-2 aspect-video w-full rounded-md bg-slate-900" src={courseVideos[course.id]} />}{course.resource_url && <a className="mt-2 inline-block text-sm font-medium text-indigo-700 underline" href={course.resource_url} target="_blank" rel="noreferrer">Mở tài liệu khóa học</a>}</div>}{last?.file_path && <button type="button" className="mt-2 text-sm font-medium text-indigo-700 underline" onClick={() => void openFile(last.file_path!)}>Tệp đã nộp: {last.file_name || 'Mở tệp'}</button>}{last?.review_note && <p className="mt-2 rounded bg-rose-50 p-2 text-sm text-rose-700">Phản hồi: {last.review_note}</p>}{canSend && <div className="mt-3 space-y-2"><Textarea label="Kết quả / nội dung nộp" value={drafts[key] ?? (last?.submission_text || '')} onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}/><label className="block text-sm text-slate-600">Tệp đính kèm (PDF, ảnh hoặc Word; tối đa 20 MB)<input className="mt-1 block w-full text-sm" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))}/></label>{files[key] && <p className="text-xs text-slate-600">{files[key]?.name}</p>}<Button size="sm" theme="staff" disabled={busy === key} onClick={() => void submit(assignment, step)}><Send className="h-4 w-4"/>{busy === key ? 'Đang gửi…' : 'Gửi kiểm duyệt'}</Button></div>}</div>;
-      })}</div></CardContent></Card>;
+        const state: ProcessState = last?.status === 'approved' ? 'done' : last?.status === 'pending' ? 'pending' : last?.status === 'revision' ? 'revision' : isUnlocked ? 'current' : 'locked';
+        return { key: step.id, label: `Bước ${index + 1}`, state, content: <div className={`rounded-lg border p-3 transition-colors ${state === 'current' ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200'}`}><div className="flex items-center gap-2 text-xs text-slate-600"><span>{milestone.title}</span>{last?.status === 'approved' ? <Badge className="bg-emerald-50 text-emerald-700">Đã duyệt</Badge> : last?.status === 'pending' ? <Badge className="bg-amber-50 text-amber-700">Chờ duyệt</Badge> : last?.status === 'revision' ? <Badge className="bg-rose-50 text-rose-700">Cần làm lại</Badge> : !isUnlocked ? <Badge className="bg-slate-100 text-slate-600">Đang khóa</Badge> : null}</div><p className="mt-1 font-medium text-slate-800">{step.title}</p>{step.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{step.instructions}</p>}{course && <div className="mt-3 rounded-lg border border-indigo-100 bg-white p-3"><p className="text-sm font-semibold text-indigo-900">Nội dung học: {course.title}</p>{courseVideos[course.id] && <video controls preload="metadata" className="mt-2 aspect-video w-full rounded-md bg-slate-900" src={courseVideos[course.id]} />}{courseDocuments[course.id] && <a className="mt-2 block text-sm font-medium text-indigo-700 underline" href={courseDocuments[course.id]} target="_blank" rel="noreferrer">{course.document_file_name || 'Tệp tài liệu'}</a>}{course.resource_url && <a className="mt-2 inline-block text-sm font-medium text-indigo-700 underline" href={course.resource_url} target="_blank" rel="noreferrer">Mở tài liệu khóa học</a>}</div>}{last?.file_path && <button type="button" className="mt-2 text-sm font-medium text-indigo-700 underline" onClick={() => void openFile(last.file_path!)}>Tệp đã nộp: {last.file_name || 'Mở tệp'}</button>}{last?.review_note && <p className="mt-2 rounded bg-rose-50 p-2 text-sm text-rose-700">Phản hồi: {last.review_note}</p>}{canSend && <div className="mt-3 space-y-2"><Textarea label="Kết quả / nội dung nộp" value={drafts[key] ?? (last?.submission_text || '')} onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}/><label className="block text-sm text-slate-600">Tệp đính kèm (PDF, ảnh hoặc Word; tối đa 20 MB)<input className="mt-1 block w-full text-sm" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))}/></label>{files[key] && <p className="text-xs text-slate-600">{files[key]?.name}</p>}<Button size="sm" theme="staff" disabled={busy === key} onClick={() => void submit(assignment, step)}><Send className="h-4 w-4"/>{busy === key ? 'Đang gửi…' : 'Gửi kiểm duyệt'}</Button></div>}</div> };
+      })} /></div></CardContent></Card>;
     })}
     {reviewQueue.length > 0 && <div className="space-y-3"><div><h3 className="font-display text-lg font-bold text-slate-800">Chờ bạn kiểm duyệt</h3></div>{reviewQueue.map((submission) => <Card key={submission.id}><CardContent className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-slate-800">{stepName(submission.step_id)}</p><p className="text-xs text-slate-600">Nhân viên: {assignmentUsers[submission.assignment_id] || '—'} · Lần nộp {submission.attempt}</p>{submission.submission_text && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{submission.submission_text}</p>}{submission.file_path && <button type="button" className="mt-2 text-sm font-medium text-indigo-700 underline" onClick={() => void openFile(submission.file_path!)}>{submission.file_name || 'Mở tệp đính kèm'}</button>}</div><div className="flex gap-2"><Button size="sm" variant="secondary" disabled={busy === submission.id} onClick={() => void review(submission, false)}>Yêu cầu làm lại</Button><Button size="sm" theme="staff" disabled={busy === submission.id} onClick={() => void review(submission, true)}><CheckCircle2 className="h-4 w-4"/>Duyệt</Button></div></CardContent></Card>)}</div>}
   </section>;

@@ -59,7 +59,7 @@ export function InstallPrompt() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:max-w-sm z-40 print:hidden">
+    <div className="fixed bottom-[calc(var(--mobile-nav-h,0px)+1rem)] inset-x-4 sm:inset-x-auto sm:right-6 sm:max-w-sm z-40 print:hidden">
       <div className="flex items-center gap-3 rounded-lg bg-white shadow-2xl ring-1 ring-slate-900/10 px-4 py-3">
         <div className="w-11 h-11 rounded-md bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center flex-shrink-0">
           <Download className="w-5 h-5" />

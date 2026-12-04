@@ -18,6 +18,7 @@ import { useConfirm } from '@/contexts/ConfirmContext';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { hoursPerDay, type ScheduleSet, type WorkSchedule } from '@/lib/workSchedule';
+import { FormActions } from '@/components/ui/FormActions';
 
 const SATURDAY_LABEL: Record<WorkSchedule['saturday_mode'], string> = {
   OFF: 'Nghỉ',
@@ -328,14 +329,14 @@ export function WorkScheduleCard({ set, loading, onChanged }: Props) {
               />
             </div>
 
-            <div className="flex gap-3 pt-1">
-              <Button variant="outline" onClick={() => setDraft(null)} className="flex-1" disabled={saving}>
+            <FormActions>
+              <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
                 Hủy
               </Button>
-              <Button onClick={save} className="flex-1" disabled={saving}>
+              <Button onClick={save} disabled={saving}>
                 {saving ? 'Đang lưu…' : 'Lưu'}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>

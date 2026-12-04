@@ -78,6 +78,27 @@ export interface PersonComputation {
   hasScheme: boolean;
 }
 
+/**
+ * Điều chỉnh gắn vào đầu mục mà cơ chế của người này chưa có: thêm dòng gốc 0
+ * để số điều chỉnh hiện đúng ở ô đó trên bảng lương, thay vì thành dòng riêng.
+ * Người chưa có cơ chế thì giữ nguyên.
+ */
+export function withAdjustedRows(
+  rows: MechanismRow[],
+  components: PayrollWorkspace['components'],
+  adjustments: PayrollWorkspace['adjustments'],
+): MechanismRow[] {
+  if (rows.length === 0) return rows;
+  const present = new Set(rows.map((row) => row.component.code.toUpperCase()));
+  const targets = new Set(adjustments.map((item) => item.component_code?.trim().toUpperCase()));
+  const added: MechanismRow[] = components
+    .filter((component) => targets.has(component.code.toUpperCase()) && !present.has(component.code.toUpperCase()))
+    .map((component) => ({
+      component, mode: 'VALUE', formula: null, amount: 0, sortOrder: component.sort_order, origin: null,
+    }));
+  return added.length > 0 ? [...rows, ...added] : rows;
+}
+
 export function computeForPerson(
   person: Profile,
   data: PayrollWorkspace,
@@ -143,14 +164,16 @@ export function computeForPerson(
   };
   stats.paidDays = stats.workDays + stats.leaveDays + stats.holidayDays;
 
+  const adjustments = data.adjustments.filter((adjustment) => adjustment.user_id === person.id);
+
   const computed = computePayslip({
     profile: person,
-    rows,
+    rows: withAdjustedRows(rows, data.components, adjustments),
     stats,
     params,
     inputs,
     catalogCodes: data.components.map((component) => component.code),
-    adjustments: data.adjustments.filter((adjustment) => adjustment.user_id === person.id),
+    adjustments,
     nameOf: nameResolver(data.components, params),
     trace: options.trace,
   });

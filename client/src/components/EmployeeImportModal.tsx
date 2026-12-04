@@ -25,6 +25,7 @@ import {
   type ImportPreview,
 } from '@/lib/employeeImport';
 import type { Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface EmployeeImportModalProps {
   open: boolean;
@@ -227,7 +228,7 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
         )}
 
         {/* ---- Bước 3: ghi ---- */}
-        <div className="flex items-center justify-end gap-2">
+        <FormActions>
           {busy && preview && (
             <span className="mr-auto text-xs text-slate-600">
               Đang ghi {written}/{preview.writable.length}…
@@ -243,7 +244,7 @@ export function EmployeeImportModal({ open, profiles, onClose, onImported }: Emp
           >
             {busy ? 'Đang ghi…' : `Cập nhật ${preview?.writable.length ?? 0} hồ sơ`}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Modal>
   );

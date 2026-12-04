@@ -10,19 +10,23 @@
 // được "khoản này bù cho tháng nào, vì sao" mà không phải đi hỏi ai.
 // ============================================================================
 
-import { useMemo, useState } from 'react';
+import { MoneyInput, numberOf, stringOf } from '@/components/payroll/MoneyInput';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { BAR_BUTTON, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { Input, Select, Textarea } from '@/components/ui/Input';
+import { MultiDropdown } from '@/components/ui/Dropdown';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { formatVND } from '@/lib/utils';
-import { deletePayrollAdjustment, savePayrollAdjustment } from '@/lib/payrollData';
+import { deletePayrollAdjustment, insertPayrollAdjustments } from '@/lib/payrollData';
 import type { PayrollAdjustment } from '@/lib/payroll';
 import { withKindSign } from '@/lib/formulaEntries';
 import type { PayComponentKind, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface AdjustmentsTabProps {
   profiles: Profile[];
@@ -35,11 +39,12 @@ interface AdjustmentsTabProps {
   /** Kỳ đã duyệt thì khóa — database cũng chặn, đây chỉ là lớp hiển thị. */
   readOnly: boolean;
   onChanged: () => void;
+  periodBadge: ReactNode;
+  monthPicker: ReactNode;
 }
 
 interface Draft {
-  id?: string;
-  user_id: string;
+  user_ids: string[];
   /** Đầu mục bị điều chỉnh; rỗng = dòng riêng ở cuối phiếu. */
   component_code: string;
   kind: 'RECOVERY' | 'CLAWBACK';
@@ -58,7 +63,7 @@ const KIND_SHORT: Record<Draft['kind'], string> = { RECOVERY: 'Tăng (+)', CLAWB
 const fromMonthInput = (value: string) => (value ? `${value}-01` : null);
 
 export function AdjustmentsTab({
-  profiles, components = [], adjustments, monthStart, monthLabel, actorId, readOnly, onChanged,
+  profiles, components = [], adjustments, monthStart, monthLabel, actorId, readOnly, onChanged, periodBadge, monthPicker,
 }: AdjustmentsTabProps) {
   const { toast } = useToast();
   const confirm = useConfirm();
@@ -101,7 +106,7 @@ export function AdjustmentsTab({
 
   const save = async () => {
     if (!draft) return;
-    if (!draft.user_id) {
+    if (!draft.user_ids.length) {
       toast('Chọn nhân sự được điều chỉnh.', 'warning');
       return;
     }
@@ -118,9 +123,8 @@ export function AdjustmentsTab({
     }
 
     setSaving(true);
-    const error = await savePayrollAdjustment({
-      ...(draft.id ? { id: draft.id } : {}),
-      user_id: draft.user_id,
+    const error = await insertPayrollAdjustments(draft.user_ids.map((user_id) => ({
+      user_id,
       month_start: monthStart,
       origin_month: fromMonthInput(draft.origin_month),
       component_code: draft.component_code || null,
@@ -129,14 +133,14 @@ export function AdjustmentsTab({
       reason: draft.reason.trim(),
       taxable: draft.taxable,
       created_by: actorId,
-    });
+    })));
     setSaving(false);
 
     if (error) {
       toast('Lưu điều chỉnh thất bại: ' + error, 'error');
       return;
     }
-    toast('Đã lưu điều chỉnh lương.', 'success');
+    toast(`Đã lưu điều chỉnh lương cho ${draft.user_ids.length} người.`, 'success');
     setDraft(null);
     onChanged();
   };
@@ -144,50 +148,45 @@ export function AdjustmentsTab({
   const remove = async (adjustment: PayrollAdjustment) => {
     const person = personById.get(adjustment.user_id);
     const ok = await confirm({
-      title: 'Xóa điều chỉnh này?',
+      title: 'Ẩn điều chỉnh này?',
       message:
         `Điều chỉnh ${KIND_SHORT[adjustment.kind].toLowerCase()} ` +
         `${formatVND(Number(adjustment.amount))} của ${person?.name ?? 'nhân sự'} ` +
         `sẽ không còn trên phiếu lương tháng ${monthLabel}.`,
-      confirmLabel: 'Xóa',
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
 
     const error = await deletePayrollAdjustment(adjustment.id);
     if (error) {
-      toast('Xóa thất bại: ' + error, 'error');
+      toast('Ẩn thất bại: ' + error, 'error');
       return;
     }
-    toast('Đã xóa điều chỉnh.', 'success');
+    toast('Đã ẩn điều chỉnh.', 'success');
     onChanged();
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-slate-800">Điều chỉnh lương tháng {monthLabel}</h3>
-        </div>
-        {!readOnly && (
-          <Button onClick={() => setDraft({
-            user_id: '', component_code: '', kind: 'RECOVERY', amount: '', reason: '', origin_month: '', taxable: true,
-          })}>
-            <Plus className="h-4 w-4" /> Thêm điều chỉnh
-          </Button>
-        )}
-      </div>
-
-      {readOnly && (
-        <p className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Kỳ lương tháng {monthLabel} đã khoá nên không thêm / sửa điều chỉnh được. Sai sót
-          phát hiện lúc này ghi vào điều chỉnh của kỳ đang mở.
-        </p>
-      )}
+      <Card className="overflow-hidden">
+      <TableToolbar>
+        {periodBadge}
+        <ToolbarEnd>
+          {monthPicker}
+          {!readOnly && (
+            <Button size="xs" square className={BAR_BUTTON} onClick={() => setDraft({
+              user_ids: [], component_code: '', kind: 'RECOVERY', amount: '', reason: '', origin_month: '', taxable: true,
+            })}>
+              <Plus className="h-3.5 w-3.5" /> Thêm điều chỉnh
+            </Button>
+          )}
+        </ToolbarEnd>
+      </TableToolbar>
 
       {adjustments.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Card className="">
+        <div className="grid grid-cols-1 border-b border-slate-300 dark:border-slate-700 sm:grid-cols-2">
+          <div>
             <CardContent className="flex items-center gap-3 py-4">
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-emerald-50 text-emerald-600">
                 <ArrowUpRight className="h-4.5 w-4.5" />
@@ -199,8 +198,8 @@ export function AdjustmentsTab({
                 </p>
               </div>
             </CardContent>
-          </Card>
-          <Card className="">
+          </div>
+          <div>
             <CardContent className="flex items-center gap-3 py-4">
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded bg-red-50 text-red-600">
                 <ArrowDownLeft className="h-4.5 w-4.5" />
@@ -212,11 +211,10 @@ export function AdjustmentsTab({
                 </p>
               </div>
             </CardContent>
-          </Card>
+          </div>
         </div>
       )}
 
-      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           {adjustments.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm font-semibold text-slate-600">
@@ -263,7 +261,7 @@ export function AdjustmentsTab({
                         <button
                           onClick={() => remove(adjustment)}
                           className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
-                          aria-label="Xóa điều chỉnh"
+                          aria-label="Ẩn điều chỉnh"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -277,21 +275,16 @@ export function AdjustmentsTab({
         </CardContent>
       </Card>
 
-      <Modal square open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? "Sửa điều chỉnh lương" : "Thêm điều chỉnh lương"} size="md">
+      <Modal square open={!!draft} onClose={() => setDraft(null)} title="Thêm điều chỉnh lương" size="md">
         {draft && (
           <div className="space-y-4">
-            <Select className=""
+            <MultiDropdown
               label="Nhân sự"
-              value={draft.user_id}
-              onChange={(e) => setDraft({ ...draft, user_id: e.target.value })}
-            >
-              <option value="">Chọn nhân sự</option>
-              {profiles.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}{person.department ? ` · ${person.department}` : ''}
-                </option>
-              ))}
-            </Select>
+              placeholder="Chọn nhân sự"
+              values={draft.user_ids}
+              onChange={(user_ids) => setDraft({ ...draft, user_ids })}
+              options={profiles.map((person) => ({ value: person.id, label: person.name, detail: person.department ?? undefined }))}
+            />
 
             <div>
               <Select className=""
@@ -335,13 +328,8 @@ export function AdjustmentsTab({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input className=""
-                label="Số tiền (VND)"
-                inputMode="numeric"
-                placeholder="VD: 1500000"
-                value={draft.amount}
-                onChange={(e) => setDraft({ ...draft, amount: e.target.value.replace(/[^\d]/g, '') })}
-              />
+              <MoneyInput money label="Số tiền (VND)" min={0} placeholder="VD: 1.500.000" value={numberOf(draft.amount)}
+                onChange={(v) => setDraft((current) => current && { ...current, amount: stringOf(v) })} />
               <Input className=""
                 label="Kỳ phát sinh (nếu bù / thu kỳ trước)"
                 type="month"
@@ -363,14 +351,14 @@ export function AdjustmentsTab({
             />
 
 
-            <div className="flex gap-3 pt-1">
-              <Button variant="outline" onClick={() => setDraft(null)} className="flex-1" disabled={saving}>
+            <FormActions>
+              <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
                 Hủy
               </Button>
-              <Button onClick={save} className="flex-1" disabled={saving}>
-                {saving ? 'Đang lưu…' : 'Lưu điều chỉnh'}
+              <Button onClick={save} disabled={saving}>
+                {saving ? 'Đang lưu…' : draft.user_ids.length > 1 ? `Lưu cho ${draft.user_ids.length} người` : 'Lưu điều chỉnh'}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>

@@ -120,7 +120,7 @@ export async function saveDayEntries(
 
   if (toDelete.length > 0) {
     const { error } = await supabase.from('task_worklogs').delete().in('id', toDelete);
-    if (error) return { error: `Xóa dòng cũ thất bại: ${describeDbError(error)}` };
+    if (error) return { error: `Ẩn dòng cũ thất bại: ${describeDbError(error)}` };
   }
 
   if (toUpsert.length > 0) {

@@ -1,7 +1,9 @@
+import { MoneyInput, numberOf, stringOf } from '@/components/payroll/MoneyInput';
+import { ToolbarSearch } from '@/components/ui/TableToolbar';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
-import { Plus, Search, FolderKanban, Calendar, Users as UsersIcon, Edit3, Trash2, ExternalLink, Clock3 } from 'lucide-react';
+import { Plus, FolderKanban, Calendar, Users as UsersIcon, Edit3, Trash2, ExternalLink, Clock3 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
@@ -15,13 +17,13 @@ import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { deleteProjectDocuments } from '@/lib/documents';
 import { describeDbError } from '@/lib/dbError';
 import { isTeamlead } from '@/lib/permissions';
 import { PROJECT_STATUS_CONFIG, TASK_STATUSES, formatDate, formatVND, getTodayString } from '@/lib/utils';
 import { fetchProfileMap } from '@/lib/profileDirectory';
 import type { Project, Profile, ProjectStatus, Task } from '@/types';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 export function AdminProjects() {
   const { profile } = useAuth();
@@ -175,27 +177,18 @@ export function AdminProjects() {
 
   const handleDelete = async (project: Project) => {
     const ok = await confirm({
-      title: `Xóa dự án "${project.name}"?`,
-      message: 'Toàn bộ tác vụ, thành viên và bình luận thuộc dự án này sẽ bị xóa theo. Không thể hoàn tác.',
-      confirmLabel: 'Xóa dự án',
+      title: `Ẩn dự án "${project.name}"?`,
+      message: 'Tác vụ, thành viên và bình luận của dự án cũng được ẩn.',
+      confirmLabel: 'Ẩn dự án',
       danger: true,
     });
     if (!ok) return;
 
-    // Phải xóa file TRƯỚC khi xóa dự án. `ON DELETE CASCADE` chỉ xóa dòng trong
-    // bảng `project_documents` — file trong Storage sẽ ở lại vĩnh viễn, chiếm
-    // dung lượng mà không còn gì trỏ tới để mà dọn.
-    const cleanup = await deleteProjectDocuments(project.id);
-    if (cleanup.error) {
-      toast('Không dọn được tài liệu của dự án: ' + cleanup.error, 'error');
-      return;
-    }
-
     const { error } = await supabase.from('projects').delete().eq('id', project.id);
     if (error) {
-      toast('Xóa dự án thất bại: ' + describeDbError(error), 'error');
+      toast('Ẩn dự án thất bại: ' + describeDbError(error), 'error');
     } else {
-      toast('Đã xóa dự án', 'success');
+      toast('Đã ẩn dự án', 'success');
       loadProjects();
     }
   };
@@ -205,17 +198,8 @@ export function AdminProjects() {
       {/* Trên điện thoại, ô tìm và nút đứng cùng hàng khiến nút xuống dòng rồi
           đè lên ô tìm. Xếp chồng dưới sm, cùng hàng từ sm trở lên. */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex flex-1 gap-3 w-full sm:max-w-2xl">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm dự án..."
-              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
-            />
-          </div>
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <ToolbarSearch value={search} onChange={setSearch} placeholder="Tìm dự án…" label="Tìm dự án" width="sm:w-64" />
           <Dropdown
             className="sm:w-56"
             value={leadFilter}
@@ -245,7 +229,7 @@ export function AdminProjects() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="stagger-in grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {pg.rows.map((project) => (
             (() => {
               const projectTasks = tasksByProject[project.id] || [];
@@ -343,7 +327,7 @@ export function AdminProjects() {
                   </button>}
                   {portfolioManager && <button
                     onClick={() => handleDelete(project)}
-                    title="Xóa dự án"
+                    title="Ẩn dự án"
                     className="p-2 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -391,12 +375,13 @@ export function AdminProjects() {
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Input
+            <MoneyInput
+              money
               label="Ngân sách (VNĐ)"
-              type="number"
-              value={form.budget}
-              onChange={(e) => setForm({ ...form, budget: e.target.value })}
-              placeholder="500000000"
+              min={0}
+              value={numberOf(form.budget)}
+              onChange={(v) => setForm((current) => ({ ...current, budget: stringOf(v) }))}
+              placeholder="500.000.000"
             />
             <Input
               label="Khách hàng"
@@ -428,12 +413,12 @@ export function AdminProjects() {
               ))}
             </Select>
           </div>
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting} theme="admin">
               {submitting ? 'Đang lưu...' : editingProject ? 'Lưu thay đổi' : 'Tạo dự án'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
     </div>

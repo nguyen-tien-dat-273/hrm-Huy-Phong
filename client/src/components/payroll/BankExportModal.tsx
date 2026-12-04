@@ -19,6 +19,7 @@ import { stripVietnamese } from '@/lib/tableExport';
 import { printTables, type PrintSignOff } from '@/lib/tablePrint';
 import { fetchBankAccounts, fetchBankTemplates, recordBankExport } from '@/lib/payrollData';
 import type { BankExportField, EmployeeBankAccount, PayrollBankTemplate, PayrollRun, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 export interface BankExportRow {
   profile: Pick<Profile, 'id' | 'name' | 'employee_code' | 'id_number'>;
@@ -219,7 +220,7 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
             </div>
           )}
 
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="outline" onClick={onClose} disabled={busy}>Đóng</Button>
             <Button variant="outline" onClick={() => void handlePrint()} disabled={busy || !template || ready.length === 0}>
               <Printer className="h-4 w-4" /> In danh sách
@@ -227,7 +228,7 @@ export function BankExportModal({ open, run, signOff, rows, onClose, onExported 
             <Button onClick={() => void handleExport()} disabled={busy || !template || ready.length === 0}>
               <Download className="h-4 w-4" /> {busy ? 'Đang xuất…' : 'Tải file Excel'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Modal>

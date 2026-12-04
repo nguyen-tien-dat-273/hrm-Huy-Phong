@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { enrollTotp, listTotpFactors, verifyTotp, type TotpEnrollment } from '@/lib/payrollSecurity';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface TwoFactorDialogProps {
   open: boolean;
@@ -141,12 +142,12 @@ export function TwoFactorDialog({ open, title, description, confirmLabel, onClos
               className=" text-center font-mono text-lg tracking-[0.4em]"
               error={error ?? undefined}
             />
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Huỷ</Button>
               <Button type="submit" disabled={busy || code.length !== 6}>
                 {busy ? 'Đang xác thực…' : confirmLabel}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
 

@@ -44,10 +44,32 @@ const fold = (text: string) => text
 
 interface Box { left: number; width: number; top?: number; bottom?: number; maxHeight: number }
 
-export function Dropdown({
-  options, value, onChange, label, error, required, disabled = false, placeholder = 'Chọn…',
+interface MultiDropdownProps extends Omit<DropdownProps, 'value' | 'onChange'> {
+  values: readonly string[];
+  /** Giữ nguyên thứ tự đã chọn, người mới chọn xếp cuối. */
+  onChange: (values: string[]) => void;
+}
+
+type BaseProps = Omit<DropdownProps, 'value' | 'onChange'> & {
+  multiple: boolean;
+  values: readonly string[];
+  onPick: (values: string[]) => void;
+};
+
+/** Chọn một giá trị. */
+export function Dropdown({ value, onChange, ...props }: DropdownProps) {
+  return <DropdownBase {...props} multiple={false} values={[value]} onPick={(next) => onChange(next[0])} />;
+}
+
+/** Cùng giao diện với Dropdown nhưng chọn được nhiều giá trị; bấm chọn không đóng danh sách. */
+export function MultiDropdown({ values, onChange, ...props }: MultiDropdownProps) {
+  return <DropdownBase {...props} multiple values={values} onPick={onChange} />;
+}
+
+function DropdownBase({
+  options, multiple, values, onPick, label, error, required, disabled = false, placeholder = 'Chọn…',
   searchable, compact = false, className = '', ...rest
-}: DropdownProps) {
+}: BaseProps) {
   const id = useId();
   const listId = `${id}-list`;
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -60,12 +82,24 @@ export function Dropdown({
   const [box, setBox] = useState<Box | null>(null);
 
   const withSearch = searchable ?? options.length > SEARCH_THRESHOLD;
-  const selected = options.find((option) => option.value === value);
+  const chosen = options.filter((option) => values.includes(option.value));
+  const summary = !chosen.length ? null
+    : chosen.length <= 2 ? chosen.map((option) => option.label).join(', ')
+    : `${chosen[0].label}, ${chosen[1].label} +${chosen.length - 2}`;
 
   const filtered = useMemo(() => {
     const keyword = fold(query);
-    return keyword ? options.filter((option) => fold(option.label).includes(keyword)) : [...options];
-  }, [options, query]);
+    if (!keyword) return [...options];
+    return options.filter((option) => fold(multiple ? `${option.label} ${option.detail ?? ''}` : option.label).includes(keyword));
+  }, [options, query, multiple]);
+
+  const allPicked = filtered.length > 0 && filtered.every((option) => values.includes(option.value));
+  const toggleAll = () => {
+    const shown = filtered.map((option) => option.value);
+    onPick(allPicked
+      ? values.filter((item) => !shown.includes(item))
+      : [...values, ...shown.filter((item) => !values.includes(item))]);
+  };
 
   const place = () => {
     const trigger = triggerRef.current;
@@ -91,7 +125,7 @@ export function Dropdown({
 
   const openList = () => {
     if (disabled) return;
-    const index = options.findIndex((option) => option.value === value);
+    const index = options.findIndex((option) => values.includes(option.value));
     setActive(Math.max(index, 0));
     setOpen(true);
   };
@@ -130,7 +164,13 @@ export function Dropdown({
   }, [active, open, filtered.length]);
 
   const pick = (option: DropdownOption) => {
-    onChange(option.value);
+    if (multiple) {
+      onPick(values.includes(option.value)
+        ? values.filter((item) => item !== option.value)
+        : [...values, option.value]);
+      return;
+    }
+    onPick([option.value]);
     close(true);
   };
 
@@ -185,7 +225,7 @@ export function Dropdown({
           error ? 'border-red-400' : open ? 'border-indigo-600' : 'border-slate-300 dark:border-slate-600'
         }`}
       >
-        <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-slate-600'}`}>{selected?.label ?? placeholder}</span>
+        <span className={`min-w-0 flex-1 truncate ${summary ? '' : 'text-slate-600'}`}>{summary ?? placeholder}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {error && <p role="alert" className="mt-1.5 text-xs font-semibold text-red-600">{error}</p>}
@@ -211,15 +251,24 @@ export function Dropdown({
               />
             </div>
           )}
+          {multiple && filtered.length > 0 && (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-1.5 text-xs dark:border-slate-700">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Đã chọn {values.length}</span>
+              <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={toggleAll} className="rounded px-1.5 py-1 font-bold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/15">
+                {allPicked ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+              </button>
+            </div>
+          )}
           <ul
             id={listId}
             role="listbox"
+            aria-multiselectable={multiple || undefined}
             className="min-h-0 flex-1 overflow-y-auto py-1 outline-none"
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-3 text-center text-xs text-slate-600 dark:text-slate-400">Không có gì khớp “{query.trim()}”.</li>
             ) : filtered.map((option, index) => {
-              const isSelected = option.value === value;
+              const isSelected = values.includes(option.value);
               const isActive = index === Math.min(active, filtered.length - 1);
               return (
                 <li
@@ -233,9 +282,14 @@ export function Dropdown({
                     isActive ? 'bg-indigo-50 dark:bg-indigo-500/15' : ''
                   } ${isSelected ? 'font-semibold text-indigo-700 dark:text-indigo-400' : 'text-slate-800 dark:text-slate-200'}`}
                 >
+                  {multiple && (
+                    <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${isSelected ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-400'}`}>
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {option.detail && <span className="shrink-0 text-xs tabular-nums text-slate-600">{option.detail}</span>}
-                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />}
+                  {!multiple && isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />}
                 </li>
               );
             })}

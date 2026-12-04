@@ -196,7 +196,7 @@ export function SchemeRowsEditor({
                     {monthly ? (
                       <div className={`${boxClass(false)} gap-2 text-slate-600`}>
                         <span className="min-w-0 flex-1 truncate">
-                          {autoFilledCodes?.has(component.code.toUpperCase()) ? 'Tự điền khi khoá sổ' : 'Nhập mỗi tháng ở Bảng lương'}
+                          {autoFilledCodes?.has(component.code.toUpperCase()) ? 'Tự điền từ KPI' : 'Nhập mỗi tháng ở Bảng lương'}
                         </span>
                         {chip}
                       </div>

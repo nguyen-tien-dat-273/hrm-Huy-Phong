@@ -10,8 +10,9 @@
 // theo còn tệ hơn là không tìm thấy gì.
 // ============================================================================
 
+import { ToolbarSearch } from '@/components/ui/TableToolbar';
 import { useEffect, useState } from 'react';
-import { BookOpen, Download, Eye, Search, TriangleAlert } from 'lucide-react';
+import { BookOpen, Download, Eye, TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -118,17 +119,7 @@ export function StaffProcesses() {
 
   return (
     <div className="space-y-4">
-      <Card><CardContent>
-        <div className="relative mt-3">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Tìm theo tên, mã hoặc nội dung tóm tắt..."
-            className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
-          />
-        </div>
-      </CardContent></Card>
+      <ToolbarSearch value={search} onChange={setSearch} placeholder="Tìm tên, mã, tóm tắt…" label="Tìm tài liệu" width="sm:w-72" />
 
       {visible.length === 0 ? (
         <EmptyState

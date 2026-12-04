@@ -699,6 +699,17 @@ a,
   padding-top: max(0px, env(safe-area-inset-top));
 }
 
+/* Thanh chức năng ở đáy điện thoại (MobileNav): chừa chỗ cho nội dung; các
+   thanh cố định ở đáy đứng ngay trên nó nhờ `--mobile-nav-h`. */
+@media (max-width: 767px) {
+  :root:has(.mobile-nav) {
+    --mobile-nav-h: calc(4rem + 1px + env(safe-area-inset-bottom));
+  }
+  :root:has(.mobile-nav) .page-content {
+    padding-bottom: calc(var(--mobile-nav-h) + 0.5rem);
+  }
+}
+
 /* Bảng cuộn ngang trên điện thoại rất khó dùng: người dùng không biết còn cột
    bị khuất. Lớp này biến bảng thành danh sách thẻ dọc dưới 768px — mỗi ô lấy
    nhãn cột từ thuộc tính data-label. */
@@ -1110,4 +1121,22 @@ div:is(.border, .border-2) > .overflow-x-auto:only-child > table:only-child > :l
 }
 .page-content:has(.table-shell) :is(.space-y-4, .space-y-5) > :first-child:not(:has(.table-shell)):not(.table-shell) {
   margin-top: 0.75rem;
+}
+
+/* Dòng quy trình (ProcessRail) và lưới thẻ hiện lần lượt. */
+@keyframes rail-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rail-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes rail-pulse { 0% { box-shadow: 0 0 0 0 rgb(37 99 235 / 0.35); } 70%, 100% { box-shadow: 0 0 0 8px rgb(37 99 235 / 0); } }
+.rail-item { animation: rail-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.rail-fill { transform-origin: top; animation: rail-grow 0.45s ease-out both; animation-delay: calc(var(--i, 0) * 80ms + 200ms); }
+.rail-pulse { animation: rail-pulse 1.8s ease-out infinite; }
+/* backwards (không giữ transform sau khi chạy) để hiệu ứng nhấc thẻ khi rê chuột vẫn hoạt động. */
+.stagger-in > * { animation: rail-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.stagger-in > :nth-child(2) { animation-delay: 50ms; }
+.stagger-in > :nth-child(3) { animation-delay: 100ms; }
+.stagger-in > :nth-child(4) { animation-delay: 150ms; }
+.stagger-in > :nth-child(5) { animation-delay: 200ms; }
+.stagger-in > :nth-child(n + 6) { animation-delay: 250ms; }
+@media (prefers-reduced-motion: reduce) {
+  .rail-item, .rail-fill, .rail-pulse, .stagger-in > * { animation: none; }
 }

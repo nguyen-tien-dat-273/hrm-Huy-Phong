@@ -26,8 +26,8 @@
 // Không làm lại cái nào.
 //
 // CẢNH BÁO: giao thức này KHÔNG có xác thực. Máy chỉ xưng danh bằng số sê-ri
-// trên URL, không gửi được token hay header riêng. Nên phải chặn bằng danh
-// sách sê-ri khai trước trong biến môi trường. Ai biết sê-ri vẫn giả mạo được
+// trên URL, không gửi được token hay header riêng. Nên chỉ nhận sê-ri đã khai
+// trong HRM (máy đang bật) hoặc trong biến môi trường. Ai biết sê-ri vẫn giả mạo được
 // — đó là giới hạn của giao thức, không phải của chỗ này.
 // ============================================================================
 
@@ -67,10 +67,21 @@ const codeSet = (raw: string, fallback: string) =>
 const inCodes = codeSet(env('RJ_IN_STATUS_CODES'), '0,2,4');
 const outCodes = codeSet(env('RJ_OUT_STATUS_CODES'), '1,3,5');
 
-/** Sê-ri được phép đẩy dữ liệu. Rỗng = chặn hết, vì mở cho mọi sê-ri là mở cho cả Internet. */
+/** Sê-ri khai sẵn trong biến môi trường (không bắt buộc nếu máy đã khai trong HRM). */
 const allowedSerials = new Set(
   (env('ATTENDANCE_DEVICE_SERIALS') || '').split(',').map((value) => value.trim()).filter(Boolean),
 );
+
+/** Sê-ri khai trong biến môi trường, hoặc máy đang bật đã khai trong HRM (cần service role key). */
+async function isAllowed(serial: string): Promise<boolean> {
+  if (allowedSerials.has(serial)) return true;
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return false;
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    .rpc('touch_attendance_device_by_serial', { device_serial: serial });
+  return !error && (data as { ok?: boolean } | null)?.ok === true;
+}
 
 function query(request: ApiRequest) {
   // `req.url` chỉ có phần path trở đi; thêm host giả để URL() chịu phân tích.
@@ -161,7 +172,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   const serial = (params.sn || '').trim();
 
   if (!serial) return text(response, 400, 'ERROR: thiếu SN');
-  if (!allowedSerials.has(serial)) {
+  if (!(await isAllowed(serial))) {
     // Kèm SỐ LƯỢNG sê-ri đã khai, không kèm giá trị. Hai nguyên nhân của lỗi
     // này nhìn giống hệt nhau từ bên ngoài, mà cách sửa thì ngược nhau:
     //   0  → biến ATTENDANCE_DEVICE_SERIALS chưa tới được hàm (chưa deploy lại,

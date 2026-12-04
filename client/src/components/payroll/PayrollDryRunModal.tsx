@@ -6,6 +6,7 @@
 // với cơ chế và tham số đã lưu. Không ghi gì xuống database.
 // ============================================================================
 
+import { MoneyInput, isMoneyItem, stringOf } from '@/components/payroll/MoneyInput';
 import { useEffect, useMemo, useState } from 'react';
 import { Dices, FlaskConical, TriangleAlert } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -149,6 +150,10 @@ export function PayrollDryRunModal({
     }
   };
 
+  const moneyField = (key: string, label: string) => (
+    <MoneyInput money key={key} label={label} min={0} value={Number(parseLooseNumber(assumed[key] ?? '') ?? Number.NaN)}
+      onChange={(v) => setAssumed((current) => ({ ...current, [key]: stringOf(v) }))} />
+  );
   const field = (key: string, label: string) => (
     <Input className="" key={key} label={label} inputMode="decimal" value={assumed[key] ?? ''}
       onChange={(event) => setAssumed((current) => ({ ...current, [key]: event.target.value.replace(/[^\d.,]/g, '') }))} />
@@ -194,7 +199,7 @@ export function PayrollDryRunModal({
               </div>
               {inputCodes.length > 0 && (
                 <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-4">
-                  {inputCodes.map(({ code, name }) => field(`input:${code}`, name))}
+                  {inputCodes.map(({ code, name }) => (isMoneyItem(code, name) ? moneyField : field)(`input:${code}`, name))}
                 </div>
               )}
               <div className="mt-4 flex justify-end">

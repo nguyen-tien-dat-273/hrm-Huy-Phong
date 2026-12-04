@@ -179,7 +179,7 @@ export function StaffReports() {
         <CardHeader>
           <div className="flex items-center justify-between flex-wrap gap-3">
             <CardTitle>Công việc được giao — tháng {monthLabel}</CardTitle>
-            <MonthNav value={monthStart} onChange={setMonthStart} theme="staff" />
+            <MonthNav value={monthStart} onChange={setMonthStart} />
           </div>
         </CardHeader>
         <CardContent>

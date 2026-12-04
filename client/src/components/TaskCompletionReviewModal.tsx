@@ -9,6 +9,7 @@ import { describeDbError } from '@/lib/dbError';
 import { notifyUser } from '@/lib/assignments';
 import { supabase } from '@/lib/supabase';
 import type { Task } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface CompletionRequest {
   id: string;
@@ -182,12 +183,12 @@ export function TaskCompletionReviewModal({
                     onChange={(event) => setReturnNote(event.target.value)}
                     placeholder="Nêu rõ phần chưa đạt để nhân viên chỉnh sửa."
                   />
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <FormActions>
                     <Button variant="outline" onClick={() => setReturning(false)} disabled={busy}>Quay lại</Button>
                     <Button variant="danger" onClick={() => void review('RETURNED')} disabled={busy || returnNote.trim().length < 10}>
                       <RotateCcw className="h-4 w-4" /> Xác nhận trả lại
                     </Button>
-                  </div>
+                  </FormActions>
                 </div>
               ) : (
                 <div className="flex flex-wrap justify-end gap-2">

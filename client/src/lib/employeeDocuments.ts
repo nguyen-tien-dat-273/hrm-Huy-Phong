@@ -45,8 +45,7 @@ export async function getEmployeeDocumentUrl(doc: EmployeeDocument, download = f
 }
 
 export async function deleteEmployeeDocument(doc: EmployeeDocument) {
-  const { error: fileError } = await supabase.storage.from(EMPLOYEE_DOCUMENTS_BUCKET).remove([doc.storage_path]);
-  if (fileError) return { error: `Xóa file thất bại: ${fileError.message}` };
+  // Chỉ ẩn bản ghi; file trong Storage giữ nguyên.
   const { error } = await supabase.from('employee_documents').delete().eq('id', doc.id);
   return { error: error ? describeDbError(error) : undefined };
 }

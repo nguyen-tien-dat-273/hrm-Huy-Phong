@@ -34,6 +34,7 @@ function profileFromRow(row: Record<string, unknown>): Profile {
     manager_id: (row.manager_id as string | null) ?? null,
     hire_date: (row.hire_date as string | null) ?? null,
     employment_status: (row.employment_status as Profile['employment_status']) ?? 'active',
+    training_audience: (row.training_audience as Profile['training_audience']) ?? null,
     phone: (row.phone as string | null) ?? null,
     hometown: (row.hometown as string | null) ?? null,
     permanent_address: (row.permanent_address as string | null) ?? null,
@@ -381,15 +382,8 @@ export async function adminResetPassword(userId: string): Promise<{ tempPassword
   return { tempPassword: data?.tempPassword };
 }
 
-/**
- * Xóa người dùng.
- *
- * Đường chính: `/api/admin-users` xóa cả bản ghi trong `auth.users` lẫn hồ sơ.
- *
- * Không xóa riêng `profiles`: làm vậy sẽ để lại tài khoản mồ côi trong
- * `auth.users`, giữ email và khiến định danh không thể tái sử dụng.
- */
-export async function adminDeleteUser(userId: string): Promise<{ error?: string; partial?: boolean }> {
+/** Ẩn người dùng: `/api/admin-users` khoá đăng nhập và ẩn hồ sơ, không xoá dữ liệu. */
+export async function adminDeleteUser(userId: string): Promise<{ error?: string }> {
   const { error } = await callAdminApi({ action: 'delete', userId });
   if (!error) return {};
   return { error };
@@ -429,5 +423,6 @@ export async function updateProfile(
 export async function getUsers(): Promise<Profile[]> {
   const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: true });
   if (error || !data) return [];
-  return (data as unknown as Record<string, unknown>[]).map(profileFromRow);
+  // Tài khoản đã ẩn không hiện ở bất kỳ danh sách nào.
+  return (data as unknown as Record<string, unknown>[]).filter((row) => !row.deleted_at).map(profileFromRow);
 }

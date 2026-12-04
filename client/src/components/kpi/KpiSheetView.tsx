@@ -5,9 +5,10 @@
 // + lý do bên phải. KPI% tính lại ngay khi gõ; database chốt lại khi lưu.
 // ============================================================================
 
+import { MoneyInput, isDongText } from '@/components/payroll/MoneyInput';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2, CircleAlert, FileSpreadsheet, History, Printer, Paperclip, Save, Send, Undo2, X,
+  CheckCircle2, CircleAlert, FileSpreadsheet, History, Printer, Paperclip, Save, Send, Undo2, X, RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -26,13 +27,14 @@ import { DEFAULT_COMPANY } from '@/lib/requestForm';
 import { exportKpiExcel, kpiDateLine, printKpi, type KpiDocInput } from '@/lib/kpiExport';
 import { unitLineage, type ResolvableUnit } from '@/lib/orgUnits';
 import {
-  approveSheet, loadLogs, loadSheet, loadSheetItems, openKpiFile, returnSheet, saveReview, saveSelf, submitSheet,
+  approveSheet, loadLogs, loadSheet, loadSheetItems, openKpiFile, reopenSheet, returnSheet, saveReview, saveSelf, submitSheet,
   uploadKpiFile,
 } from '@/lib/kpiData';
 import { notifyUsers } from '@/lib/assignments';
 import { supabase } from '@/lib/supabase';
 import { fetchWorkSchedules, measurePunctuality } from '@/lib/workSchedule';
 import { formatDateTime } from '@/lib/utils';
+import { FormActions } from '@/components/ui/FormActions';
 
 export type SheetRole = 'SELF' | 'MANAGER' | 'BOARD' | null;
 
@@ -51,7 +53,7 @@ export function sheetRole(sheet: KpiSheet, viewer: SheetViewer, settings: KpiSet
   if (sheet.status === 'PENDING' && viewer.isBoard && now > deadlineOf(sheet.period_month, 'MANAGER', settings)) return 'BOARD';
   if (sheet.status === 'PENDING' && !sheet.reviewer_id && viewer.isBoard) return 'BOARD';
   if (sheet.status === 'PENDING' && (sheet.reviewer_id === viewer.id || viewer.canManage)) return 'MANAGER';
-  if (sheet.status === 'PENDING' && opts.reopened && viewer.canClose) return 'MANAGER';
+  if (sheet.status === 'PENDING' && (opts.reopened || sheet.version > 1) && viewer.canClose) return 'MANAGER';
   if ((sheet.status === 'DRAFT' || sheet.status === 'REJECTED')
     && (sheet.reviewer_id === viewer.id || viewer.canManage)
     && now > deadlineOf(sheet.period_month, 'SELF', settings)) return 'MANAGER';
@@ -89,6 +91,8 @@ export function KpiSheetView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState('');
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
   const [logs, setLogs] = useState<KpiLog[] | null>(null);
   const [lateCount, setLateCount] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -274,6 +278,15 @@ export function KpiSheetView({
     if (ok) {
       notify([sheet.status === 'BOARD' ? sheet.reviewer_id : sheet.user_id], 'kpi_returned', `Phiếu KPI bị trả về: ${returnReason.trim()}`);
       setReturnOpen(false); setReturnReason('');
+    }
+  };
+
+  const canReopen = !locked && sheet.status === 'APPROVED' && (viewer.isBoard || viewer.canClose);
+  const handleReopen = async () => {
+    const ok = await run('reopen', async () => (await reopenSheet(sheet.id, reopenReason)).error, 'Đã mở lại phiếu.');
+    if (ok) {
+      notify([sheet.user_id, sheet.reviewer_id], 'kpi_returned', `Phiếu KPI của ${personName} được mở lại: ${reopenReason.trim()}`);
+      setReopenOpen(false); setReopenReason('');
     }
   };
 
@@ -497,6 +510,11 @@ export function KpiSheetView({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canReopen && (
+            <Button variant="outline" size="sm" onClick={() => setReopenOpen(true)} disabled={!!busy}>
+              <RotateCcw className="h-3.5 w-3.5" /> Mở lại
+            </Button>
+          )}
           {onClose && !role && <Button variant="outline" size="sm" onClick={onClose}>Đóng</Button>}
           {role === 'SELF' && (
             <>
@@ -540,14 +558,25 @@ export function KpiSheetView({
         </ol>
       )}
 
+      <Modal square open={reopenOpen} onClose={() => setReopenOpen(false)} title="Mở lại phiếu" size="sm">
+        <div className="space-y-3">
+          <Textarea className="" label="Lý do" required rows={3} value={reopenReason}
+            onChange={(event) => setReopenReason(event.target.value)} autoFocus />
+          <FormActions>
+            <Button variant="outline" onClick={() => setReopenOpen(false)}>Huỷ</Button>
+            <Button onClick={() => void handleReopen()} disabled={reopenReason.trim().length < 3 || !!busy}>Mở lại</Button>
+          </FormActions>
+        </div>
+      </Modal>
+
       <Modal square open={returnOpen} onClose={() => setReturnOpen(false)} title={sheet.status === 'BOARD' ? 'Trả phiếu cho quản lý' : 'Trả phiếu cho nhân viên'} size="sm">
         <div className="space-y-3">
           <Textarea className="" label="Lý do" required rows={3} value={returnReason}
             onChange={(event) => setReturnReason(event.target.value)} placeholder="Cần bổ sung gì" autoFocus />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="outline" onClick={() => setReturnOpen(false)}>Huỷ</Button>
             <Button onClick={() => void handleReturn()} disabled={returnReason.trim().length < 3 || !!busy}>Trả về</Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </div>
@@ -665,10 +694,12 @@ function ScoreInput({ item, value, score, na, hint, onChange }: {
         </p>
       ) : numeric ? (
         <div className="flex items-center gap-1">
-          <input
-            value={value}
-            inputMode="decimal"
-            onChange={(event) => onChange({ value: event.target.value.replace(/[^\d.,]/g, '') })}
+          <MoneyInput
+            bare
+            min={0}
+            money={isDongText(item.value_unit)}
+            value={parseNum(value) ?? Number.NaN}
+            onChange={(v) => onChange({ value: Number.isFinite(v) ? String(v).replace('.', ',') : '' })}
             placeholder={item.method === 'PENALTY' ? 'Số lần' : 'Giá trị'}
             className="h-8 w-full min-w-0 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-sm font-semibold tabular-nums outline-none focus:border-indigo-500"
             aria-label={`${item.name} — giá trị`}

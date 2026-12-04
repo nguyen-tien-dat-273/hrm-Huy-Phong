@@ -133,7 +133,7 @@ const SOURCE_LISTS: Record<Exclude<SheetSource, 'LINE'>, ReadonlyArray<{ code: s
 
 /** Tên mặc định của nguồn — dùng khi cột không đặt tên riêng. Không bao giờ trả mã biến. */
 export function sourceName(source: SheetSource, code: string, components: readonly PayComponent[]): string {
-  if (source === 'LINE') return components.find((component) => component.code === code)?.name ?? 'Đầu mục đã xoá';
+  if (source === 'LINE') return components.find((component) => component.code === code)?.name ?? 'Đầu mục đã ẩn';
   return SOURCE_LISTS[source].find((item) => item.code === code)?.name ?? 'Không rõ nguồn';
 }
 

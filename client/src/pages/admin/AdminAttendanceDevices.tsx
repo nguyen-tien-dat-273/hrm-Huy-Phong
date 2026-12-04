@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, CheckCircle2, Clipboard, Cpu, KeyRound, Link2, Pencil, Plus, Radio, RefreshCw, Trash2, TriangleAlert, Wifi, XCircle, Zap } from 'lucide-react';
+import { Activity, CheckCircle2, Clipboard, Cpu, KeyRound, Link2, Pencil, Plus, Radio, RefreshCw, Trash2, TriangleAlert, Users, Wifi, XCircle, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Input, Select } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PAGE_SIZE_TABLE, Pagination, usePagination } from '@/components/ui/Pagination';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { useToast } from '@/contexts/ToastContext';
 import { describeDbError } from '@/lib/dbError';
@@ -15,6 +17,8 @@ import { formatDateTime } from '@/lib/utils';
 import type { AttendanceDevice, AttendanceDeviceEvent, AttendanceDeviceMapping, AttendanceDeviceSyncRun, Profile } from '@/types';
 import { AttendanceFileImport } from '@/components/attendance/AttendanceFileImport';
 import { AttendanceImportHistory } from '@/components/attendance/AttendanceImportHistory';
+import { AttendanceBulkAssign } from '@/components/attendance/AttendanceBulkAssign';
+import { FormActions } from '@/components/ui/FormActions';
 
 type WorkLocation = { id: string; name: string; address: string | null };
 
@@ -27,7 +31,11 @@ const EMPTY_DEVICE = {
 type DeviceForm = typeof EMPTY_DEVICE;
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
-const DIRECTION_LABEL: Record<string, string> = { IN: 'Vào', OUT: 'Ra', BOTH: 'Vào/Ra' };
+const DIRECTION_OPTIONS = [
+  { value: 'BOTH', label: 'Giờ vào và giờ ra' },
+  { value: 'IN', label: 'Chỉ giờ vào' },
+  { value: 'OUT', label: 'Chỉ giờ ra' },
+];
 
 const toForm = (device: AttendanceDevice): DeviceForm => ({
   name: device.name,
@@ -107,6 +115,7 @@ export function AdminAttendanceDevices() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mappingUserId, setMappingUserId] = useState('');
   const [mappingProfileId, setMappingProfileId] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [connTest, setConnTest] = useState<ConnectionTest | null>(null);
   // Mỗi lần thử có một số hiệu; đổi máy, thử lại hoặc rời trang thì tăng số này
@@ -124,6 +133,7 @@ export function AdminAttendanceDevices() {
   const selectedRuns = syncRuns.filter((item) => item.device_id === selected?.id);
   const mappedProfileIds = new Set(selectedMappings.map((item) => item.profile_id));
   const availableProfiles = profiles.filter((item) => !mappedProfileIds.has(item.id));
+  const mappingPage = usePagination(selectedMappings, PAGE_SIZE_TABLE, [selected?.id]);
   const unmappedCodes = useMemo(
     () => [...new Set(selectedEvents.filter((item) => item.processing_error === 'UNMAPPED_USER').map((item) => item.device_user_id))],
     [selectedEvents],
@@ -279,16 +289,16 @@ export function AdminAttendanceDevices() {
   const deleteDevice = async () => {
     if (!selected) return;
     const ok = await confirm({
-      title: 'Xóa máy chấm công?',
-      message: `Xóa cấu hình “${selected.name}”, token, ánh xạ và log thô của máy. Ngày công đã tạo vẫn được giữ lại.`,
-      confirmLabel: 'Xóa thiết bị',
+      title: 'Ẩn máy chấm công?',
+      message: `Máy “${selected.name}” sẽ ngừng nhận dữ liệu. Ngày công đã tạo giữ nguyên.`,
+      confirmLabel: 'Ẩn thiết bị',
       danger: true,
     });
     if (!ok) return;
     const { error: deleteError } = await supabase.from('attendance_devices').delete().eq('id', selected.id);
-    if (deleteError) return toast(`Không xóa được: ${describeDbError(deleteError)}`, 'error');
+    if (deleteError) return toast(`Không ẩn được: ${describeDbError(deleteError)}`, 'error');
     setSelectedId('');
-    toast('Đã xóa cấu hình máy chấm công.', 'success');
+    toast('Đã ẩn cấu hình máy chấm công.', 'success');
     loadData();
   };
 
@@ -304,6 +314,29 @@ export function AdminAttendanceDevices() {
         : `Không yêu cầu được đồng bộ: ${describeDbError(syncError)}`, 'error');
     }
     toast('Đã gửi lệnh. Bridge sẽ đọc máy trong vài chục giây.', 'success');
+    loadData();
+  };
+
+  // Dựng lại giờ vào/ra từ các lần quét đã lưu, tính từ đầu tháng này.
+  const recompute = async () => {
+    if (!selected) return;
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const ok = await confirm({ title: 'Tính lại công?', message: `Giờ vào/ra từ 01/${month}/${now.getFullYear()} được dựng lại từ các lần quét của máy này.`, confirmLabel: 'Tính lại' });
+    if (!ok) return;
+    setBusy(true);
+    let days = 0;
+    let { error: runError } = await supabase.rpc('recompute_attendance_device', { target_device: selected.id, p_from: `${now.getFullYear()}-${month}-01` });
+    while (!runError) {
+      const { data, error: batchError } = await supabase.rpc('reprocess_attendance_device', { target_device: selected.id });
+      runError = batchError;
+      const batch = data as { days?: number; locked?: number; remaining?: number } | null;
+      days += batch?.days ?? 0;
+      if (!batch?.remaining || !((batch.days ?? 0) + (batch.locked ?? 0))) break;
+    }
+    setBusy(false);
+    if (runError) return toast(`Không tính lại được: ${describeDbError(runError)}`, 'error');
+    toast(`Đã tính lại ${days} ngày công.`, 'success');
     loadData();
   };
 
@@ -346,7 +379,7 @@ export function AdminAttendanceDevices() {
 
   const deleteMapping = async (id: string) => {
     const { error: mappingError } = await supabase.from('attendance_device_mappings').delete().eq('id', id);
-    if (mappingError) return toast(`Không xóa được ánh xạ: ${describeDbError(mappingError)}`, 'error');
+    if (mappingError) return toast(`Không ẩn được ánh xạ: ${describeDbError(mappingError)}`, 'error');
     loadData();
   };
 
@@ -399,8 +432,9 @@ export function AdminAttendanceDevices() {
                     {!adms && <Button onClick={requestSync} disabled={busy}><Zap className="h-4 w-4" />Đồng bộ ngay</Button>}
                     {!adms && <Button variant="outline" onClick={issueToken} disabled={busy}><KeyRound className="h-4 w-4" />Tạo token bridge</Button>}
                     {!adms && <Button variant="outline" onClick={revokeTokens}>Thu hồi token</Button>}
+                    <Button variant="outline" onClick={recompute} disabled={busy || !selected.is_active}><RefreshCw className="h-4 w-4" />Tính lại công</Button>
                     <Button variant="outline" onClick={openEdit}><Pencil className="h-4 w-4" />Sửa thông tin</Button>
-                    <Button variant="danger" onClick={deleteDevice}><Trash2 className="h-4 w-4" />Xóa máy</Button>
+                    <Button variant="danger" onClick={deleteDevice}><Trash2 className="h-4 w-4" />Ẩn máy</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -418,7 +452,7 @@ export function AdminAttendanceDevices() {
                       <InfoRow label="Tốc độ truyền" value={selected.baud_rate} />
                       <InfoRow label="Mật khẩu kết nối" value={selected.comm_password ? '••••••' : null} />
                     </>}
-                    <InfoRow label="Trạng thái máy" value={DIRECTION_LABEL[selected.direction]} />
+                    <InfoRow label="Ghi nhận" value={DIRECTION_OPTIONS.find((item) => item.value === selected.direction)?.label} />
                     <InfoRow label="Model" value={selected.model} />
                     <InfoRow label="Serial" value={selected.serial_number} />
                     <InfoRow label="Số đăng ký" value={selected.registration_number} />
@@ -461,14 +495,15 @@ export function AdminAttendanceDevices() {
             </div>
 
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="h-5 w-5 text-indigo-600" />Ánh xạ nhân viên</CardTitle></CardHeader>
+              <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2"><Link2 className="h-5 w-5 text-indigo-600" />Nhân viên trên máy</CardTitle>
+                <Button variant="outline" onClick={() => setBulkOpen(true)} disabled={availableProfiles.length === 0}><Users className="h-4 w-4" />Gán nhiều người</Button>
+              </CardHeader>
               <CardContent className="space-y-5">
                 <div className="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
                   <Input label="Mã người dùng trên máy" value={mappingUserId} onChange={(event) => setMappingUserId(event.target.value)} placeholder="VD: NV001" />
-                  <Select label="Nhân viên HRM" value={mappingProfileId} onChange={(event) => setMappingProfileId(event.target.value)}>
-                    <option value="">Chọn nhân viên</option>
-                    {availableProfiles.map((person) => <option key={person.id} value={person.id}>{person.name}{person.id_number ? ` · ${person.id_number}` : ''}</option>)}
-                  </Select>
+                  <Dropdown label="Nhân viên HRM" placeholder="Chọn nhân viên" value={mappingProfileId} onChange={setMappingProfileId}
+                    options={availableProfiles.map((person) => ({ value: person.id, label: person.name, detail: person.employee_code ?? undefined }))} />
                   <Button onClick={createMapping} disabled={busy || !mappingUserId.trim() || !mappingProfileId}>Thêm</Button>
                 </div>
                 <div className="overflow-x-auto rounded-lg border-2 border-slate-400 dark:border-slate-600 shadow-sm">
@@ -482,22 +517,23 @@ export function AdminAttendanceDevices() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-300 dark:divide-slate-700 bg-white dark:bg-slate-900 font-semibold">
-                      {selectedMappings.map((mapping) => (
+                      {mappingPage.rows.map((mapping) => (
                         <tr key={mapping.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="px-4 py-3 font-mono font-black text-indigo-700 dark:text-indigo-400 text-sm">{mapping.device_user_id}</td>
                           <td className="border-l border-slate-300 dark:border-slate-700 px-4 py-3 font-black text-slate-900 dark:text-slate-100 text-sm">{mapping.profile?.name}</td>
                           <td className="border-l border-slate-300 dark:border-slate-700 px-4 py-3 font-bold text-slate-600 dark:text-slate-400 text-sm">{mapping.profile?.id_number || '—'}</td>
                           <td className="border-l border-slate-300 dark:border-slate-700 px-3 py-3">
-                            <button onClick={() => deleteMapping(mapping.id)} className="rounded-md p-2 text-slate-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors" aria-label="Xóa ánh xạ">
+                            <button onClick={() => deleteMapping(mapping.id)} className="rounded-md p-2 text-slate-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors" aria-label="Ẩn ánh xạ">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </td>
                         </tr>
                       ))}
-                      {selectedMappings.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm font-bold text-slate-600">Mã máy trùng mã nhân viên sẽ tự nhận. Chỉ cần thêm các trường hợp khác mã.</td></tr>}
+                      {selectedMappings.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm font-bold text-slate-600">Chưa gán nhân viên</td></tr>}
                     </tbody>
                   </table>
                 </div>
+                <Pagination page={mappingPage.page} total={mappingPage.total} size={mappingPage.size} noun="người" setPage={mappingPage.setPage} />
               </CardContent>
             </Card>
           </div>}
@@ -520,11 +556,7 @@ export function AdminAttendanceDevices() {
                 <Input label="ID máy" inputMode="numeric" value={deviceForm.device_number} onChange={(event) => setDeviceForm({ ...deviceForm, device_number: event.target.value })} placeholder="1" />
                 {!formAdms && <Input label="Địa chỉ IP" value={deviceForm.ip_address} onChange={(event) => setDeviceForm({ ...deviceForm, ip_address: event.target.value })} placeholder="192.168.1.201" />}
                 {!formAdms && <Input label="Mật khẩu kết nối (Comm Key)" type="password" autoComplete="new-password" value={deviceForm.comm_password} onChange={(event) => setDeviceForm({ ...deviceForm, comm_password: event.target.value })} placeholder="0" />}
-                <Select label="Trạng thái máy" value={deviceForm.direction} onChange={(event) => setDeviceForm({ ...deviceForm, direction: event.target.value })}>
-                  <option value="BOTH">Vào/Ra</option>
-                  <option value="IN">Vào</option>
-                  <option value="OUT">Ra</option>
-                </Select>
+                <Dropdown label="Ghi nhận" options={DIRECTION_OPTIONS} value={deviceForm.direction} onChange={(direction) => setDeviceForm({ ...deviceForm, direction })} />
                 <Input label="Địa chỉ web" disabled={!deviceForm.use_web_address} value={deviceForm.web_address} onChange={(event) => setDeviceForm({ ...deviceForm, web_address: event.target.value })} placeholder="example.com.vn" />
                 <Input label="Serial" required={formAdms} value={deviceForm.serial_number} onChange={(event) => setDeviceForm({ ...deviceForm, serial_number: event.target.value })} placeholder="1313245000324" />
                 <Input label="Số đăng ký" value={deviceForm.registration_number} onChange={(event) => setDeviceForm({ ...deviceForm, registration_number: event.target.value })} />
@@ -559,9 +591,17 @@ export function AdminAttendanceDevices() {
             <Input label="Model" value={deviceForm.model} onChange={(event) => setDeviceForm({ ...deviceForm, model: event.target.value })} placeholder="ZMM510_TFT" />
             <Select label="Địa điểm" value={deviceForm.location_id} onChange={(event) => setDeviceForm({ ...deviceForm, location_id: event.target.value })}><option value="">Chưa gắn địa điểm</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</Select>
           </div>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={closeDeviceModal}>Hủy</Button><Button onClick={saveDevice} disabled={busy || !deviceForm.name.trim()}>{editingId ? 'Lưu' : 'Tạo thiết bị'}</Button></div>
+          <FormActions><Button variant="outline" onClick={closeDeviceModal}>Hủy</Button><Button onClick={saveDevice} disabled={busy || !deviceForm.name.trim()}>{editingId ? 'Lưu' : 'Tạo thiết bị'}</Button></FormActions>
         </div>
       </Modal>
+
+      {selected && bulkOpen && <AttendanceBulkAssign
+        deviceId={selected.id}
+        profiles={availableProfiles}
+        usedCodes={selectedMappings.map((item) => item.device_user_id)}
+        onClose={() => setBulkOpen(false)}
+        onSaved={loadData}
+      />}
 
       <Modal open={!!issuedToken} onClose={() => setIssuedToken(null)} title="Token bridge — chỉ hiển thị một lần">
         <div className="space-y-4">
@@ -610,7 +650,7 @@ function ConnectionTestResult({ test, hostname }: { test: ConnectionTest; hostna
       {test.checklist && <ol className="mt-2 list-decimal space-y-1 pl-9 text-xs leading-5">
         <li>Trên máy: Thiết lập liên kết › Cài đặt máy chủ đám mây, địa chỉ <code className="rounded bg-white/70 px-1">{hostname}</code> (bật tên miền) hoặc địa chỉ IP của máy chủ, cổng <strong>80</strong>, <strong>tắt HTTPS</strong>. Cổng 8081 mặc định của máy không dùng được.</li>
         <li>Đổi cài đặt xong thì khởi động lại máy chấm công rồi bấm kiểm tra lại.</li>
-        <li>Serial khai ở đây phải trùng Serial thật của máy, và máy chủ phải có Serial đó trong biến ATTENDANCE_DEVICE_SERIALS (đổi biến xong cần khởi động lại HRM trên máy chủ).</li>
+        <li>Serial khai ở đây phải trùng Serial thật của máy.</li>
         <li>Đã đủ ba điều trên mà vẫn im lặng: kiểm tra máy chấm công có ra được Internet không (mạng công ty, cổng mạng của máy). Không được nữa thì chuyển “Cách kết nối” sang Bridge.</li>
       </ol>}
     </div>

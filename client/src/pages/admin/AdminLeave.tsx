@@ -28,6 +28,7 @@ import { LeaveQuotaPanel } from '@/components/LeaveQuotaPanel';
 import { formatDate } from '@/lib/utils';
 import { hasPermission } from '@/lib/permissions';
 import type { LeaveCancellationRequest, LeaveRequest, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 /** Nhãn trạng thái / loại đơn — cùng kiểu viên thuốc với các màn Lương & Đãi ngộ. */
 function Pill({ className, children }: { className: string; children: ReactNode }) {
@@ -573,24 +574,24 @@ export function AdminLeave() {
             placeholder="VD: Trùng lịch bàn giao dự án, đề nghị dời sang tuần sau."
           />
 
-          <div className="flex gap-3 pt-1">
-            <Button type="button" variant="outline" onClick={() => { setRejectTarget(null); setRejectReason(''); }} className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => { setRejectTarget(null); setRejectReason(''); }}>
               Hủy
             </Button>
-            <Button type="button" variant="danger" onClick={handleReject} disabled={busy} className="flex-1">
+            <Button type="button" variant="danger" onClick={handleReject} disabled={busy}>
               {busy ? 'Đang xử lý...' : 'Xác nhận từ chối'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 
       <Modal square open={!!cancelRejectTarget} onClose={() => { setCancelRejectTarget(null); setCancelReviewNote(''); }} title="Từ chối yêu cầu hủy phép">
         <div className="space-y-4">
           <Textarea className="" label="Lý do từ chối" value={cancelReviewNote} onChange={(e) => setCancelReviewNote(e.target.value)} rows={3} />
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={() => { setCancelRejectTarget(null); setCancelReviewNote(''); }} className="flex-1">Đóng</Button>
-            <Button variant="danger" onClick={() => cancelRejectTarget && reviewCancellation(cancelRejectTarget, 'rejected', cancelReviewNote)} disabled={busy || !cancelReviewNote.trim()} className="flex-1">Xác nhận từ chối</Button>
-          </div>
+          <FormActions>
+            <Button variant="outline" onClick={() => { setCancelRejectTarget(null); setCancelReviewNote(''); }}>Đóng</Button>
+            <Button variant="danger" onClick={() => cancelRejectTarget && reviewCancellation(cancelRejectTarget, 'rejected', cancelReviewNote)} disabled={busy || !cancelReviewNote.trim()}>Xác nhận từ chối</Button>
+          </FormActions>
         </div>
       </Modal>
     </div>

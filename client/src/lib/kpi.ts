@@ -144,6 +144,12 @@ export interface KpiSalesTarget {
   sales_actual: number | null;
   collect_actual: number | null;
   customers_actual: number | null;
+  so_thu_tien: number | null;
+  giam_tru_so_thu: number | null;
+  dt_cat_lo: number | null;
+  khoan_cat_ma: number | null;
+  so_thu_cat_ma: number | null;
+  giam_tru_cat_ma: number | null;
   status: KpiSalesStatus;
   review_reason: string | null;
   confirm_status: 'CONFIRMED' | 'DISPUTED' | null;
@@ -244,20 +250,6 @@ export const SHEET_STATUS_TONE: Record<KpiSheetStatus, string> = {
   APPROVED: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
 };
 
-export const SALES_STATUS_LABEL: Record<KpiSalesStatus, string> = {
-  DRAFT: 'Nháp',
-  SUBMITTED: 'Đã gửi',
-  APPROVED: 'Đã duyệt',
-  CHANGES: 'Cần điều chỉnh',
-};
-
-export const SALES_STATUS_TONE: Record<KpiSalesStatus, string> = {
-  DRAFT: 'bg-slate-100 text-slate-600 ring-slate-200',
-  SUBMITTED: 'bg-amber-50 text-amber-700 ring-amber-200',
-  APPROVED: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  CHANGES: 'bg-red-50 text-red-600 ring-red-200',
-};
-
 export const GRADE_TONE: Record<string, string> = {
   'A+': 'text-emerald-700',
   A: 'text-emerald-600',
@@ -271,7 +263,7 @@ export const LINK_SOURCES: ReadonlyArray<{ source: KpiLinkSource; label: string;
   { source: 'KPI_BONUS', label: 'Thưởng trọng điểm', unit: '%', hint: 'Phần thưởng trọng điểm quản lý đề xuất' },
   { source: 'SALES_TARGET', label: 'Doanh số khoán', unit: 'đồng', hint: 'Chỉ tiêu doanh số đã được Ban Giám đốc duyệt' },
   { source: 'SALES_ACTUAL', label: 'Doanh số cắt mã', unit: 'đồng', hint: 'Số thực hiện của nhân viên kinh doanh' },
-  { source: 'SALES_PCT', label: '% đạt doanh số khoán', unit: '%', hint: 'Doanh số cắt mã ÷ doanh số khoán' },
+  { source: 'SALES_PCT', label: '% đạt doanh số khoán', unit: '%', hint: 'Doanh số tính lương ÷ doanh số khoán' },
   { source: 'COLLECT_ACTUAL', label: 'Doanh số thu tiền', unit: 'đồng', hint: 'Số thu thực hiện' },
   { source: 'COLLECT_PCT', label: '% đạt chỉ tiêu thu', unit: '%', hint: 'Doanh số thu ÷ chỉ tiêu thu' },
   { source: 'YEAR_BONUS', label: 'Thưởng năm đã duyệt', unit: 'đồng', hint: 'Điền vào tháng chi thưởng khi BGĐ phê duyệt' },
@@ -286,6 +278,7 @@ export const LOG_ACTION_LABEL: Record<string, string> = {
   RETURN: 'Trả về',
   PERIOD_OPEN: 'Mở kỳ',
   PERIOD_LOCK: 'Khoá sổ',
+  PERIOD_UNLOCK: 'Mở khoá sổ',
   REOPEN_REQUEST: 'Đề nghị mở lại',
   REOPEN: 'Mở lại phiếu',
   REOPEN_REJECT: 'Không duyệt mở lại',

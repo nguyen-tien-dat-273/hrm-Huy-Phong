@@ -30,9 +30,11 @@ import { TaskCompletionReviewModal } from '@/components/TaskCompletionReviewModa
 import { KANBAN_COLUMNS, PRIORITY_CONFIG, formatDate, getTodayString, isOverdue } from '@/lib/utils';
 import type { Task, TaskStatus, TaskPriority, Project, Profile, ProjectMember, MemberRole, ProjectRoleDefinition } from '@/types';
 import { FilterChips } from '@/components/ui/FilterChips';
+import { FormActions } from '@/components/ui/FormActions';
 
 type ProjectAccess = Pick<ProjectRoleDefinition, 'code' | 'name' | 'permissions'>;
-type TaskViewFilter = 'all' | 'today' | 'upcoming' | 'history';
+type TaskViewFilter = 'all' | 'today' | 'upcoming' | 'history' | 'mine' | 'active' | 'overdue';
+const LINKED_VIEWS: TaskViewFilter[] = ['mine', 'active', 'overdue'];
 interface MyTaskRequest {
   id: string;
   task_id: string;
@@ -74,7 +76,9 @@ export function StaffKanban() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [projectFilter, setProjectFilter] = useState<string>(() => searchParams.get('project') || 'all');
-  const [taskView, setTaskView] = useState<TaskViewFilter>('all');
+  const [taskView, setTaskView] = useState<TaskViewFilter>(
+    () => LINKED_VIEWS.find((view) => view === searchParams.get('view')) ?? 'all',
+  );
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [workflowTarget, setWorkflowTarget] = useState<Task | null>(null);
@@ -225,7 +229,13 @@ export function StaffKanban() {
   const todayTasks = projectTasks.filter((task) => task.due_date === today || task.start_date === today);
   const upcomingTasks = projectTasks.filter((task) => task.status !== 'done' && (task.due_date || task.start_date || '') > today);
   const historyTasks = projectTasks.filter((task) => task.status === 'done');
-  const filteredTasks = taskView === 'today' ? todayTasks
+  const myTasks = projectTasks.filter((task) => task.assignee_id === profile?.id);
+  const myActiveTasks = myTasks.filter((task) => task.status !== 'done');
+  const myOverdueTasks = myTasks.filter((task) => isOverdue(task.due_date, task.status));
+  const filteredTasks = taskView === 'mine' ? myTasks
+    : taskView === 'active' ? myActiveTasks
+    : taskView === 'overdue' ? myOverdueTasks
+    : taskView === 'today' ? todayTasks
     : taskView === 'upcoming' ? upcomingTasks
       : taskView === 'history' ? historyTasks : projectTasks;
 
@@ -529,21 +539,21 @@ export function StaffKanban() {
 
   const handleDeleteTask = async (task: Task) => {
     if (!canDeleteTask(task.project_id)) {
-      toast('Vai trò của bạn không có quyền xóa tác vụ.', 'warning');
+      toast('Vai trò của bạn không có quyền ẩn tác vụ.', 'warning');
       return;
     }
     const ok = await confirm({
-      title: `Xóa tác vụ "${task.title}"?`,
-      message: 'Tác vụ sẽ bị xóa vĩnh viễn khỏi bảng Kanban.',
-      confirmLabel: 'Xóa tác vụ',
+      title: `Ẩn tác vụ "${task.title}"?`,
+      message: 'Tác vụ sẽ được ẩn khỏi bảng Kanban.',
+      confirmLabel: 'Ẩn tác vụ',
       danger: true,
     });
     if (!ok) return;
     const { error } = await supabase.from('tasks').delete().eq('id', task.id);
     if (error) {
-      toast('Xóa tác vụ thất bại', 'error');
+      toast('Ẩn tác vụ thất bại', 'error');
     } else {
-      toast('Đã xóa tác vụ', 'success');
+      toast('Đã ẩn tác vụ', 'success');
       loadData();
     }
   };
@@ -586,6 +596,9 @@ export function StaffKanban() {
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <FilterChips label="Lọc tác vụ" value={taskView} onChange={setTaskView} items={[
             { key: 'all', label: 'Tất cả', count: projectTasks.length, icon: KanbanSquare },
+            { key: 'mine', label: 'Của tôi', count: myTasks.length, icon: KanbanSquare },
+            { key: 'active', label: 'Tôi đang làm', count: myActiveTasks.length, icon: Clock3 },
+            { key: 'overdue', label: 'Tôi quá hạn', count: myOverdueTasks.length, icon: Clock3 },
             { key: 'today', label: 'Hôm nay', count: todayTasks.length, icon: CalendarDays },
             { key: 'upcoming', label: 'Sắp tới', count: upcomingTasks.length, icon: Clock3 },
             { key: 'history', label: 'Lịch sử tác vụ', count: historyTasks.length, icon: History },
@@ -765,10 +778,10 @@ export function StaffKanban() {
               <option value="critical">Khẩn cấp</option>
             </Select>
           </div>
-<div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" theme="staff" className="flex-1">{editingTask ? 'Lưu thay đổi' : 'Tạo tác vụ'}</Button>
-          </div>
+<FormActions>
+            <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)}>Hủy</Button>
+            <Button type="submit" theme="staff">{editingTask ? 'Lưu thay đổi' : 'Tạo tác vụ'}</Button>
+          </FormActions>
         </form>
       </Modal>
 
@@ -846,13 +859,13 @@ export function StaffKanban() {
               </div>
               </>
             )}
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="outline" onClick={() => setWorkflowTarget(null)} disabled={workflowSaving}>Hủy</Button>
               <Button onClick={() => void submitWorkflowRequest()} disabled={workflowSaving || workflowNote.trim().length < (workflowKind === 'COMPLETION' ? 10 : 3) || (workflowKind === 'COMPLETION' && !workflowEvidenceFile)}>
                 <Send className="h-4 w-4" />
                 {workflowSaving ? 'Đang gửi…' : 'Gửi Project lead'}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>
@@ -943,7 +956,7 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(); }}
               className="p-1 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-              title="Xóa"
+              title="Ẩn"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

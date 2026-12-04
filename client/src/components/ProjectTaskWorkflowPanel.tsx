@@ -15,6 +15,7 @@ import { describeDbError } from '@/lib/dbError';
 import { notifyUser } from '@/lib/assignments';
 import { formatDate } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface WorkflowRequest {
   id: string;
@@ -211,7 +212,7 @@ export function ProjectTaskWorkflowPanel({
               onChange={(event) => setReviewNote(event.target.value)}
               placeholder="Ghi lý do trả lại hoặc góp ý nghiệm thu."
             />
-            <div className="flex flex-wrap justify-end gap-2">
+            <FormActions>
               <Button variant="outline" onClick={() => setReviewTarget(null)} disabled={busy}>Hủy</Button>
               <Button variant="outline" onClick={() => void review(reviewTarget, 'RETURNED')} disabled={busy || reviewNote.trim().length < 10}>
                 <RotateCcw className="h-4 w-4" /> Trả lại
@@ -219,7 +220,7 @@ export function ProjectTaskWorkflowPanel({
               <Button variant="success" onClick={() => void review(reviewTarget, 'APPROVED', '')} disabled={busy}>
                 <Check className="h-4 w-4" /> Duyệt
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>

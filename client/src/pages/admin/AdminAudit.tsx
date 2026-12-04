@@ -36,12 +36,12 @@ const PAGE_SIZE = 50;
 const ACTION_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   'salary.create':              { label: 'Thiết lập lương', color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
   'salary.update':              { label: 'Đổi lương',       color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
-  'salary.delete':              { label: 'Xoá lương',       color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
+  'salary.delete':              { label: 'Ẩn lương',       color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
   'profile.role_change':        { label: 'Đổi vai trò',     color: 'bg-violet-100 text-violet-700',   icon: <UserCog className="w-3.5 h-3.5" /> },
   'profile.permissions_change': { label: 'Đổi quyền',       color: 'bg-violet-100 text-violet-700',   icon: <ShieldCheck className="w-3.5 h-3.5" /> },
   'profile.active_change':      { label: 'Khoá / mở khoá',  color: 'bg-orange-100 text-orange-700',   icon: <ShieldAlert className="w-3.5 h-3.5" /> },
   'profile.quota_change':       { label: 'Đổi hạn mức phép',color: 'bg-emerald-100 text-emerald-700', icon: <UserCog className="w-3.5 h-3.5" /> },
-  'user.delete':                { label: 'Xoá tài khoản',   color: 'bg-red-100 text-red-700',         icon: <UserX className="w-3.5 h-3.5" /> },
+  'user.delete':                { label: 'Ẩn tài khoản',   color: 'bg-red-100 text-red-700',         icon: <UserX className="w-3.5 h-3.5" /> },
   'settings.update':            { label: 'Đổi cấu hình',    color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
 
   // M06 — ghi bằng trigger / RPC ở database (migration 20261013*_m06_*).
@@ -49,15 +49,15 @@ const ACTION_CONFIG: Record<string, { label: string; color: string; icon: React.
   'salary.component_update':        { label: 'Sửa khoản lương',       color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
   'salary.component_deactivate':    { label: 'Ngừng khoản lương',     color: 'bg-orange-100 text-orange-700',   icon: <Coins className="w-3.5 h-3.5" /> },
   'salary.component_activate':      { label: 'Kích hoạt khoản lương', color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
-  'salary.component_delete':        { label: 'Xoá khoản lương',       color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
-  'salary.component_delete_blocked':{ label: 'Chặn xoá khoản lương',  color: 'bg-orange-100 text-orange-700',   icon: <ShieldAlert className="w-3.5 h-3.5" /> },
+  'salary.component_delete':        { label: 'Ẩn khoản lương',       color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
+  'salary.component_delete_blocked':{ label: 'Chặn ẩn khoản lương',  color: 'bg-orange-100 text-orange-700',   icon: <ShieldAlert className="w-3.5 h-3.5" /> },
   'salary.catalog_seed':            { label: 'Khởi tạo danh mục',     color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
   'salary.params_create':           { label: 'Lưu tham số lương',     color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.params_update':           { label: 'Sửa tham số lương',     color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
-  'salary.params_delete':           { label: 'Xoá tham số lương',     color: 'bg-red-100 text-red-700',         icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
+  'salary.params_delete':           { label: 'Ẩn tham số lương',     color: 'bg-red-100 text-red-700',         icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.template_create':         { label: 'Tạo cơ chế lương',      color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.template_update':         { label: 'Sửa cơ chế lương',      color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
-  'salary.template_delete':         { label: 'Xoá cơ chế lương',      color: 'bg-red-100 text-red-700',         icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
+  'salary.template_delete':         { label: 'Ẩn cơ chế lương',      color: 'bg-red-100 text-red-700',         icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.template_item_save':      { label: 'Khai dòng cơ chế',      color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.template_item_end':       { label: 'Bỏ dòng khỏi cơ chế',   color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
   'salary.template_assign':         { label: 'Gán cơ chế cho đơn vị', color: 'bg-blue-100 text-blue-700',       icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
@@ -78,7 +78,7 @@ const ACTION_CONFIG: Record<string, { label: string; color: string; icon: React.
   'salary.bank_account_update':     { label: 'Đổi tài khoản lương',   color: 'bg-orange-100 text-orange-700',   icon: <UserCog className="w-3.5 h-3.5" /> },
   'salary.adjustment_insert':       { label: 'Thêm điều chỉnh',       color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
   'salary.adjustment_update':       { label: 'Sửa điều chỉnh',        color: 'bg-amber-100 text-amber-700',     icon: <Coins className="w-3.5 h-3.5" /> },
-  'salary.adjustment_delete':       { label: 'Xoá điều chỉnh',        color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
+  'salary.adjustment_delete':       { label: 'Ẩn điều chỉnh',        color: 'bg-red-100 text-red-700',         icon: <Coins className="w-3.5 h-3.5" /> },
 };
 
 const FILTERS = [

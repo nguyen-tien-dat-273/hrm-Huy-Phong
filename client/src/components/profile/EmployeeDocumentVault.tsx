@@ -10,6 +10,7 @@ import { formatFileSize } from '@/lib/documents';
 import { deleteEmployeeDocument, EMPLOYEE_DOCUMENT_TYPE_LABELS, getEmployeeDocumentUrl, listEmployeeDocuments, uploadEmployeeDocument } from '@/lib/employeeDocuments';
 import { getTodayString } from '@/lib/utils';
 import type { EmployeeDocument, EmployeeDocumentType, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 const REQUIRED_ONBOARDING_DOCUMENTS = [
   'Sơ yếu lý lịch và CV',
@@ -72,10 +73,10 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
     window.open(result.url, '_blank', 'noopener,noreferrer');
   };
   const remove = async (doc: EmployeeDocument) => {
-    if (!await confirm({ title: `Xóa “${doc.title}”?`, message: 'File sẽ bị xóa khỏi kho hồ sơ và không thể khôi phục.', confirmLabel: isContracts ? 'Xóa hợp đồng' : 'Xóa giấy tờ', danger: true })) return;
+    if (!await confirm({ title: `Ẩn “${doc.title}”?`, confirmLabel: isContracts ? 'Ẩn hợp đồng' : 'Ẩn giấy tờ', danger: true })) return;
     const result = await deleteEmployeeDocument(doc);
     if (result.error) return toast(result.error, 'error');
-    toast(isContracts ? 'Đã xóa hợp đồng.' : 'Đã xóa giấy tờ.', 'success'); void load();
+    toast(isContracts ? 'Đã ẩn hợp đồng.' : 'Đã ẩn giấy tờ.', 'success'); void load();
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,7 +128,7 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
           </div>
           <button onClick={() => void openDocument(doc)} title="Xem" className="p-2 text-slate-600 hover:text-indigo-600"><Eye className="h-4 w-4" /></button>
           <button onClick={() => void openDocument(doc, true)} title="Tải xuống" className="p-2 text-slate-600 hover:text-indigo-600"><Download className="h-4 w-4" /></button>
-          {canManage && <button onClick={() => void remove(doc)} title="Xóa" className="p-2 text-slate-600 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>}
+          {canManage && <button onClick={() => void remove(doc)} title="Ẩn" className="p-2 text-slate-600 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>}
         </div>;
       })}</div>}
     <Modal open={open} onClose={() => setOpen(false)} title={`${isContracts ? 'Thêm hợp đồng' : 'Thêm giấy tờ'} - ${employee.name}`}>
@@ -141,7 +142,7 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
         </div>
                 <Input label="File (tối đa 10 MB)" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })} required />
         <Textarea label="Ghi chú" rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-        <div className="flex gap-3"><Button type="button" variant="outline" onClick={() => setOpen(false)} className="flex-1">Hủy</Button><Button type="submit" disabled={saving} className="flex-1"><Upload className="h-4 w-4" />{saving ? 'Đang tải...' : 'Lưu'}</Button></div>
+        <FormActions><Button type="button" variant="outline" onClick={() => setOpen(false)}>Hủy</Button><Button type="submit" disabled={saving}><Upload className="h-4 w-4" />{saving ? 'Đang tải...' : 'Lưu'}</Button></FormActions>
       </form>
     </Modal>
   </section>;

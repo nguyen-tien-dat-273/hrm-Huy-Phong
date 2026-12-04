@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { TriangleAlert, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FormActions } from '@/components/ui/FormActions';
 
 // ============================================================================
 // Hộp thoại xác nhận thay cho `window.confirm`.
@@ -118,21 +119,15 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            <div className="flex gap-3 px-6 py-4 bg-slate-50 border-t border-slate-100">
-              <Button ref={cancelRef} type="button" variant="outline" onClick={() => settle(false)} className="flex-1">
-                {options.cancelLabel ?? 'Hủy'}
-              </Button>
-              <button
-                type="button"
-                onClick={() => settle(true)}
-                className={`flex-1 h-11 rounded-md text-sm font-semibold text-white shadow-sm transition-all active:translate-y-px ${
-                  danger
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-indigo-600 hover:bg-indigo-700'
-                }`}
-              >
-                {options.confirmLabel ?? (danger ? 'Xóa' : 'Đồng ý')}
-              </button>
+            <div className="border-t border-slate-100 bg-slate-50 px-6 pb-4 pt-3">
+              <FormActions>
+                <Button ref={cancelRef} variant="outline" onClick={() => settle(false)}>
+                  {options.cancelLabel ?? 'Hủy'}
+                </Button>
+                <Button variant={danger ? 'danger' : 'primary'} onClick={() => settle(true)}>
+                  {options.confirmLabel ?? (danger ? 'Ẩn' : 'Đồng ý')}
+                </Button>
+              </FormActions>
             </div>
           </div>
         </div>

@@ -21,6 +21,7 @@ import { Calculator, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { MonthNav } from '@/components/ui/MonthNav';
+import { PeriodBadge, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { PayrollSectionSkeleton } from '@/components/payroll/PayrollSkeletons';
 import { ComponentCatalog } from '@/components/payroll/ComponentCatalog';
 import { PayrollParamsTab } from '@/components/payroll/PayrollParamsTab';
@@ -188,17 +189,19 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
     );
   }
 
+  const monthPicker = <MonthNav value={monthStart} onChange={setMonthStart} compact />;
+  const periodBadge = (
+    <PeriodBadge
+      tone={runStatus === 'APPROVED' || runStatus === 'PAID' ? 'done' : runStatus === 'LOCKED' ? 'locked' : runStatus === 'CALCULATED' ? 'review' : 'open'}
+      label={RUN_STATUS_LABEL[runStatus]}
+    />
+  );
+
   if (loading) {
-    // Giữ nguyên tiêu đề + bộ chọn tháng, chỉ phần thân là khung chờ khớp bố cục từng mục.
+    // Giữ nguyên bộ chọn tháng, chỉ phần thân là khung chờ khớp bố cục từng mục.
     return (
       <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-center gap-3 empty:hidden">
-          {meta.monthScoped && tab !== 'register' && (
-            <div className="flex flex-wrap items-center gap-2 no-print">
-              <MonthNav value={monthStart} onChange={setMonthStart} bare />
-            </div>
-          )}
-        </div>
+        {meta.monthScoped && tab !== 'register' && <TableToolbar framed><ToolbarEnd>{monthPicker}</ToolbarEnd></TableToolbar>}
         <PayrollSectionSkeleton section={tab} />
       </div>
     );
@@ -227,31 +230,12 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
 
   return (
     <div className="space-y-5 payroll-module" data-module="payroll">
-      <div className="flex flex-wrap items-start justify-center gap-3 empty:hidden">
-        {meta.monthScoped && tab !== 'register' && (
-          <div className="flex flex-wrap items-center gap-2 no-print">
-            <MonthNav value={monthStart} onChange={setMonthStart} bare />
-            {data.run && (
-              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                Kỳ lương: {RUN_STATUS_LABEL[runStatus]}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
       {!data.specReady && (
         <Banner tone="amber" icon={<TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />}>
           Cơ sở dữ liệu chưa cập nhật đủ cho phần lương (tham số theo hiệu lực, cơ chế, đề xuất, kỳ lương). Liên hệ quản trị
           hệ thống để cập nhật rồi tải lại trang.
         </Banner>
       )}
-      {meta.monthScoped && tab !== 'register' && tab !== 'schemes' && monthClosed && (
-        <Banner tone="amber" icon={<TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />}>
-          Kỳ lương {monthLabel} đã khoá — dữ liệu tháng này chỉ xem. Sai sót ghi vào Điều chỉnh lương của kỳ đang mở.
-        </Banner>
-      )}
-
       {SETUP_TABS.includes(tab) && <PayrollSetupSteps month={monthStartStr} />}
 
       {tab === 'catalog' && (
@@ -299,6 +283,7 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
           initialTab={searchParams.get('tab') === 'templates' ? 'templates' : undefined}
           onChanged={reload}
           onDryRun={(personId) => setDryRun({ personId })}
+          toolbar={<TableToolbar framed>{periodBadge}<ToolbarEnd>{monthPicker}</ToolbarEnd></TableToolbar>}
         />
       )}
 
@@ -312,6 +297,8 @@ export function AdminPayroll({ section = 'register' }: { section?: Tab } = {}) {
           actorId={profile?.id ?? null}
           readOnly={monthClosed}
           onChanged={reload}
+          periodBadge={periodBadge}
+          monthPicker={monthPicker}
         />
       )}
 

@@ -135,37 +135,15 @@ export async function uploadAvatar(
     return { error: describeDbError(saveError) };
   }
 
-  await removeOldAvatar(currentUrl, userId);
   return { error: null, url };
 }
 
 /** Gỡ ảnh đại diện, trả hồ sơ về dùng chữ cái đầu của tên. */
 export async function removeAvatar(
   userId: string,
-  currentUrl: string | null,
 ): Promise<{ error: string | null }> {
   const { error } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', userId);
   if (error) return { error: describeDbError(error) };
 
-  await removeOldAvatar(currentUrl, userId);
   return { error: null };
-}
-
-/**
- * Xoá file ảnh cũ trong storage. Lỗi được nuốt có chủ ý: hồ sơ đã trỏ sang ảnh
- * mới rồi, sót lại một file cũ không làm hỏng gì — báo lỗi ở đây chỉ khiến
- * người dùng tưởng việc đổi ảnh thất bại.
- */
-async function removeOldAvatar(currentUrl: string | null, userId: string): Promise<void> {
-  if (!currentUrl) return;
-
-  const marker = `/${AVATAR_BUCKET}/`;
-  const idx = currentUrl.indexOf(marker);
-  if (idx === -1) return;
-
-  const path = currentUrl.slice(idx + marker.length).split('?')[0];
-  // Chỉ đụng vào file trong thư mục của chính mình — phòng URL bị sửa tay.
-  if (!path.startsWith(`${userId}/`)) return;
-
-  await supabase.storage.from(AVATAR_BUCKET).remove([path]);
 }

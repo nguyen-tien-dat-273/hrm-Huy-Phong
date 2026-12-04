@@ -189,15 +189,15 @@ function TemplateEditor({ scheme, data, monthStart, canManage, onBack, onChanged
 
   const handleDelete = async () => {
     const ok = await confirm({
-      title: `Xoá bộ “${scheme.name}”?`,
+      title: `Ẩn bộ “${scheme.name}”?`,
       message: 'Người đã copy bộ này vẫn giữ nguyên cơ chế của họ.',
-      confirmLabel: 'Xoá',
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
     const error = await deleteSchemeTemplate(scheme.id);
-    if (error) { toast('Không xoá được: ' + error, 'error'); return; }
-    toast(`Đã xoá bộ “${scheme.name}”.`, 'success');
+    if (error) { toast('Không ẩn được: ' + error, 'error'); return; }
+    toast(`Đã ẩn bộ “${scheme.name}”.`, 'success');
     onBack();
     onChanged();
   };
@@ -224,7 +224,7 @@ function TemplateEditor({ scheme, data, monthStart, canManage, onBack, onChanged
                 onPickTemplate={(from) => void copyTemplate(from)}
                 onPickPerson={(person) => void copyPerson(person)}
               />
-              <Button size="sm" variant="ghost" onClick={() => void handleDelete()} aria-label="Xoá bộ cơ chế" title="Xoá bộ cơ chế">
+              <Button size="sm" variant="ghost" onClick={() => void handleDelete()} aria-label="Ẩn bộ cơ chế" title="Ẩn bộ cơ chế">
                 <Trash2 className="h-4 w-4 text-slate-600" />
               </Button>
             </>

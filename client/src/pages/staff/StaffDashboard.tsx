@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Button } from '@/components/ui/Button';
+import { QuickCheckInCard } from '@/components/attendance/QuickCheckInCard';
 import { UpcomingEventsCard } from '@/components/UpcomingEventsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
@@ -14,6 +14,8 @@ import { describeDbErrorOrNull } from '@/lib/dbError';
 import { PRIORITY_CONFIG, TASK_STATUSES, PROJECT_STATUS_CONFIG, formatDate, formatTime, isOverdue, toDateString, getTodayString } from '@/lib/utils';
 import { ASSIGNMENT_STATUS_CONFIG } from '@/lib/assignments';
 import type { Task, Project, Attendance, DailyAssignment } from '@/types';
+
+const cardLink = 'inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-800';
 
 export function StaffDashboard() {
   const { profile } = useAuth();
@@ -130,6 +132,8 @@ const mList = (memberships || []) as { project_id: string }[];
 
   return (
     <div className="space-y-6">
+      <QuickCheckInCard />
+
       {/* Lịch họp & nhắc nhở sắp tới — tự ẩn khi không có */}
       <UpcomingEventsCard />
 
@@ -147,10 +151,8 @@ const mList = (memberships || []) as { project_id: string }[];
                   {asgApproved}/{todayAssignments.length} đã xác nhận
                 </span>
               </CardTitle>
-              <Link to="/staff/attendance">
-                <Button theme="staff" size="sm">
-                  Vào làm việc <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
+              <Link to="/staff/assignments" className={cardLink}>
+                Xem tất cả <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </CardHeader>
@@ -159,13 +161,13 @@ const mList = (memberships || []) as { project_id: string }[];
               {todayAssignments.slice(0, 4).map((a) => {
                 const cfg = ASSIGNMENT_STATUS_CONFIG[a.status];
                 return (
-                  <div key={a.id} className="flex items-center gap-3 p-2.5 rounded-md bg-slate-50/70">
+                  <Link key={a.id} to="/staff/assignments" className="flex items-center gap-3 p-2.5 rounded-md bg-slate-50/70 hover:bg-indigo-50">
                     <span className={`w-2 h-2 rounded-full flex-shrink-0 ${cfg.dot}`} />
                     <span className={`text-sm flex-1 truncate ${a.status === 'approved' ? 'text-slate-600 line-through' : 'text-slate-700'}`}>
                       {a.title}
                     </span>
                     <Badge className={cfg.color}>{cfg.label}</Badge>
-                  </div>
+                  </Link>
                 );
               })}
               {todayAssignments.length > 4 && (
@@ -188,7 +190,7 @@ const mList = (memberships || []) as { project_id: string }[];
             icon={<Briefcase className="h-4 w-4" />}
             label="Tác vụ đang làm"
             value={activeTasks.length}
-            hint="Công việc cần tiếp tục xử lý"
+            to="/staff/kanban?view=active"
           />
           {/* Màu đỏ CHỈ bật khi thực sự có việc quá hạn. Tô đỏ con số 0 là dạy
               người dùng bỏ qua màu đỏ, để rồi lúc quá hạn thật thì không ai
@@ -197,7 +199,7 @@ const mList = (memberships || []) as { project_id: string }[];
             icon={<AlertCircle className="h-4 w-4" />}
             label="Tác vụ quá hạn"
             value={overdueTasks.length}
-            hint={overdueTasks.length > 0 ? 'Cần ưu tiên xử lý ngay' : 'Không có việc nào trễ hạn'}
+            to="/staff/kanban?view=overdue"
             tone={overdueTasks.length > 0 ? 'alert' : 'calm'}
           />
           <StatCell
@@ -205,21 +207,11 @@ const mList = (memberships || []) as { project_id: string }[];
             label="Tiến độ cá nhân"
             value={completionRate}
             suffix="%"
-            hint="Tỷ lệ tác vụ đã hoàn thành"
+            to="/staff/kanban?view=mine"
             progress={completionRate}
           />
         </div>
       </Card>
-
-      {/* --- Lối tắt --- */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <QuickAction
-          to="/staff/attendance"
-          icon={<Fingerprint className="h-5 w-5" />}
-          title="Chấm công"
-          desc="Xem tổng quan công theo lịch tháng, giờ vào/ra từng ngày"
-        />
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* My tasks */}
@@ -237,7 +229,7 @@ const mList = (memberships || []) as { project_id: string }[];
                   const priority = PRIORITY_CONFIG[task.priority];
                   const overdue = isOverdue(task.due_date, task.status);
                   return (
-                    <div key={task.id} className={`p-3 rounded-lg border-l-4 ${priority.border} bg-slate-50/50 hover:bg-slate-50 transition-colors`}>
+                    <Link key={task.id} to={`/staff/kanban?project=${encodeURIComponent(task.project_id)}`} className={`block p-3 rounded-lg border-l-4 ${priority.border} bg-slate-50/50 hover:bg-indigo-50 transition-colors`}>
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-slate-800 flex-1">{task.title}</p>
                         <Badge className={TASK_STATUSES.find((s) => s.value === task.status)?.color || ''}>
@@ -252,11 +244,11 @@ const mList = (memberships || []) as { project_id: string }[];
                           </span>
                         )}
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
-                <Link to="/staff/assignments" className="block text-center text-sm text-emerald-600 hover:text-emerald-700 pt-2">
-                  Xem tất cả việc được giao →
+                <Link to="/staff/kanban?view=mine" className="block pt-2 text-center text-sm font-semibold text-indigo-700 hover:text-indigo-800">
+                  Xem tất cả tác vụ →
                 </Link>
               </div>
             )}
@@ -268,8 +260,8 @@ const mList = (memberships || []) as { project_id: string }[];
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>Chấm công 7 ngày</CardTitle>
-              <Link to="/staff/attendance" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
-                Xem lịch công tháng →
+              <Link to="/staff/attendance" className={cardLink}>
+                Lịch công <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </CardHeader>
@@ -281,7 +273,7 @@ const mList = (memberships || []) as { project_id: string }[];
             ) : (
               <div className="space-y-2">
                 {attendance.map((a) => (
-                  <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50/50">
+                  <Link key={a.id} to="/staff/attendance" className="flex items-center justify-between p-3 rounded-lg bg-slate-50/50 hover:bg-indigo-50">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-md bg-white border border-slate-200 flex items-center justify-center">
                         <Clock className="w-4 h-4 text-slate-600" />
@@ -294,7 +286,7 @@ const mList = (memberships || []) as { project_id: string }[];
                     <Badge className={!a.check_in_time && a.check_out_time ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' : a.check_out_time ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}>
                       {!a.check_in_time && a.check_out_time ? 'Chưa check-in' : a.check_out_time ? 'Đã checkout' : 'Chưa checkout'}
                     </Badge>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
@@ -314,7 +306,7 @@ const mList = (memberships || []) as { project_id: string }[];
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {projects.map((p) => (
-                <div key={p.id} className="p-4  border border-grid hover:shadow-sm transition-shadow">
+                <Link key={p.id} to={`/staff/kanban?project=${encodeURIComponent(p.id)}`} className="block rounded-lg border border-slate-200 p-4 transition-colors hover:border-indigo-300 hover:bg-indigo-50">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-semibold text-slate-800">{p.name}</p>
                     <Badge className={PROJECT_STATUS_CONFIG[p.status].color}>
@@ -323,7 +315,7 @@ const mList = (memberships || []) as { project_id: string }[];
                   </div>
                   <p className="text-xs text-slate-600">{p.client || '—'}</p>
                   <p className="text-xs text-slate-600 mt-1">{formatDate(p.start_date)} → {formatDate(p.end_date)}</p>
-                </div>
+                </Link>
               ))}
             </div>
           )}
@@ -340,22 +332,23 @@ const mList = (memberships || []) as { project_id: string }[];
  * đang đọc cái gì. `tabular-nums` giữ các chữ số thẳng cột giữa ba ô.
  */
 function StatCell({
-  icon, label, value, hint, suffix = '', tone = 'calm', progress,
+  icon, label, value, to, suffix = '', tone = 'calm', progress,
 }: {
   icon: ReactNode;
   label: string;
   value: number;
-  hint: string;
+  to: string;
   suffix?: string;
   tone?: 'calm' | 'alert';
   progress?: number;
 }) {
   const alert = tone === 'alert';
   return (
-    <div className="px-5 py-4">
+    <Link to={to} className="group block px-5 py-4 transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500">
       <div className={`flex items-center gap-2 text-xs font-semibold ${alert ? 'text-rose-600' : 'text-slate-600'}`}>
         {icon}
         {label}
+        <ArrowRight className="ml-auto h-4 w-4 transition group-hover:translate-x-0.5" />
       </div>
       <p className={`mt-1.5 text-3xl font-bold tabular-nums ${alert ? 'text-rose-600' : 'text-slate-900'}`}>
         {value}
@@ -370,39 +363,6 @@ function StatCell({
           />
         </div>
       )}
-
-      <p className={`mt-1.5 text-xs ${alert ? 'text-rose-500' : 'text-slate-600'}`}>{hint}</p>
-    </div>
-  );
-}
-
-/**
- * Lối tắt.
- *
- * CẢ THẺ là link chứ không phải một nút nhỏ nằm trong thẻ — vùng bấm rộng hơn
- * hẳn trên điện thoại, và không còn cảnh bấm trúng thẻ mà không có gì xảy ra.
- */
-function QuickAction({
-  to, icon, title, desc,
-}: {
-  to: string;
-  icon: ReactNode;
-  title: string;
-  desc: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-md border border-slate-200/80 bg-white/95 px-5 py-4 shadow-card transition hover:border-indigo-300 hover:shadow-md"
-    >
-      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-slate-800">{title}</span>
-        <span className="block text-xs text-slate-600">{desc}</span>
-      </span>
-      <ArrowRight className="h-4 w-4 flex-shrink-0 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-indigo-600" />
     </Link>
   );
 }

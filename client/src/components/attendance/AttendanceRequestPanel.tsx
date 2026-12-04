@@ -33,6 +33,7 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { formatDate, getTodayString } from '@/lib/utils';
 import { fetchApproverIds, notifyUser, notifyUsers } from '@/lib/assignments';
+import { FormActions } from '@/components/ui/FormActions';
 
 type RequestType = 'LATE_ARRIVAL' | 'EARLY_LEAVE' | 'OVERTIME' | 'OT_WEEKDAY' | 'OT_WEEKEND' | 'OT_HOLIDAY' | 'NIGHT_WORK';
 type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -188,7 +189,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
   useEffect(() => { void load(); }, [profile?.id, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nameOf = (userId: string) =>
-    users.find((user) => user.id === userId)?.name ?? 'Nhân sự đã xoá';
+    users.find((user) => user.id === userId)?.name ?? 'Nhân sự đã ẩn';
 
   // Đếm số đơn đã dùng trong THÁNG của ngày đang chọn, không phải tháng hiện
   // tại — người dùng hay gửi đơn bù cho ngày cuối tháng trước.
@@ -299,7 +300,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
   const personOf = (userId: string) => users.find((user) => user.id === userId);
   const openDetail = (row: AttendanceRequest) => {
     const person = personOf(row.user_id) ?? (row.user_id === profile?.id ? profile : undefined);
-    const applicant = person?.name ?? 'Nhân sự đã xoá';
+    const applicant = person?.name ?? 'Nhân sự đã ẩn';
     setDetail({
       title: `Đơn ${TYPE_LABEL[row.request_type].toLowerCase()}`,
       applicant,
@@ -332,19 +333,15 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
             <h3 className={square ? 'text-base font-bold text-slate-800' : 'text-sm font-bold text-slate-800'}>
               {mode === 'mine' ? 'Đơn chấm công & làm thêm' : 'Đơn từ chờ duyệt'}
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-              {mode === 'mine' ? (
-                <>
+            {mode === 'mine' && (
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                   Tháng {draft.work_date.slice(5, 7)} đã dùng{' '}
                   <strong className={usedInMonth >= quota ? 'text-red-600' : 'text-slate-700'}>
                     {usedInMonth}/{quota}
                   </strong>{' '}
                   lượt đi muộn/về sớm. Các đơn làm thêm không tính vào hạn mức.
-                </>
-              ) : (
-                <>{pending.length} đơn đang chờ bạn duyệt.</>
-              )}
-            </p>
+              </p>
+            )}
           </div>
           {mode === 'mine' && (
             <Button size="sm" theme="staff" onClick={() => setFormOpen(true)}>
@@ -545,12 +542,12 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
             placeholder="VD: Đưa con đi khám, tắc đường do sự cố…"
           />
 
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={busy}>Hủy</Button>
             <Button theme="staff" onClick={() => void submit()} disabled={busy}>
               {busy ? 'Đang gửi…' : 'Gửi đơn'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 
@@ -570,7 +567,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
             onChange={(event) => setRejectNote(event.target.value)}
             placeholder="VD: Thời gian đề nghị chưa khớp dữ liệu máy chấm công…"
           />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setRejectTarget(null)} disabled={busy}>Hủy</Button>
             <Button
               variant="danger"
@@ -579,7 +576,7 @@ export function AttendanceRequestPanel({ mode, square = false }: { mode: 'mine' 
             >
               {busy ? 'Đang xử lý…' : 'Xác nhận từ chối'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </Card>

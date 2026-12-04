@@ -15,6 +15,7 @@ import { describeDbError } from '@/lib/dbError';
 import { formatVND } from '@/lib/utils';
 import { printTables } from '@/lib/tablePrint';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { Tabs } from '@/components/ui/Tabs';
 
 type ReportKey = 'movement' | 'annual' | 'kpi' | 'insurance';
@@ -259,9 +260,9 @@ export function AdminWorkforceReports({
         } else {
           nextRuns = (runResult.data || []) as PayrollRun[];
           if (nextRuns.length > 0) {
-            const payslipResult = await supabase.from('payslips')
+            const payslipResult = await fetchAll((from, to) => supabase.from('payslips')
               .select('run_id,user_id,employee_name,employee_code,department,gross_pay,taxable_income,insurance_employee,insurance_employer,personal_income_tax,net_pay')
-              .in('run_id', nextRuns.map((run) => run.id));
+              .in('run_id', nextRuns.map((run) => run.id)).order('id').range(from, to));
             if (payslipResult.error) {
               if (active) setLoadError(describeDbError(payslipResult.error));
             } else {

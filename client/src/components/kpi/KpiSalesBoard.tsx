@@ -1,167 +1,179 @@
 // ============================================================================
-// Chỉ tiêu & kết quả kinh doanh tháng — giao khoán, tự xác nhận (admin, Kế toán
-// trưởng, Ban Giám đốc quyền ngang nhau), nhập số thực hiện từ báo cáo AMIS,
-// nhân viên xác nhận / khiếu nại.
+// Chỉ tiêu & kết quả kinh doanh tháng — cột theo sheet CẮT LÔ của bảng lương.
+// Lưu là có hiệu lực: số sang thẳng bảng lương của tháng; nhân viên xác nhận /
+// khiếu nại. Tháng đã chốt lương thì khoá nhập.
 // ============================================================================
 
-import { useMemo, useState } from 'react';
-import { CheckCircle2, Download, FileUp, Save, Search, TriangleAlert, Undo2 } from 'lucide-react';
+import { MoneyInput, numberOf } from '@/components/payroll/MoneyInput';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Download, FileUp, Save, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Modal } from '@/components/ui/Modal';
-import { Textarea } from '@/components/ui/Input';
+import { BAR_BUTTON, PeriodBadge, TableToolbar, ToolbarEnd, ToolbarSearch } from '@/components/ui/TableToolbar';
 import { Banner } from '@/components/payroll/PayrollRegister';
 import type { SheetViewer } from '@/components/kpi/KpiSheetView';
 import { useToast } from '@/contexts/ToastContext';
+import { supabase } from '@/lib/supabase';
 import { unitLineage } from '@/lib/orgUnits';
-import {
-  SALES_STATUS_LABEL, SALES_STATUS_TONE, fmtNum, fmtPct, fold, kpiSetFor, monthLabelOf, parseNum, type KpiSalesTarget,
-} from '@/lib/kpi';
-import { reviewSalesTargets, saveSalesActuals, saveSalesTargets, type KpiWorkspace } from '@/lib/kpiData';
-import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { fmtNum, fmtPct, fold, kpiSetFor, monthLabelOf, type KpiSalesTarget } from '@/lib/kpi';
+import { saveSales, type KpiWorkspace } from '@/lib/kpiData';
+import { Pagination, usePagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
 
-interface RowDraft { sales_target: string; collect_target: string; customers_target: string; sales_actual: string; collect_actual: string; customers_actual: string }
-const FIELDS: Array<keyof RowDraft> = ['sales_target', 'collect_target', 'customers_target', 'sales_actual', 'collect_actual', 'customers_actual'];
+type Field =
+  | 'sales_target' | 'so_thu_tien' | 'giam_tru_so_thu' | 'dt_cat_lo'
+  | 'khoan_cat_ma' | 'so_thu_cat_ma' | 'giam_tru_cat_ma'
+  | 'collect_target' | 'collect_actual' | 'customers_target' | 'customers_actual';
 
-const pct = (actual: number | null, target: number) => (actual == null || !target ? null : Math.round((actual * 10000) / target) / 100);
+type Values = Record<Field, number | null>;
 
-export function KpiSalesBoard({ data, month, viewer, onChanged }: {
-  data: KpiWorkspace; month: string; viewer: SheetViewer; onChanged: () => void;
+/** Cột của bảng và của tệp Excel, đúng một thứ tự. `calc` là cột tự tính. */
+type Column = { title: string } & ({ field: Field } | { calc: (v: Values) => string });
+
+const minus = (a: number | null, b: number | null) => (a == null ? null : a - (b ?? 0));
+const ratio = (a: number | null, b: number | null) => (a == null || !b ? '—' : fmtPct(Math.round((a * 10000) / b) / 100));
+
+const GROUPS: Array<{ title: string; columns: Column[] }> = [
+  {
+    title: 'Doanh số',
+    columns: [
+      { title: 'Số khoán', field: 'sales_target' },
+      { title: 'Số thu tiền', field: 'so_thu_tien' },
+      { title: 'Giảm trừ số thu', field: 'giam_tru_so_thu' },
+      { title: 'DS tính lương', calc: (v) => fmtNum(minus(v.so_thu_tien, v.giam_tru_so_thu)) },
+      { title: 'Cắt lô', field: 'dt_cat_lo' },
+      { title: 'DS còn lại', calc: (v) => fmtNum(minus(minus(v.so_thu_tien, v.giam_tru_so_thu), v.dt_cat_lo)) },
+      { title: '% đạt', calc: (v) => ratio(minus(v.so_thu_tien, v.giam_tru_so_thu), v.sales_target) },
+    ],
+  },
+  {
+    title: 'Cắt mã',
+    columns: [
+      { title: 'Khoán cắt mã', field: 'khoan_cat_ma' },
+      { title: 'Số thu cắt mã', field: 'so_thu_cat_ma' },
+      { title: 'Giảm trừ cắt mã', field: 'giam_tru_cat_ma' },
+      { title: 'DS cắt mã', calc: (v) => fmtNum(minus(v.so_thu_cat_ma, v.giam_tru_cat_ma)) },
+      { title: '% cắt mã', calc: (v) => ratio(minus(v.so_thu_cat_ma, v.giam_tru_cat_ma), v.khoan_cat_ma) },
+    ],
+  },
+  {
+    title: 'Thu tiền',
+    columns: [
+      { title: 'Chỉ tiêu thu', field: 'collect_target' },
+      { title: 'Thực thu', field: 'collect_actual' },
+    ],
+  },
+  {
+    title: 'Khách hàng',
+    columns: [
+      { title: 'KH phụ trách', field: 'customers_target' },
+      { title: 'KH có đơn', field: 'customers_actual' },
+    ],
+  },
+];
+
+const COLUMNS = GROUPS.flatMap((group) => group.columns);
+const INPUT_COLUMNS = COLUMNS.filter((column): column is { title: string; field: Field } => 'field' in column);
+const GROUP_STARTS = new Set(GROUPS.map((group) => group.columns[0].title));
+
+/** Tiền và số khách đều là số nguyên không âm — chỉ giữ chữ số, bỏ dấu ngăn nghìn. */
+const digits = (text: string) => text.replace(/\D/g, '');
+
+export function KpiSalesBoard({ data, month, viewer, onChanged, monthPicker }: {
+  data: KpiWorkspace; month: string; viewer: SheetViewer; onChanged: () => void; monthPicker: ReactNode;
 }) {
   const { toast } = useToast();
-  const [edits, setEdits] = useState<Record<string, Partial<RowDraft>>>({});
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [edits, setEdits] = useState<Record<string, Partial<Record<Field, string>>>>({});
   const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [changesOpen, setChangesOpen] = useState(false);
-  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [payrollClosed, setPayrollClosed] = useState(false);
   const [importErrors, setImportErrors] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const locked = data.period?.status === 'LOCKED';
   const label = monthLabelOf(month);
-  // Admin, Kế toán trưởng, Ban Giám đốc quyền ngang nhau ở công ty này — ai
-  // trong ba cũng giao/sửa chỉ tiêu và tự xác nhận được, không tách vai trò.
-  const canConfirm = viewer.canManage || viewer.isBoard || viewer.canClose;
+
+  // Đổi tháng thì bỏ số gõ dở — tránh ghi nhầm số tháng này sang tháng khác.
+  useEffect(() => {
+    setEdits({});
+    setImportErrors([]);
+    let current = true;
+    setPayrollClosed(false);
+    void supabase.rpc('payroll_month_closed', { p_month: month }).then(({ data: closed }) => {
+      if (current) setPayrollClosed(closed === true);
+    });
+    return () => { current = false; };
+  }, [month]);
+
+  const editable = (viewer.canManage || viewer.isBoard || viewer.canClose) && !payrollClosed;
   const personById = useMemo(() => new Map(data.profiles.map((person) => [person.id, person])), [data.profiles]);
   const targetByUser = useMemo(() => new Map(data.sales.map((row) => [row.user_id, row])), [data.sales]);
 
   // Chỉ người khối Kinh doanh mới có chỉ tiêu — khác thì cơ chế lương không có
   // dòng nào đọc số, nhập vào cũng không tác dụng tới lương.
   const unitById = useMemo(() => new Map(data.units.map((unit) => [unit.id, unit])), [data.units]);
-  const isKinhDoanh = useMemo(() => {
-    const cache = new Map<string, boolean>();
-    return (person: { id: string; unit_id?: string | null; position_id?: string | null }) => {
-      const cached = cache.get(person.id);
-      if (cached !== undefined) return cached;
-      const lineage = unitLineage(person.unit_id, unitById);
-      const result =
-        kpiSetFor(person, data.sets, lineage.map((unit) => unit.id), month)?.set.block === 'KINH_DOANH'
-        || lineage.some((unit) => fold(unit.name).includes('kinh doanh'));
-      cache.set(person.id, result);
-      return result;
-    };
-  }, [data.sets, month, unitById]);
-
-  // Bảng liệt kê sẵn cả khối Kinh doanh (cùng người đã có phiếu / chỉ tiêu) để gõ số ngay.
   const userIds = useMemo(() => {
     const ids = new Set<string>();
-    data.profiles.filter(isKinhDoanh).forEach((person) => ids.add(person.id));
+    data.profiles.forEach((person) => {
+      const lineage = unitLineage(person.unit_id, unitById);
+      if (kpiSetFor(person, data.sets, lineage.map((unit) => unit.id), month)?.set.block === 'KINH_DOANH'
+        || lineage.some((unit) => fold(unit.name).includes('kinh doanh'))) ids.add(person.id);
+    });
     data.sheets.filter((sheet) => sheet.block === 'KINH_DOANH').forEach((sheet) => ids.add(sheet.user_id));
     data.sales.forEach((row) => ids.add(row.user_id));
     return [...ids];
-  }, [data.profiles, data.sheets, data.sales, isKinhDoanh]);
+  }, [data.profiles, data.sheets, data.sales, data.sets, month, unitById]);
 
   const keyword = fold(query);
   const rows = userIds
     .map((id) => ({ id, person: personById.get(id), target: targetByUser.get(id) ?? null }))
     .filter((row) => !keyword || fold(row.person?.name ?? '').includes(keyword))
     .sort((a, b) => (a.person?.name ?? '').localeCompare(b.person?.name ?? '', 'vi'));
+  const pg = usePagination(rows, PAGE_SIZE_MATRIX, [query, month]);
 
-  const valueOf = (userId: string, field: keyof RowDraft, target: KpiSalesTarget | null) => {
+  const textOf = (userId: string, field: Field, target: KpiSalesTarget | null) => {
     const edit = edits[userId]?.[field];
     if (edit !== undefined) return edit;
     const raw = target?.[field];
     return raw == null ? '' : String(raw);
   };
-  const pg = usePagination(rows, PAGE_SIZE_TABLE, [userIds.length]);
-  const setValue = (userId: string, field: keyof RowDraft, value: string) =>
-    setEdits((current) => ({ ...current, [userId]: { ...current[userId], [field]: value.replace(/[^\d.,]/g, '') } }));
+  const valuesOf = (userId: string, target: KpiSalesTarget | null) => Object.fromEntries(
+    INPUT_COLUMNS.map(({ field }) => {
+      const text = textOf(userId, field, target);
+      return [field, text === '' ? null : Number(text)];
+    }),
+  ) as Values;
 
-  const targetEditable = (target: KpiSalesTarget | null) => canConfirm && (!target || target.status === 'DRAFT' || target.status === 'CHANGES');
-  const actualEditable = canConfirm && !locked;
+  const setValue = (userId: string, field: Field, value: string) =>
+    setEdits((current) => ({ ...current, [userId]: { ...current[userId], [field]: digits(value) } }));
 
-  const changedTargets = Object.entries(edits).filter(([userId, edit]) =>
-    targetEditable(targetByUser.get(userId) ?? null) && (edit.sales_target !== undefined || edit.collect_target !== undefined || edit.customers_target !== undefined));
-  const changedActuals = Object.entries(edits).filter(([, edit]) =>
-    actualEditable && (edit.sales_actual !== undefined || edit.collect_actual !== undefined || edit.customers_actual !== undefined));
-
-  const num = (userId: string, field: keyof RowDraft) => parseNum(valueOf(userId, field, targetByUser.get(userId) ?? null));
+  const changed = Object.keys(edits);
 
   const handleSave = async () => {
-    setBusy('save');
-    // Người chưa có chỉ tiêu mà đã nhập số thực hiện: tạo dòng chỉ tiêu trước rồi mới ghi số.
-    const targetUsers = [...new Set([
-      ...changedTargets.map(([userId]) => userId),
-      ...changedActuals.map(([userId]) => userId).filter((userId) => !targetByUser.has(userId)),
-    ])];
-    if (targetUsers.length) {
-      const { error } = await saveSalesTargets(month, targetUsers.map((userId) => ({
-        user_id: userId,
-        sales_target: num(userId, 'sales_target') ?? 0,
-        collect_target: num(userId, 'collect_target') ?? 0,
-        customers_target: num(userId, 'customers_target') ?? 0,
-      })));
-      if (error) { setBusy(null); toast(error, 'error'); return; }
-    }
-    if (changedActuals.length) {
-      const { error } = await saveSalesActuals(month, changedActuals.map(([userId]) => ({
-        user_id: userId,
-        sales_actual: num(userId, 'sales_actual'),
-        collect_actual: num(userId, 'collect_actual'),
-        customers_actual: num(userId, 'customers_actual'),
-      })));
-      if (error) { setBusy(null); toast(error, 'error'); return; }
-    }
-    setBusy(null);
-    setEdits({});
-    toast('Đã lưu.');
-    onChanged();
-  };
-
-  const act = async (action: 'SUBMIT' | 'APPROVE' | 'CHANGES') => {
-    setBusy(action);
-    const { data: count, error } = await reviewSalesTargets(month, [...selected], action, action === 'CHANGES' ? reason : undefined);
-    setBusy(null);
+    setBusy(true);
+    const { error } = await saveSales(month, changed.map((userId) => ({
+      user_id: userId, ...valuesOf(userId, targetByUser.get(userId) ?? null),
+    })));
+    setBusy(false);
     if (error) { toast(error, 'error'); return; }
-    toast(`${count ?? 0} chỉ tiêu: ${action === 'SUBMIT' ? 'đã gửi duyệt' : action === 'APPROVE' ? 'đã duyệt' : 'đã yêu cầu điều chỉnh'}.`);
-    setSelected(new Set());
-    setChangesOpen(false); setReason('');
+    setEdits({});
+    setImportErrors([]);
+    toast('Đã lưu.');
     onChanged();
   };
 
   const downloadTemplate = async () => {
     const XLSX = await import('xlsx');
     const sheetData = [
-      ['Số CCCD', 'Họ tên', 'Doanh số khoán', 'Chỉ tiêu thu', 'Số KH phụ trách', 'Doanh số cắt mã', 'Thu tiền', 'Số KH có đơn'],
+      ['Số CCCD', 'Họ tên', ...INPUT_COLUMNS.map((column) => column.title)],
       ...rows.map((row) => [
         row.person?.id_number ?? '', row.person?.name ?? '',
-        row.target?.sales_target ?? '', row.target?.collect_target ?? '', row.target?.customers_target ?? '',
-        row.target?.sales_actual ?? '', row.target?.collect_actual ?? '', row.target?.customers_actual ?? '',
+        ...INPUT_COLUMNS.map(({ field }) => row.target?.[field] ?? ''),
       ]),
     ];
     const sheet = XLSX.utils.aoa_to_sheet(sheetData);
-    sheet['!cols'] = [
-      { wch: 12 }, { wch: 24 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 },
-    ];
-    sheet['!rows'] = [{ hpt: 26 }, ...rows.map(() => ({ hpt: 22 }))];
-    sheet['!views'] = [{ state: 'frozen', ySplit: 1 }];
+    sheet['!cols'] = [{ wch: 14 }, { wch: 24 }, ...INPUT_COLUMNS.map(() => ({ wch: 18 }))];
     sheet['!autofilter'] = {
-      ref: XLSX.utils.encode_range({
-        s: { r: 0, c: 0 },
-        e: { r: Math.max(0, sheetData.length - 1), c: 7 },
-      }),
+      ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sheetData.length - 1, c: INPUT_COLUMNS.length + 1 } }),
     };
-
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, 'Chỉ tiêu');
     XLSX.writeFile(book, `chi-tieu-kinh-doanh-${month.slice(0, 7)}.xlsx`);
@@ -171,49 +183,46 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
     const XLSX = await import('xlsx');
     const book = XLSX.read(await file.arrayBuffer());
     const table = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: '' });
+    // Khớp cột theo tên tiêu đề, không theo vị trí — tệp mẫu cũ thiếu cột không bị lệch số.
+    const header = (table[0] ?? []).map((cell) => fold(String(cell ?? '').trim()));
+    const columns = INPUT_COLUMNS
+      .map(({ title, field }) => ({ field, index: header.indexOf(fold(title)) }))
+      .filter((column) => column.index >= 0);
+    if (!columns.length) { toast('Tệp không đúng mẫu.', 'error'); return; }
+
     const errors: string[] = [];
-    const next: Record<string, Partial<RowDraft>> = { ...edits };
-    // Khớp theo Số CCCD (Excel hay bỏ số 0 đầu nên so phần chữ số, đệm đủ 12); file cũ ghi mã NV vẫn đọc được.
-    const idKey = (value: string) => value.replace(/\D/g, '').padStart(12, '0');
+    const next = { ...edits };
+    // Excel hay bỏ số 0 đầu của CCCD nên so phần chữ số, đệm đủ 12.
+    const idKey = (value: string) => digits(value).padStart(12, '0');
     const byIdNumber = new Map(data.profiles.filter((person) => person.id_number).map((person) => [idKey(String(person.id_number)), person]));
-    const byCode = new Map(data.profiles.filter((person) => person.employee_code).map((person) => [String(person.employee_code).trim().toLowerCase(), person]));
     const byName = new Map(data.profiles.map((person) => [fold(person.name), person]));
     table.slice(1).forEach((cells, index) => {
       const line = index + 2;
-      const [code, name, ...values] = cells.map((cell) => String(cell ?? '').trim());
+      const code = String(cells[0] ?? '').trim();
+      const name = String(cells[1] ?? '').trim();
       if (!code && !name) return;
-      const person = (/^\d{6,12}$/.test(code) ? byIdNumber.get(idKey(code)) : undefined) ?? byCode.get(code.toLowerCase()) ?? byName.get(fold(name));
+      const person = (/^\d{6,12}$/.test(code) ? byIdNumber.get(idKey(code)) : undefined) ?? byName.get(fold(name));
       if (!person) { errors.push(`Dòng ${line}: không tìm thấy nhân viên “${code || name}”.`); return; }
-      if (!userIds.includes(person.id)) {
-        errors.push(`Dòng ${line}: ${person.name} không thuộc khối Kinh doanh — bỏ qua.`); return;
-      }
-      const draft: Partial<RowDraft> = {};
+      if (!userIds.includes(person.id)) { errors.push(`Dòng ${line}: ${person.name} không thuộc khối Kinh doanh.`); return; }
+      const draft: Partial<Record<Field, string>> = {};
       let bad = false;
-      FIELDS.forEach((field, i) => {
-        const raw = values[i] ?? '';
-        if (raw === '') return;
-        const value = parseNum(raw);
-        if (value == null || value < 0) { bad = true; errors.push(`Dòng ${line}: “${raw}” không phải số hợp lệ.`); return; }
-        draft[field] = String(value);
+      columns.forEach(({ field, index: at }) => {
+        const raw = cells[at];
+        if (raw === '' || raw == null) return;
+        if (typeof raw === 'number' && raw >= 0) { draft[field] = String(Math.round(raw)); return; }
+        const text = String(raw).trim();
+        if (!/^\d+$|^\d{1,3}([.,]\d{3})+$/.test(text)) { bad = true; errors.push(`Dòng ${line}: “${text}” không phải số hợp lệ.`); return; }
+        draft[field] = digits(text);
       });
-      if (bad) return;
-      next[person.id] = { ...next[person.id], ...draft };
+      if (!bad && Object.keys(draft).length) next[person.id] = { ...next[person.id], ...draft };
     });
     setEdits(next);
     setImportErrors(errors);
-    toast(errors.length ? `Đã đọc tệp, ${errors.length} dòng lỗi bị bỏ qua — kiểm tra rồi bấm Lưu.` : 'Đã đọc tệp — kiểm tra rồi bấm Lưu.', errors.length ? 'warning' : 'success');
+    toast(errors.length ? `${errors.length} dòng lỗi bị bỏ qua.` : 'Đã đọc tệp, chưa lưu.', errors.length ? 'warning' : 'success');
   };
 
-  const selectable = (target: KpiSalesTarget | null) => !!target;
-  const allSelected = rows.length > 0 && rows.filter((row) => selectable(row.target)).every((row) => selected.has(row.id));
   const disputes = data.sales.filter((row) => row.confirm_status === 'DISPUTED');
-
-  const getCellClass = (isEdited: boolean) =>
-    `h-8 w-full min-w-[6.5rem] rounded-md border px-2 text-center text-sm tabular-nums font-bold transition-all duration-150 outline-none shadow-xs ${
-      isEdited
-        ? 'border-indigo-400 bg-indigo-50/60 text-indigo-950 ring-1 ring-indigo-400/30 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-100'
-        : 'border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-750'
-    } focus:border-indigo-600 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:focus:border-indigo-400 dark:focus:bg-slate-800`;
+  const edge = (title: string) => (GROUP_STARTS.has(title) ? 'border-l-2 border-l-slate-400' : 'border-l border-l-slate-300') + ' dark:border-l-slate-600';
 
   return (
     <div className="space-y-4">
@@ -223,166 +232,93 @@ export function KpiSalesBoard({ data, month, viewer, onChanged }: {
           {disputes.map((row) => `${personById.get(row.user_id)?.name ?? '—'} (${row.dispute_note ?? ''})`).join('; ')}
         </Banner>
       )}
-      <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-300 dark:border-slate-700 px-4 py-3 no-print">
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc theo tên nhân viên…" aria-label="Lọc theo tên"
-              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void downloadTemplate()}><Download className="h-3.5 w-3.5" /> Tải mẫu</Button>
-            {canConfirm && (
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50">
-                <FileUp className="h-3.5 w-3.5" /> Nhập Excel
-                <input type="file" accept=".xlsx,.xls" className="hidden"
-                  onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ''; }} />
-              </label>
-            )}
-            <Button size="sm" onClick={() => void handleSave()} disabled={!!busy || (changedTargets.length + changedActuals.length === 0)}>
-              <Save className="h-3.5 w-3.5" /> {busy === 'save' ? 'Đang lưu…' : 'Lưu'}
-            </Button>
-          </div>
-        </div>
 
-        {importErrors.length > 0 && (
-          <ul className="list-disc space-y-0.5 border-b border-slate-200 py-2 pl-9 pr-4 text-xs font-semibold text-red-600">
-            {importErrors.map((error) => <li key={error}>{error}</li>)}
-          </ul>
-        )}
+      {importErrors.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-9 text-xs font-semibold text-red-600 dark:text-red-400">
+          {importErrors.map((error) => <li key={error}>{error}</li>)}
+        </ul>
+      )}
 
-        {selected.size > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-bold">
-            <span className="font-black text-indigo-900">Đã chọn {selected.size}</span>
-            {canConfirm && (
+      <Card className="overflow-hidden">
+        <TableToolbar>
+          <PeriodBadge tone={payrollClosed ? 'locked' : 'open'} label={payrollClosed ? 'Đã chốt lương' : 'Đang mở'} />
+          <ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm nhân viên…" label="Tìm nhân viên" />
+          <ToolbarEnd>
+            {monthPicker}
+            <Button variant="outline" size="xs" square className={BAR_BUTTON} onClick={() => void downloadTemplate()}><Download className="h-3.5 w-3.5" /> Tải mẫu</Button>
+            {editable && (
               <>
-                <Button size="sm" variant="success" onClick={() => void act('APPROVE')} disabled={!!busy}><CheckCircle2 className="h-3.5 w-3.5" /> Xác nhận</Button>
-                <Button size="sm" variant="outline" onClick={() => setChangesOpen(true)} disabled={!!busy}><Undo2 className="h-3.5 w-3.5" /> Mở lại để sửa</Button>
+                <Button variant="outline" size="xs" square className={BAR_BUTTON} onClick={() => fileRef.current?.click()}><FileUp className="h-3.5 w-3.5" /> Nhập Excel</Button>
+                <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden"
+                  onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ''; }} />
               </>
             )}
-          </div>
-        )}
-
+            <Button size="xs" square className={BAR_BUTTON} onClick={() => void handleSave()} disabled={busy || !editable || changed.length === 0}>
+              <Save className="h-3.5 w-3.5" /> {busy ? 'Đang lưu…' : 'Lưu'}
+            </Button>
+          </ToolbarEnd>
+        </TableToolbar>
         {rows.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm font-semibold text-slate-600">
+          <p className="px-6 py-12 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
             Chưa có nhân viên kinh doanh tháng {label}.
           </p>
         ) : (
           <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] whitespace-nowrap text-sm tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
-              <thead>
-                <tr className="border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                  <th className="w-10 px-3 py-3 text-center">
-                    <input type="checkbox" aria-label="Chọn tất cả" checked={allSelected} className="h-4 w-4 accent-indigo-600"
-                      onChange={(event) => setSelected(event.target.checked ? new Set(rows.filter((row) => row.target).map((row) => row.id)) : new Set())} />
-                  </th>
-                  <th className="px-3 py-3 text-left">Nhân viên</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">Doanh số khoán</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">Chỉ tiêu thu</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">KH phụ trách</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">Cắt mã</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">Thu tiền</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">KH có đơn</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">% đạt bán / thu / KH</th>
-                  <th className="border-l border-slate-400 dark:border-slate-600 px-2 py-3 text-center">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-300 dark:divide-slate-700 bg-white dark:bg-slate-900 font-semibold">
-                {pg.rows.map(({ id, person, target }) => {
-                  const tEdit = targetEditable(target);
-                  const sales = num(id, 'sales_actual');
-                  const collect = num(id, 'collect_actual');
-                  const customers = num(id, 'customers_actual');
-                  return (
-                    <tr key={id} className="group transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/60">
-                      <td className="px-3 py-1.5 text-center">
-                        <input type="checkbox" disabled={!target} aria-label={`Chọn ${person?.name ?? ''}`} className="h-4 w-4 accent-indigo-600"
-                          checked={selected.has(id)}
-                          onChange={(event) => setSelected((current) => {
-                            const next = new Set(current);
-                            if (event.target.checked) next.add(id); else next.delete(id);
-                            return next;
-                          })} />
-                      </td>
-                      <td className="px-3 py-1.5">
-                        <p className="font-bold text-slate-900 dark:text-slate-100">{person?.name ?? '—'}</p>
-                        {target?.review_reason && <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">{target.review_reason}</p>}
-                      </td>
-                      {(['sales_target', 'collect_target', 'customers_target'] as const).map((field) => {
-                        const isEdited = edits[id]?.[field] !== undefined;
-                        return (
-                          <td key={field} className="border-l border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-semibold">
-                            {tEdit ? (
-                              <input
-                                value={valueOf(id, field, target)}
-                                inputMode="decimal"
-                                aria-label={field}
-                                onChange={(event) => setValue(id, field, event.target.value)}
-                                className={getCellClass(isEdited)}
+            <div className="overflow-x-auto">
+              <table className="w-full whitespace-nowrap border-collapse text-sm tabular-nums text-slate-900 dark:text-slate-100">
+                <thead className="bg-slate-100 dark:bg-slate-800 text-xs font-black uppercase tracking-wider">
+                  <tr className="border-b border-slate-300 dark:border-slate-600">
+                    <th rowSpan={2} className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-left">Nhân viên</th>
+                    {GROUPS.map((group) => (
+                      <th key={group.title} colSpan={group.columns.length} className="border-l-2 border-l-slate-400 dark:border-l-slate-600 px-2 py-2 text-center">{group.title}</th>
+                    ))}
+                    <th rowSpan={2} className="border-l-2 border-l-slate-400 dark:border-l-slate-600 px-3 py-2 text-center">Phản hồi</th>
+                  </tr>
+                  <tr className="border-b-2 border-slate-400 dark:border-slate-600">
+                    {COLUMNS.map((column) => <th key={column.title} className={`px-2 py-2 text-center ${edge(column.title)}`}>{column.title}</th>)}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-300 dark:divide-slate-700 font-semibold">
+                  {pg.rows.map(({ id, person, target }) => {
+                    const values = valuesOf(id, target);
+                    return (
+                      <tr key={id}>
+                        <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-1.5 font-bold">{person?.name ?? '—'}</td>
+                        {COLUMNS.map((column) => (
+                          <td key={column.title} className={`px-1.5 py-1.5 text-right ${edge(column.title)}`}>
+                            {'calc' in column ? (
+                              <span className="px-1">{column.calc(values)}</span>
+                            ) : editable ? (
+                              <MoneyInput
+                                bare
+                                min={0}
+                                money={!column.field.startsWith('customers_')}
+                                value={numberOf(textOf(id, column.field, target))}
+                                aria-label={`${column.title} — ${person?.name ?? ''}`}
+                                onChange={(v) => setValue(id, column.field, Number.isFinite(v) ? String(Math.trunc(v)) : '')}
+                                className={`h-8 w-32 rounded border px-2 text-right text-sm font-bold tabular-nums outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 ${
+                                  edits[id]?.[column.field] !== undefined
+                                    ? 'border-indigo-400 bg-indigo-50 text-indigo-950 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-100'
+                                    : 'border-slate-300 bg-white text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'}`}
                               />
-                            ) : fmtNum(target?.[field])}
+                            ) : fmtNum(target?.[column.field])}
                           </td>
-                        );
-                      })}
-                      {(['sales_actual', 'collect_actual', 'customers_actual'] as const).map((field) => {
-                        const isEdited = edits[id]?.[field] !== undefined;
-                        return (
-                          <td key={field} className="border-l border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-semibold">
-                            {actualEditable ? (
-                              <input
-                                value={valueOf(id, field, target)}
-                                inputMode="decimal"
-                                aria-label={field}
-                                placeholder="—"
-                                onChange={(event) => setValue(id, field, event.target.value)}
-                                className={getCellClass(isEdited)}
-                              />
-                            ) : fmtNum(target?.[field])}
-                          </td>
-                        );
-                      })}
-                      <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-semibold">
-                        {target ? (
-                          <span>
-                            {fmtPct(pct(sales, target.sales_target))} / {fmtPct(pct(collect, target.collect_target))} / {fmtPct(pct(customers, target.customers_target))}
-                          </span>
-                        ) : '—'}
-                      </td>
-                      <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center">
-                        {target ? (
-                          <>
-                            <span className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${SALES_STATUS_TONE[target.status]}`}>
-                              {SALES_STATUS_LABEL[target.status]}
-                            </span>
-                            {target.confirm_status && (
-                              <p className={`mt-0.5 text-[11px] font-semibold ${target.confirm_status === 'CONFIRMED' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                                {target.confirm_status === 'CONFIRMED' ? 'NV đã xác nhận' : 'NV khiếu nại'}
-                              </p>
-                            )}
-                          </>
-                        ) : <span className="text-[11px] text-slate-600">Chưa giao</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        ))}
+                        <td className="border-l-2 border-l-slate-400 dark:border-l-slate-600 px-2 py-1.5 text-center">
+                          {target?.confirm_status === 'CONFIRMED' && <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">Đã xác nhận</span>}
+                          {target?.confirm_status === 'DISPUTED' && <span className="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 ring-1 ring-inset ring-red-300">Khiếu nại</span>}
+                          {!target?.confirm_status && '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <Pagination className="px-4 pb-3" page={pg.page} total={pg.total} size={pg.size} noun="người" setPage={pg.setPage} />
           </>
         )}
       </Card>
-
-      <Modal square open={changesOpen} onClose={() => setChangesOpen(false)} title="Mở lại chỉ tiêu để sửa" size="sm">
-        <div className="space-y-3">
-          <Textarea className="" label="Lý do" required rows={3} value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setChangesOpen(false)}>Huỷ</Button>
-            <Button onClick={() => void act('CHANGES')} disabled={reason.trim().length < 3 || !!busy}>Mở lại</Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

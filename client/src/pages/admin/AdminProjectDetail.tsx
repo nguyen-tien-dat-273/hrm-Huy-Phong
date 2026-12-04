@@ -11,6 +11,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
+import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import { Modal } from '@/components/ui/Modal';
@@ -33,6 +34,7 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { KANBAN_COLUMNS, PRIORITY_CONFIG, TASK_STATUSES, PROJECT_STATUS_CONFIG, MEMBER_ROLE_CONFIG, formatDate, isOverdue, getTodayString } from '@/lib/utils';
 import type { Project, Task, Profile, ProjectMember, TaskStatus, TaskPriority, MemberRole, ProjectRoleDefinition } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 type Tab = 'overview' | 'tasks' | 'kanban' | 'gantt' | 'members' | 'documents' | 'events';
 
@@ -63,6 +65,7 @@ export function AdminProjectDetail() {
   const [editingMember, setEditingMember] = useState<ProjectMember | null>(null);
   const [taskForm, setTaskForm] = useState({ title: '', description: '', assignee_id: '', start_date: '', due_date: '', priority: 'medium' as TaskPriority, estimated_hours: '' });
   const [memberForm, setMemberForm] = useState({ user_id: '', role: 'member' as MemberRole });
+  const [newMemberIds, setNewMemberIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -230,17 +233,17 @@ export function AdminProjectDetail() {
 
   const handleDeleteTask = async (task: Task) => {
     const ok = await confirm({
-      title: `Xóa tác vụ "${task.title}"?`,
-      message: 'Tác vụ và toàn bộ bình luận của nó sẽ bị xóa vĩnh viễn.',
-      confirmLabel: 'Xóa tác vụ',
+      title: `Ẩn tác vụ "${task.title}"?`,
+      message: 'Tác vụ và bình luận của nó sẽ được ẩn.',
+      confirmLabel: 'Ẩn tác vụ',
       danger: true,
     });
     if (!ok) return;
     const { error } = await supabase.from('tasks').delete().eq('id', task.id);
     if (error) {
-      toast('Xóa tác vụ thất bại', 'error');
+      toast('Ẩn tác vụ thất bại', 'error');
     } else {
-      toast('Đã xóa tác vụ', 'success');
+      toast('Đã ẩn tác vụ', 'success');
       loadData(id!);
     }
   };
@@ -329,6 +332,7 @@ export function AdminProjectDetail() {
   const openAddMember = () => {
     setEditingMember(null);
     setMemberForm({ user_id: '', role: 'member' });
+    setNewMemberIds([]);
     setMemberModalOpen(true);
   };
 
@@ -340,6 +344,7 @@ export function AdminProjectDetail() {
 
   const handleSaveMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingMember && !newMemberIds.length) { toast('Chọn ít nhất một người.', 'warning'); return; }
     setSubmitting(true);
     const rolePayload = projectRoles.length > 0
       ? {
@@ -357,15 +362,13 @@ export function AdminProjectDetail() {
         loadData(id!);
       }
     } else {
-      const { error } = await supabase.from('project_members').insert({
-        project_id: id,
-        user_id: memberForm.user_id,
-        ...rolePayload,
-      });
+      const { error } = await supabase.from('project_members').insert(
+        newMemberIds.map((user_id) => ({ project_id: id, user_id, ...rolePayload })),
+      );
       if (error) {
         toast('Thêm thành viên thất bại: ' + describeDbError(error), 'error');
       } else {
-        toast('Thêm thành viên thành công!', 'success');
+        toast(`Đã thêm ${newMemberIds.length} thành viên.`, 'success');
         setMemberModalOpen(false);
         loadData(id!);
       }
@@ -383,9 +386,9 @@ export function AdminProjectDetail() {
     if (!ok) return;
     const { error } = await supabase.from('project_members').delete().eq('id', memberId);
     if (error) {
-      toast('Xóa thất bại', 'error');
+      toast('Ẩn thất bại', 'error');
     } else {
-      toast('Đã xóa thành viên', 'success');
+      toast('Đã ẩn thành viên', 'success');
       loadData(id!);
     }
   };
@@ -628,7 +631,7 @@ export function AdminProjectDetail() {
 	                        </button>
 	                        <button
 	                          onClick={() => handleDeleteTask(task)}
-	                          title="Xóa tác vụ"
+	                          title="Ẩn tác vụ"
 	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
 	                        >
 	                          <Trash2 className="w-4 h-4" />
@@ -761,7 +764,7 @@ export function AdminProjectDetail() {
                           </button>
                           <button
                             onClick={() => handleRemoveMember(m.id)}
-                            title="Xóa thành viên"
+                            title="Ẩn thành viên"
                             className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -841,12 +844,12 @@ export function AdminProjectDetail() {
             <option value="high">Cao</option>
             <option value="critical">Khẩn cấp</option>
           </Select>
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setTaskModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setTaskModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting} theme="admin">
               {submitting ? 'Đang lưu...' : editingTask ? 'Lưu thay đổi' : 'Tạo tác vụ'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
@@ -854,17 +857,14 @@ export function AdminProjectDetail() {
       <Modal open={memberModalOpen} onClose={() => setMemberModalOpen(false)} title={editingMember ? 'Chỉnh sửa vai trò thành viên' : 'Thêm thành viên'}>
         <form onSubmit={handleSaveMember} className="space-y-4">
           {!editingMember && (
-            <Select
+            <MultiDropdown
               label="Người dùng"
-              value={memberForm.user_id}
-              onChange={(e) => setMemberForm({ ...memberForm, user_id: e.target.value })}
               required
-            >
-              <option value="">— Chọn —</option>
-              {availableProfiles.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </Select>
+              placeholder="Chọn người dùng"
+              values={newMemberIds}
+              onChange={setNewMemberIds}
+              options={availableProfiles.map((p) => ({ value: p.id, label: p.name, detail: p.department ?? undefined }))}
+            />
           )}
           {editingMember && (
             <div className="p-3 rounded-lg bg-slate-50">
@@ -881,12 +881,12 @@ export function AdminProjectDetail() {
               <option key={role.code} value={role.code}>{role.name}</option>
             ))}
           </Select>
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setMemberModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setMemberModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting} theme="admin">
               {submitting ? 'Đang lưu...' : editingMember ? 'Lưu thay đổi' : 'Thêm'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
     </div>

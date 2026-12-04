@@ -28,6 +28,7 @@ import {
   isEventPast, toDateTimeLocal, updateProjectEvent, type ProjectEventInput,
 } from '@/lib/projectEvents';
 import type { ProjectEvent, ProjectEventType } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 const EMPTY_FORM: ProjectEventInput = {
   type: 'meeting', title: '', description: '', client_name: '', location: '', start_at_local: '',
@@ -104,15 +105,15 @@ export function ProjectEventsPanel({ projectId, canManage }: { projectId: string
 
   const remove = async (ev: ProjectEvent) => {
     const ok = await confirm({
-      title: 'Xóa sự kiện?',
-      message: `"${ev.title}" sẽ bị xóa khỏi lịch dự án.`,
-      confirmLabel: 'Xóa',
+      title: 'Ẩn sự kiện?',
+      message: `"${ev.title}" sẽ được ẩn khỏi lịch dự án.`,
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
     const { error } = await deleteProjectEvent(ev.id);
     if (error) { toast(error, 'error'); return; }
-    toast('Đã xóa sự kiện.', 'success');
+    toast('Đã ẩn sự kiện.', 'success');
     void load(true);
   };
 
@@ -159,7 +160,7 @@ export function ProjectEventsPanel({ projectId, canManage }: { projectId: string
             <button onClick={() => openEdit(ev)} title="Sửa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors">
               <Edit3 className="w-4 h-4" />
             </button>
-            <button onClick={() => remove(ev)} title="Xóa" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors">
+            <button onClick={() => remove(ev)} title="Ẩn" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors">
               <Trash2 className="w-4 h-4" />
             </button>
           </div>
@@ -259,12 +260,12 @@ export function ProjectEventsPanel({ projectId, canManage }: { projectId: string
 
 
 
-          <div className="flex gap-3 pt-1">
-            <Button variant="outline" onClick={() => setModalOpen(false)} className="flex-1" disabled={saving}>Hủy</Button>
-            <Button theme="admin" onClick={save} className="flex-1" disabled={saving}>
+          <FormActions>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={saving}>Hủy</Button>
+            <Button theme="admin" onClick={save} disabled={saving}>
               {saving ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Tạo & thông báo'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </div>

@@ -10,7 +10,7 @@
 // ai còn thiếu giá trị bắt buộc, để kế toán biết còn việc gì trước khi chạy lương.
 // ============================================================================
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, ChevronRight, FlaskConical, Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +43,8 @@ interface PaySchemeTreeProps {
   onChanged: () => void;
   /** Mở hộp Chạy thử, có thể kèm người cần thử. */
   onDryRun: (personId?: string) => void;
+  /** Thanh trạng thái kỳ + chọn tháng. */
+  toolbar: ReactNode;
 }
 
 const NO_UNIT = '__none__';
@@ -50,7 +52,7 @@ const PEOPLE_PER_PAGE = 20;
 
 const stripTone = (text: string) => stripVietnamese(text).toLowerCase().trim();
 
-export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, canManage, focusUserId, initialTab, onChanged, onDryRun }: PaySchemeTreeProps) {
+export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, canManage, focusUserId, initialTab, onChanged, onDryRun, toolbar }: PaySchemeTreeProps) {
   const [unitId, setUnitId] = useState<string | null>(() => (
     focusUserId ? data.profiles.find((row) => row.id === focusUserId)?.unit_id ?? null : null
   ));
@@ -115,6 +117,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
     return (
       <div className="space-y-4">
         {tabs}
+        {toolbar}
         <SchemeTemplates data={data} monthStart={monthStart} canManage={canManage} onChanged={onChanged} />
       </div>
     );
@@ -123,6 +126,7 @@ export function PaySchemeTree({ data, monthStart, monthEnd, lastClosedMonth, can
   return (
     <div className="space-y-4">
       {tabs}
+      {toolbar}
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className="lg:self-start">
           {tab === 'people' && (

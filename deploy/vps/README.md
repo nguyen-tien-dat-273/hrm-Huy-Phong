@@ -290,7 +290,7 @@ Máy vẫn gọi địa chỉ cũ, dữ liệu giờ chảy vào VPS. Kiểm: qu
 
 **Cách B — khi có người ở công ty (làm sau, không gấp).** Trên máy: Thiết lập liên kết › **Cài đặt máy chủ đám mây**: địa chỉ = `hrm.<tên-miền>` (bật tên miền) **hoặc IP VPS**, cổng **80**, **tắt HTTPS**. Khởi động lại máy. Khi đó máy gọi thẳng `/iclock/*` của container `hrm` (đã kiểm: bắt tay, sê-ri lạ bị 403). Sau bước này mới được bỏ Worker.
 
-Cả hai cách: sê-ri phải có trong `ATTENDANCE_DEVICE_SERIALS` (Cách B: trong `/opt/hrm/.env`; Cách A: trong secret của Worker, đã có sẵn). Máy đẩy bù dữ liệu; trùng lặp đã được chặn (`external_id`).
+Cả hai cách: máy được nhận khi sê-ri đã khai trong HRM > Máy chấm công (đang bật) hoặc có trong `ATTENDANCE_DEVICE_SERIALS`; cách đầu cần `SUPABASE_SERVICE_ROLE_KEY`. Máy đẩy bù dữ liệu; trùng lặp đã được chặn (`external_id`).
 
 **Quy tắc "đã quét máy thì không check-in trên HRM nữa"** do database bảo đảm (migration `20261008100000` + `20261113100000`), nên tự đi theo bản khôi phục. Kiểm sau khi khôi phục (mục 8.2): chạy
 `select tgname from pg_trigger where tgrelid='public.attendance'::regclass and not tgisinternal;`
@@ -376,7 +376,7 @@ Bản sao lưu có `db-public.dump`, có thể lấy lại từng bảng mà kh�
 |---|---|
 | Web không vào được | `./hrm.sh status`; `./hrm.sh logs caddy` (lỗi chứng chỉ thường do DNS sai hoặc cổng 80 bị chặn). |
 | Đăng nhập lỗi / trắng trang | `./hrm.sh supabase ps` (dịch vụ nào không healthy), `./hrm.sh supabase logs --tail 100 auth`. |
-| Máy chấm công im lặng | `./hrm.sh logs hrm` có dòng `[iclock]`? "từ chối sê-ri" → sửa `ATTENDANCE_DEVICE_SERIALS` rồi `./hrm.sh up`. Không có dòng nào → máy chưa tới được VPS (cấu hình máy, mạng công ty). |
+| Máy chấm công im lặng | `./hrm.sh logs hrm` có dòng `[iclock]`? "từ chối sê-ri" → khai đúng sê-ri trong HRM > Máy chấm công. Không có dòng nào → máy chưa tới được VPS (cấu hình máy, mạng công ty). |
 | Chậm, RAM đầy | `./hrm.sh status`; `studio off`; xem container nào ăn RAM. Kéo dài → nâng gói C. |
 | Ổ đầy | `docker image prune -a` (xoá image cũ), giảm `BACKUP_KEEP_DAYS`. |
 
@@ -416,5 +416,5 @@ Dữ liệu thử là bảng/tài khoản/file mẫu do mình tạo, không ph�
 **Giới hạn đã biết:**
 
 - File Storage khôi phục qua API nên **người tải lên** và **thời điểm tải lên** của từng file trong `storage.objects` thành thời điểm khôi phục. Quyền xem file của HRM dựa trên đường dẫn thư mục, không dựa trên người tải lên, nên không ảnh hưởng quyền.
-- Giao thức máy chấm công không có xác thực ngoài số sê-ri và đi HTTP thường (giống hiện trạng). Luôn điền `ATTENDANCE_DEVICE_SERIALS`.
+- Giao thức máy chấm công không có xác thực ngoài số sê-ri và đi HTTP thường (giống hiện trạng). Chỉ khai trong HRM những máy thật của công ty.
 - Một VPS, không dự phòng: VPS hỏng thì HRM ngừng đến khi dựng lại (mục 10.2, khoảng 1–2 giờ nếu đã diễn tập).

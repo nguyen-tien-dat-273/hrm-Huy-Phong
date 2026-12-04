@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { MonthNav } from '@/components/ui/MonthNav';
+import { PeriodBadge, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Input';
 import { KpiSheetView, sheetRole, type SheetViewer } from '@/components/kpi/KpiSheetView';
@@ -28,6 +29,7 @@ import {
 } from '@/lib/kpiData';
 import { supabase } from '@/lib/supabase';
 import { Tabs } from '@/components/ui/Tabs';
+import { FormActions } from '@/components/ui/FormActions';
 
 type Tab = 'mine' | 'team' | 'history';
 
@@ -105,7 +107,10 @@ export function StaffKpi() {
 
   return (
     <div className="space-y-5 kpi-module" data-module="kpi">
-      <div className="flex justify-center"><MonthNav value={monthStart} onChange={setMonthStart} theme="staff" bare /></div>
+      <TableToolbar framed>
+        {!loading && <PeriodBadge tone={locked ? 'locked' : period ? 'review' : 'open'} label={locked ? 'Đã khoá sổ' : period ? 'Đang mở' : 'Chưa mở'} />}
+        <ToolbarEnd><MonthNav value={monthStart} onChange={setMonthStart} compact /></ToolbarEnd>
+      </TableToolbar>
 
       <Tabs items={tabs.map(([key, label, count]) => ({ key, label, count: count ?? 0, alert: true }))} value={tab} onChange={setTab} />
 
@@ -120,7 +125,7 @@ export function StaffKpi() {
               <CardContent className="space-y-3 py-3">
                 <div className="grid grid-cols-1 gap-px bg-grid sm:grid-cols-3">
                   {([
-                    ['Doanh số cắt mã', sales.sales_actual, sales.sales_target],
+                    ['Doanh số tính lương', sales.sales_actual, sales.sales_target],
                     ['Doanh số thu', sales.collect_actual, sales.collect_target],
                     ['Khách hàng có đơn', sales.customers_actual, sales.customers_target],
                   ] as Array<[string, number | null, number]>).map(([text, actual, target]) => (
@@ -180,10 +185,10 @@ export function StaffKpi() {
         <div className="space-y-3">
           <Textarea className="" label="Nội dung" required rows={3} value={dispute} onChange={(event) => setDispute(event.target.value)}
             placeholder="Số nào sai, số đúng là bao nhiêu" autoFocus />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="outline" theme="staff" onClick={() => setDisputeOpen(false)}>Huỷ</Button>
             <Button theme="staff" onClick={() => void handleConfirm(false)} disabled={dispute.trim().length < 3}>Gửi</Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </div>

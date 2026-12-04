@@ -3,16 +3,17 @@
 // mở lại phiếu đã khoá có biên bản.
 // ============================================================================
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CalendarClock, CheckCircle2, FilePlus2, Lock, LockKeyhole, Paperclip, RefreshCcw, RotateCcw, Search, TriangleAlert,
+  CalendarClock, CheckCircle2, FilePlus2, Lock, Unlock, Paperclip, RefreshCcw, RotateCcw, TriangleAlert,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Modal } from '@/components/ui/Modal';
+import { BAR_BUTTON, PeriodBadge, TableToolbar, ToolbarEnd, ToolbarSearch } from '@/components/ui/TableToolbar';
 import { Textarea } from '@/components/ui/Input';
 import { ExportButtons } from '@/components/payroll/ExportButtons';
 import { Banner } from '@/components/payroll/PayrollRegister';
@@ -24,21 +25,23 @@ import {
   type KpiSettings, type KpiSheet, type KpiSheetStatus,
 } from '@/lib/kpi';
 import {
-  decideReopen, lockPeriod, openKpiFile, openPeriod, requestReopen, setExempt, syncPayroll, uploadKpiFile,
+  decideReopen, lockPeriod, openKpiFile, openPeriod, requestReopen, setExempt, syncPayroll, unlockPeriod, uploadKpiFile,
   type KpiWorkspace,
 } from '@/lib/kpiData';
 import { formatDateTime } from '@/lib/utils';
+import { FormActions } from '@/components/ui/FormActions';
 
 const STATUS_ORDER: KpiSheetStatus[] = ['DRAFT', 'REJECTED', 'PENDING', 'BOARD', 'APPROVED'];
 
 export function KpiPeriodBoard({
-  data, month, settings, viewer, onChanged,
+  data, month, settings, viewer, onChanged, monthPicker,
 }: {
   data: KpiWorkspace;
   month: string;
   settings: KpiSettings | null;
   viewer: SheetViewer;
   onChanged: () => void;
+  monthPicker: ReactNode;
 }) {
   const { toast } = useToast();
   const confirm = useConfirm();
@@ -53,6 +56,9 @@ export function KpiPeriodBoard({
   const [reopenFile, setReopenFile] = useState<File | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [deadlinesOpen, setDeadlinesOpen] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockReason, setUnlockReason] = useState('');
 
   const period = data.period;
   const locked = period?.status === 'LOCKED';
@@ -110,6 +116,17 @@ export function KpiPeriodBoard({
     setBusy(null);
     if (error) { toast(error, 'error'); return; }
     toast(`Đã khoá sổ KPI tháng ${label}.`);
+    onChanged();
+  };
+
+  const handleUnlock = async () => {
+    setBusy('unlock');
+    const { error } = await unlockPeriod(month, unlockReason.trim());
+    setBusy(null);
+    if (error) { toast(error, 'error'); return; }
+    toast(`Đã mở khoá sổ KPI tháng ${label}.`);
+    setUnlockOpen(false);
+    setUnlockReason('');
     onChanged();
   };
 
@@ -193,47 +210,6 @@ export function KpiPeriodBoard({
 
   return (
     <div className="space-y-4">
-      {/* Trạng thái kỳ */}
-      <Card className="">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <p className="flex items-center gap-2 text-sm font-bold text-slate-800">
-              {locked ? <LockKeyhole className="h-4 w-4 text-slate-600" /> : <CalendarClock className="h-4 w-4 text-indigo-600" />}
-              Kỳ {label}:{' '}
-              <span className={locked ? 'text-slate-600' : period ? 'text-indigo-700' : 'text-slate-600'}>
-                {locked ? `Đã khoá sổ ${formatDateTime(period?.locked_at ?? null)}` : period ? 'Đang mở' : 'Chưa mở'}
-              </span>
-            </p>
-            {!locked && (
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-                {deadlines.map(([name, date]) => (
-                  <span key={name} className={date < now ? 'text-slate-600 line-through' : ''}>
-                    {name} <span className="font-semibold tabular-nums text-slate-700">{fmtDeadline(date)}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 no-print">
-            {viewer.canManage && !locked && (
-              <Button size="sm" variant={period ? 'outline' : 'primary'} onClick={() => void handleOpen()} disabled={!!busy}>
-                <FilePlus2 className="h-3.5 w-3.5" /> {busy === 'open' ? 'Đang tạo…' : period ? 'Bổ sung phiếu' : 'Mở kỳ & tạo phiếu'}
-              </Button>
-            )}
-            {viewer.canClose && period && !locked && (
-              <Button size="sm" variant="outline" onClick={() => void handleLock()} disabled={!!busy}>
-                <Lock className="h-3.5 w-3.5" /> {busy === 'lock' ? 'Đang khoá…' : 'Khoá sổ'}
-              </Button>
-            )}
-            {viewer.canClose && locked && (
-              <Button size="sm" variant="outline" onClick={() => void handleSync()} disabled={!!busy}>
-                <RefreshCcw className="h-3.5 w-3.5" /> Điền lại vào lương
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
       {missing.length > 0 && (
         <Banner tone="amber" icon={<TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />}>
           {missing.length} người chưa có bộ KPI nên chưa có phiếu.{' '}
@@ -285,9 +261,41 @@ export function KpiPeriodBoard({
 
       {/* Danh sách phiếu */}
       <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b-2 border-slate-300 dark:border-slate-700 px-4 py-3 no-print">
-          <div className="w-full sm:w-56">
+        <TableToolbar>
+          <PeriodBadge
+            tone={locked ? 'locked' : period ? 'review' : 'open'}
+            label={locked ? 'Đã khoá sổ' : period ? 'Đang mở' : 'Chưa mở'}
+            title={locked ? `Khoá lúc ${formatDateTime(period?.locked_at ?? null)}` : undefined}
+          />
+          {viewer.canManage && !locked && (
+            <Button size="xs" square className={BAR_BUTTON} variant={period ? 'outline' : 'primary'} onClick={() => void handleOpen()} disabled={!!busy}>
+              <FilePlus2 className="h-3.5 w-3.5" /> {busy === 'open' ? 'Đang tạo…' : period ? 'Bổ sung phiếu' : 'Mở kỳ & tạo phiếu'}
+            </Button>
+          )}
+          {viewer.canClose && period && !locked && (
+            <Button size="xs" square className={BAR_BUTTON} onClick={() => void handleLock()} disabled={!!busy}>
+              <Lock className="h-3.5 w-3.5" /> {busy === 'lock' ? 'Đang khoá…' : 'Khoá sổ'}
+            </Button>
+          )}
+          {(viewer.canClose || viewer.isBoard) && locked && (
+            <Button size="xs" square variant="outline" className={BAR_BUTTON} onClick={() => setUnlockOpen(true)} disabled={!!busy}>
+              <Unlock className="h-3.5 w-3.5" /> Mở khoá sổ
+            </Button>
+          )}
+          {viewer.canClose && locked && (
+            <Button size="xs" square variant="outline" className={BAR_BUTTON} onClick={() => void handleSync()} disabled={!!busy}>
+              <RefreshCcw className="h-3.5 w-3.5" /> Điền lại vào lương
+            </Button>
+          )}
+          {!locked && (
+            <Button size="xs" square variant="outline" className={BAR_BUTTON} onClick={() => setDeadlinesOpen(true)}>
+              <CalendarClock className="h-3.5 w-3.5" /> Hạn chót
+            </Button>
+          )}
+          <ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm theo tên, bộ KPI…" label="Tìm phiếu" />
+          <div className="w-full sm:w-48">
             <Dropdown
+              compact
               aria-label="Lọc theo phòng ban"
               value={unitFilter}
               searchable
@@ -295,8 +303,9 @@ export function KpiPeriodBoard({
               onChange={setUnitFilter}
             />
           </div>
-          <div className="w-full sm:w-48">
+          <div className="w-full sm:w-44">
             <Dropdown
+              compact
               aria-label="Lọc theo trạng thái"
               value={statusFilter}
               searchable={false}
@@ -307,19 +316,12 @@ export function KpiPeriodBoard({
               onChange={setStatusFilter}
             />
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm theo tên, bộ KPI…"
-              aria-label="Tìm phiếu"
-              className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15"
-            />
-          </div>
-          <span className="ml-auto text-xs font-bold text-slate-700 dark:text-slate-300">{rows.length}/{data.sheets.length} phiếu</span>
-          <ExportButtons options={exportOptions} disabled={rows.length === 0} />
-        </div>
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{rows.length}/{data.sheets.length} phiếu</span>
+          <ToolbarEnd>
+            {monthPicker}
+            <ExportButtons options={exportOptions} disabled={rows.length === 0} square />
+          </ToolbarEnd>
+        </TableToolbar>
 
         {data.sheets.length === 0 ? (
           <p className="px-6 py-12 text-center text-sm font-semibold text-slate-600">
@@ -413,6 +415,20 @@ export function KpiPeriodBoard({
         </Card>
       )}
 
+      <Modal square open={deadlinesOpen} onClose={() => setDeadlinesOpen(false)} title={`Hạn chót tháng ${label}`} size="sm">
+        <dl className="divide-y divide-slate-200 dark:divide-slate-700">
+          {deadlines.map(([name, date]) => (
+            <div key={name} className="flex items-center justify-between py-2 text-sm">
+              <dt className="text-slate-600 dark:text-slate-300">{name}</dt>
+              <dd className="flex items-center gap-2 font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {date < now && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">Đã qua</span>}
+                {fmtDeadline(date)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
+
       <Modal square open={!!opened} onClose={() => setOpenSheetId(null)} title={`Phiếu KPI tháng ${label}`} size="2xl">
         {opened && (
           <div className="space-y-3">
@@ -439,14 +455,25 @@ export function KpiPeriodBoard({
         )}
       </Modal>
 
+      <Modal square open={unlockOpen} onClose={() => setUnlockOpen(false)} title={`Mở khoá sổ ${label}`} size="sm">
+        <div className="space-y-3">
+          <Textarea label="Lý do" required rows={3} value={unlockReason}
+            onChange={(event) => setUnlockReason(event.target.value)} autoFocus />
+          <FormActions>
+            <Button variant="outline" onClick={() => setUnlockOpen(false)}>Huỷ</Button>
+            <Button onClick={() => void handleUnlock()} disabled={unlockReason.trim().length < 3 || !!busy}>Mở khoá</Button>
+          </FormActions>
+        </div>
+      </Modal>
+
       <Modal square open={!!rejectId} onClose={() => setRejectId(null)} title="Không duyệt mở lại" size="sm">
         <div className="space-y-3">
           <Textarea className="" label="Lý do" required rows={3} value={rejectNote}
             onChange={(event) => setRejectNote(event.target.value)} autoFocus />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="outline" onClick={() => setRejectId(null)}>Huỷ</Button>
             <Button onClick={() => { if (rejectId) void handleDecide(rejectId, false, rejectNote); }} disabled={rejectNote.trim().length < 3}>Gửi</Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 
@@ -461,12 +488,12 @@ export function KpiPeriodBoard({
               <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(event) => setReopenFile(event.target.files?.[0] ?? null)}
                 className="block w-full text-sm text-slate-600 file:mr-3 file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold" />
             </label>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="outline" onClick={() => setReopenFor(null)}>Huỷ</Button>
               <Button onClick={() => void handleRequestReopen()} disabled={reopenReason.trim().length < 3 || !reopenFile || !!busy}>
                 <CheckCircle2 className="h-4 w-4" /> {busy === 'reopen' ? 'Đang gửi…' : 'Gửi BGĐ duyệt'}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>

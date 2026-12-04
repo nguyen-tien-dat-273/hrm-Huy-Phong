@@ -209,22 +209,19 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (action === 'reset-password' || action === 'delete') {
     const userId = typeof body.userId === 'string' ? body.userId : '';
     if (!userId) return fail(response, 400, 'Thiếu người dùng cần xử lý.');
-    if (userId === actor.id && action === 'delete') return fail(response, 400, 'Không thể xóa tài khoản đang đăng nhập.');
+    if (userId === actor.id && action === 'delete') return fail(response, 400, 'Không thể ẩn tài khoản đang đăng nhập.');
 
     const { data: target } = await service.from('profiles').select('id, role, must_change_password').eq('id', userId).maybeSingle();
     if (!target) return fail(response, 404, 'Không tìm thấy tài khoản.');
     if (!fullAdmin && target.role !== 'staff') return fail(response, 403, 'Bạn không được thao tác tài khoản quản trị hoặc trưởng nhóm.');
 
     if (action === 'delete') {
-      // admin_delete_user xoá tài khoản cùng dữ liệu đi kèm trong một giao dịch,
-      // vượt qua các trigger khoá kỳ công / kỳ lương vốn làm GoTrue báo
-      // "Database error deleting user". DB chưa có hàm thì quay về cách cũ.
-      const { error: rpcError } = await service.rpc('admin_delete_user', { p_user: userId, p_actor: actor.id });
-      if (!rpcError) return response.status(200).json({ success: true });
-      const missingFunction = rpcError.code === 'PGRST202' || rpcError.code === '42883';
-      if (!missingFunction) return fail(response, 400, rpcError.message);
-      const { error } = await service.auth.admin.deleteUser(userId);
-      if (error) return fail(response, 400, error.message);
+      // Không xoá tài khoản: ẩn hồ sơ và khoá đăng nhập, dữ liệu giữ nguyên.
+      const { error: hideError } = await service.from('profiles')
+        .update({ is_active: false, deleted_at: new Date().toISOString() }).eq('id', userId);
+      if (hideError) return fail(response, 400, hideError.message);
+      const { error: banError } = await service.auth.admin.updateUserById(userId, { ban_duration: '876000h' });
+      if (banError) return fail(response, 400, banError.message);
       return response.status(200).json({ success: true });
     }
 

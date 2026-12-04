@@ -12,6 +12,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { MonthNav } from '@/components/ui/MonthNav';
+import { PeriodBadge, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -230,9 +231,9 @@ export function AdminAttendanceReports() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="flex justify-center">
-          <MonthNav value={monthStart} onChange={setMonthStart} bare />
-        </div>
+        <TableToolbar framed>
+          <ToolbarEnd><MonthNav value={monthStart} onChange={setMonthStart} compact /></ToolbarEnd>
+        </TableToolbar>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-24 w-full " />
@@ -250,34 +251,18 @@ export function AdminAttendanceReports() {
 
   return (
     <div className="space-y-4 attendance-module" data-module="attendance">
-      {/* Header & Điều hướng tháng - Style vuông vắn clean */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3 dark:border-slate-800 no-print">
-        <div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
-                data.periodStatus === 'LOCKED'
-                  ? 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  : data.periodStatus === 'REVIEW'
-                  ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-              }`}
-            >
-              {data.periodStatus === 'LOCKED' ? 'Kỳ đã khóa' : data.periodStatus === 'REVIEW' ? 'Đang đối soát' : 'Đang mở'}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-            Tổng hợp dữ liệu công, giờ làm, chuyên cần, OT và nghỉ phép tháng {data.monthLabel}.
-          </p>
-        </div>
-
-        {activeTab !== 'daily' && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <MonthNav value={monthStart} onChange={setMonthStart} bare />
-            <ExportButtons options={getExportOptions} disabled={data.rollups.length === 0} />
-          </div>
-        )}
-      </div>
+      {activeTab !== 'daily' && (
+        <TableToolbar framed>
+          <PeriodBadge
+            tone={data.periodStatus === 'LOCKED' ? 'locked' : data.periodStatus === 'REVIEW' ? 'review' : 'open'}
+            label={data.periodStatus === 'LOCKED' ? 'Đã khóa' : data.periodStatus === 'REVIEW' ? 'Đang đối soát' : 'Đang mở'}
+          />
+          <ToolbarEnd>
+            <MonthNav value={monthStart} onChange={setMonthStart} compact />
+            <ExportButtons options={getExportOptions} disabled={data.rollups.length === 0} square />
+          </ToolbarEnd>
+        </TableToolbar>
+      )}
 
       {/* 5 Thẻ chỉ số KPI của tháng - ẩn ở tab Báo cáo theo ngày */}
       {activeTab !== 'daily' && (

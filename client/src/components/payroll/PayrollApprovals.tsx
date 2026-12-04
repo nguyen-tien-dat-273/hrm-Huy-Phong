@@ -107,7 +107,7 @@ export function PayrollApprovals({ data, canApprove, onChanged, onOpenRun }: Pay
 
   const targetOf = (request: PayrollSchemeRequest) => (request.target_type === 'USER'
     ? { name: nameOf(request.user_id), sub: data.profiles.find((p) => p.id === request.user_id)?.department ?? 'Nhân sự' }
-    : { name: data.units.find((u) => u.id === request.unit_id)?.name ?? 'Đơn vị đã xoá', sub: 'Cơ chế chung của đơn vị' });
+    : { name: data.units.find((u) => u.id === request.unit_id)?.name ?? 'Đơn vị đã ẩn', sub: 'Cơ chế chung của đơn vị' });
 
   const toggle = async (key: string, type: 'SCHEME' | 'RUN', id: string) => {
     setExpanded((current) => (current === key ? null : key));

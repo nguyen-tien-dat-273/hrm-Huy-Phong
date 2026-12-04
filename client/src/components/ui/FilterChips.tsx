@@ -8,6 +8,8 @@ export interface FilterChip<K extends string = string> {
   icon?: ComponentType<{ className?: string }>;
   /** Số báo việc cần xử lý: chấm đỏ, bằng 0 thì ẩn. */
   alert?: boolean;
+  /** Màu tô khi đang chọn; mặc định indigo. */
+  tone?: 'amber';
 }
 
 interface FilterChipsProps<K extends string> {
@@ -33,7 +35,7 @@ export function FilterChips<K extends string>({ items, value, onChange, label, c
             onClick={() => onChange(item.key)}
             className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3.5 text-sm font-semibold transition-[background-color,color] duration-150 ease-out ${index > 0 ? 'border-l border-slate-300 dark:border-slate-600' : ''} ${
               active
-                ? 'bg-indigo-600 text-white'
+                ? item.tone === 'amber' ? 'bg-amber-700 text-white' : 'bg-indigo-600 text-white'
                 : 'text-slate-800 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-800 dark:hover:bg-slate-700 dark:hover:text-white'
             }`}
           >

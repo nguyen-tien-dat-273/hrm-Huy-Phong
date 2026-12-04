@@ -14,12 +14,14 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Input';
+import { EditScopeBanner } from '@/components/payroll/EditScopeBanner';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { formatFormulaNumber } from '@/lib/formulaTokens';
 import { deletePayrollAdjustment, savePayrollAdjustment } from '@/lib/payrollData';
 import type { PayrollAdjustment } from '@/lib/payroll';
 import type { PayComponentKind, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 export interface RowChangedItem {
   code: string;
@@ -127,15 +129,15 @@ export function RowAdjustmentConfirmModal({
 
   const handleRemoveExisting = async (item: PayrollAdjustment) => {
     const ok = await confirm({
-      title: 'Xóa điều chỉnh này?',
+      title: 'Ẩn điều chỉnh này?',
       message: `Khoản điều chỉnh này của ${row.profile.name} sẽ không còn trên phiếu lương tháng ${monthLabel}.`,
-      confirmLabel: 'Xóa',
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
     const error = await deletePayrollAdjustment(item.id);
-    if (error) return toast('Xóa thất bại: ' + error, 'error');
-    toast('Đã xóa điều chỉnh.', 'success');
+    if (error) return toast('Ẩn thất bại: ' + error, 'error');
+    toast('Đã ẩn điều chỉnh.', 'success');
     onChanged?.();
   };
 
@@ -149,6 +151,8 @@ export function RowAdjustmentConfirmModal({
       size="lg"
     >
       <div className="space-y-5 text-sm">
+        <EditScopeBanner scope="month" month={monthLabel} />
+
         {/* Thông tin nhân sự */}
         <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
           <div className="flex items-center gap-3 min-w-0">
@@ -160,11 +164,6 @@ export function RowAdjustmentConfirmModal({
                 {row.mechanism ?? row.profile.department ?? 'Chưa gắn phòng ban'}
               </p>
             </div>
-          </div>
-          <div className="text-right shrink-0">
-            <span className="inline-flex items-center rounded bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              Kỳ lương {monthLabel}
-            </span>
           </div>
         </div>
 
@@ -303,7 +302,7 @@ export function RowAdjustmentConfirmModal({
                         type="button"
                         onClick={() => void handleRemoveExisting(adj)}
                         className="p-1 text-slate-600 hover:text-rose-600 dark:hover:text-rose-400 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        title="Xóa điều chỉnh này"
+                        title="Ẩn điều chỉnh này"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -316,7 +315,7 @@ export function RowAdjustmentConfirmModal({
         )}
 
         {/* Footer nút bấm */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <FormActions>
           <Button
             type="button"
             variant="outline"
@@ -333,9 +332,9 @@ export function RowAdjustmentConfirmModal({
             className="gap-1.5"
           >
             <Check className="h-4 w-4" />
-            {saving ? 'Đang lưu điều chỉnh...' : `Xác nhận & Lưu ${items.length} đầu mục`}
+            {saving ? 'Đang lưu điều chỉnh...' : `Lưu ${items.length} đầu mục cho ${monthLabel}`}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Modal>
   );

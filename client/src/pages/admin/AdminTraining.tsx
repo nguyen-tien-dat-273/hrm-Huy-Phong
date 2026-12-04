@@ -1,8 +1,10 @@
+import { ToolbarSearch } from '@/components/ui/TableToolbar';
 import { useEffect, useState } from 'react';
-import { BookOpen, Edit3, Plus, Search, Trash2, Users, Video } from 'lucide-react';
+import { BookOpen, Edit3, EyeOff, Plus, Search, Users, Video } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
+import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,6 +20,7 @@ import type { Profile, TrainingCourse, TrainingCourseStatus } from '@/types';
 import { TrainingPathsBoard } from '@/pages/admin/TrainingPathsBoard';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination, usePagination, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 const statusConfig: Record<TrainingCourseStatus, { label: string; color: string }> = {
   draft: { label: 'Bản nháp', color: 'bg-slate-100 text-slate-600' },
@@ -38,7 +41,7 @@ export function AdminTraining() {
   const [modalOpen, setModalOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState<TrainingCourse | null>(null);
   const [editing, setEditing] = useState<TrainingCourse | null>(null);
-  const [selectedStaff, setSelectedStaff] = useState('');
+  const [assignIds, setAssignIds] = useState<string[]>([]);
   const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
   const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
@@ -95,7 +98,6 @@ export function AdminTraining() {
       if (uploaded.error || !uploaded.path) { setSaving(false); toast('Tài liệu chưa được tải lên: ' + uploaded.error, 'error'); return; }
       const { error: documentError } = await supabase.from('training_courses').update({ document_path: uploaded.path, document_file_name: documentFile.name }).eq('id', courseId);
       if (documentError) { await removeTrainingDocument(uploaded.path); setSaving(false); toast('Lưu tài liệu thất bại: ' + describeDbError(documentError), 'error'); return; }
-      if (editing?.document_path && editing.document_path !== uploaded.path) await removeTrainingDocument(editing.document_path);
     }
     if (!editing && selectedStaffIds.length && courseId) {
       const enrollmentRows = selectedStaffIds.map((user_id) => ({ course_id: courseId, user_id, status: 'enrolled', progress: 0 }));
@@ -114,33 +116,51 @@ export function AdminTraining() {
   };
 
   const remove = async (course: TrainingCourse) => {
-    if (!await confirm({ title: `Xóa khóa học "${course.title}"?`, message: 'Toàn bộ đăng ký và tiến độ của khóa học cũng sẽ bị xóa.', confirmLabel: 'Xóa khóa học', danger: true })) return;
+    if (!await confirm({ title: `Ẩn khóa học "${course.title}"?`, message: 'Toàn bộ đăng ký và tiến độ của khóa học cũng được ẩn.', confirmLabel: 'Ẩn khóa học', danger: true })) return;
     const { error } = await supabase.from('training_courses').delete().eq('id', course.id);
-    if (error) toast('Xóa thất bại: ' + describeDbError(error), 'error'); else { toast('Đã xóa khóa học.', 'success'); load(); }
+    if (error) toast('Ẩn thất bại: ' + describeDbError(error), 'error'); else { toast('Đã ẩn khóa học.', 'success'); load(); }
   };
 
   const assign = async () => {
-    if (!assignOpen || !selectedStaff) return;
-    const { error } = await supabase.from('training_enrollments').upsert({ course_id: assignOpen.id, user_id: selectedStaff, status: 'enrolled', progress: 0 }, { onConflict: 'course_id,user_id' });
+    if (!assignOpen || !assignIds.length) return;
+    // Người đã học khóa này thì bỏ qua, không đặt lại tiến độ của họ.
+    const { data, error } = await supabase.from('training_enrollments')
+      .upsert(assignIds.map((user_id) => ({ course_id: assignOpen.id, user_id, status: 'enrolled', progress: 0 })), { onConflict: 'course_id,user_id', ignoreDuplicates: true })
+      .select('user_id');
     if (error) toast('Giao khóa học thất bại: ' + describeDbError(error), 'error'); else {
-      await notifyUser(selectedStaff, 'Bạn có khóa học mới', `${assignOpen.title}${assignOpen.deadline ? ` · hạn hoàn thành ${assignOpen.deadline}` : ''}`, 'training_assigned');
-      toast('Đã giao khóa học cho nhân viên.', 'success'); setAssignOpen(null); load();
+      const added = (data || []).map((row) => row.user_id as string);
+      await Promise.all(added.map((userId) => notifyUser(userId, 'Bạn có khóa học mới', `${assignOpen.title}${assignOpen.deadline ? ` · hạn hoàn thành ${assignOpen.deadline}` : ''}`, 'training_assigned')));
+      toast(added.length ? `Đã giao khóa học cho ${added.length} nhân viên.` : 'Những người đã chọn đều có khóa học này rồi.', added.length ? 'success' : 'warning');
+      setAssignOpen(null); setAssignIds([]); load();
     }
   };
 
   return <div className="space-y-5">
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
-      {tab === 'courses' && <Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button>}
-    </div>
     <Tabs items={[{ key: 'courses', label: 'Khóa học' }, { key: 'paths', label: 'Lộ trình đào tạo' }] as const} value={tab} onChange={setTab} />
     {tab === 'paths' ? <TrainingPathsBoard /> : <>
-    <Card><CardContent className="flex items-center gap-3 py-3"><Search className="h-4 w-4 text-slate-600" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo khóa học, danh mục hoặc giảng viên..." className="w-full bg-transparent text-sm outline-none" /></CardContent></Card>
-    {loading ? <Card><CardContent><p className="text-sm text-slate-600 py-10 text-center">Đang tải khóa học...</p></CardContent></Card> : courses.length === 0 ? <Card><EmptyState icon={<BookOpen className="w-8 h-8" />} title="Chưa có khóa học" action={<Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button>} /></Card> : filteredCourses.length === 0 ? <Card><EmptyState icon={<Search className="w-8 h-8" />} title="Không tìm thấy khóa học" /></Card> : <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{pg.rows.map((course) => <Card key={course.id}><CardContent><div className="flex items-start justify-between gap-3"><div className="w-11 h-11 rounded-md bg-amber-50 text-amber-700 flex items-center justify-center"><BookOpen className="w-5 h-5" /></div><Badge className={statusConfig[course.status].color}>{statusConfig[course.status].label}</Badge></div><h3 className="font-display text-base font-bold text-slate-800 mt-4">{course.title}</h3><p className="text-sm text-slate-600 mt-1 line-clamp-2">{course.description || 'Chưa có mô tả.'}</p><div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600 mt-4"><span>{course.category}</span><span>{course.duration_hours} giờ</span><span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" />{counts[course.id] || 0} học viên</span>{course.deadline && <span>Hạn {course.deadline}</span>}</div><div className="flex gap-2 mt-4 pt-4 border-t border-slate-100"><Button onClick={() => { setAssignOpen(course); setSelectedStaff(''); }} theme="admin" className="flex-1"><Users className="w-4 h-4" />Giao khóa học</Button><Button onClick={() => openEdit(course)} variant="secondary" aria-label="Sửa khóa học"><Edit3 className="w-4 h-4" /></Button><Button onClick={() => remove(course)} variant="danger" aria-label="Xóa khóa học"><Trash2 className="w-4 h-4" /></Button></div></CardContent></Card>)}<Pagination className="col-span-full" page={pg.page} total={pg.total} size={pg.size} noun="khóa học" setPage={pg.setPage} /></div>}
+    <div className="flex flex-wrap items-center justify-between gap-2"><ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm khóa học, giảng viên…" label="Tìm khóa học" width="sm:w-72" /><Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button></div>
+    {loading ? <Card><CardContent><p className="text-sm text-slate-600 py-10 text-center">Đang tải khóa học...</p></CardContent></Card> : courses.length === 0 ? <Card><EmptyState icon={<BookOpen className="w-8 h-8" />} title="Chưa có khóa học" action={<Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button>} /></Card> : filteredCourses.length === 0 ? <Card><EmptyState icon={<Search className="w-8 h-8" />} title="Không tìm thấy khóa học" /></Card> : <div className="stagger-in grid grid-cols-1 lg:grid-cols-2 gap-4">{pg.rows.map((course) => <Card key={course.id} className="flex flex-col">
+      <CardContent className="flex flex-1 flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="min-w-0 break-words font-display text-base font-bold text-slate-900 dark:text-slate-100">{course.title}</h3>
+          <Badge className={`shrink-0 ${statusConfig[course.status].color}`}>{statusConfig[course.status].label}</Badge>
+        </div>
+        {course.description && <p className="text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{course.description}</p>}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+          {[['Danh mục', course.category], ['Thời lượng', `${course.duration_hours} giờ`], ['Học viên', counts[course.id] || 0], ['Hạn', course.deadline ? course.deadline.split('-').reverse().join('/') : '—']].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-slate-600 dark:text-slate-400">{label}</dt><dd className="truncate font-semibold text-slate-900 dark:text-slate-100">{value}</dd></div>)}
+        </dl>
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+          <Button size="sm" variant="outline" onClick={() => { setAssignOpen(course); setAssignIds([]); }}><Users className="w-4 h-4" />Giao khóa học</Button>
+          <Button size="sm" variant="outline" className="ml-auto" onClick={() => openEdit(course)}><Edit3 className="w-4 h-4" />Sửa</Button>
+          <Button size="sm" variant="ghost" onClick={() => remove(course)}><EyeOff className="w-4 h-4" />Ẩn</Button>
+        </div>
+      </CardContent>
+    </Card>)}<Pagination className="col-span-full" page={pg.page} total={pg.total} size={pg.size} noun="khóa học" setPage={pg.setPage} /></div>}
     </>}
 
     <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Sửa khóa học' : 'Tạo khóa học'}><form onSubmit={submit} className="space-y-4"><Input label="Tên khóa học" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /><div className="grid grid-cols-2 gap-3"><Input label="Danh mục" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required /><Input label="Thời lượng (giờ)" type="number" min="0.5" step="0.5" value={form.duration_hours} onChange={(e) => setForm({ ...form, duration_hours: e.target.value })} required /></div><div className="grid grid-cols-2 gap-3"><Input label="Giảng viên" value={form.instructor} onChange={(e) => setForm({ ...form, instructor: e.target.value })} /><Input label="Hạn hoàn thành" type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} /></div><Select label="Trạng thái" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as TrainingCourseStatus })}><option value="draft">Bản nháp</option><option value="published">Đang mở</option><option value="archived">Đã lưu trữ</option></Select>
-      {!editing && <fieldset className="rounded-lg border border-slate-200 p-3"><legend className="px-1 text-sm font-semibold text-slate-700">Giao khóa học cho nhân viên</legend><div className="max-h-44 space-y-1 overflow-y-auto">{staff.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={selectedStaffIds.includes(person.id)} onChange={(event) => setSelectedStaffIds((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} className="h-4 w-4 accent-indigo-600" /><span>{person.name}</span><span className="text-xs text-slate-600">{person.department || 'Chưa có phòng ban'}</span></label>)}{staff.length === 0 && <p className="py-2 text-sm text-slate-600">Chưa có nhân viên đang hoạt động.</p>}</div><p className="mt-2 text-xs font-medium text-indigo-700">Đã chọn {selectedStaffIds.length} nhân viên</p></fieldset>}
-      <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Tệp tài liệu khóa học</span><input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" onChange={(e) => setForm({ ...form, documentFile: e.target.files?.[0] || null })} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-semibold file:text-indigo-700" /><span className="mt-1 block text-xs text-slate-600">PDF, Word, Excel, PowerPoint hoặc TXT · tối đa 20 MB{form.documentFile ? ` · ${form.documentFile.name}` : editing?.document_file_name ? ` · Tệp hiện tại: ${editing.document_file_name}` : ''}</span></label><label className="block"><span className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><Video className="w-4 h-4 text-amber-600" />Video đào tạo</span><input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v" onChange={(e) => setForm({ ...form, videoFile: e.target.files?.[0] || null })} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-amber-50 file:px-3 file:py-2 file:font-semibold file:text-amber-700" /><span className="mt-1 block text-xs text-slate-600">MP4, WebM, MOV hoặc M4V, tối đa 500 MB{form.videoFile ? ` · ${form.videoFile.name}` : ''}</span></label><Textarea label="Mô tả" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang lưu...' : selectedStaffIds.length && !editing ? 'Tạo khóa học & giao' : 'Lưu khóa học'}</Button></div></form></Modal>
-    <Modal open={!!assignOpen} onClose={() => setAssignOpen(null)} title="Giao khóa học"><div className="space-y-4"><p className="text-sm text-slate-600">Chọn nhân viên sẽ tham gia <strong>{assignOpen?.title}</strong>.</p><Select label="Nhân viên" value={selectedStaff} onChange={(e) => setSelectedStaff(e.target.value)}><option value="">Chọn nhân viên</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.department || 'Chưa có phòng ban'}</option>)}</Select><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setAssignOpen(null)}>Hủy</Button><Button theme="admin" onClick={assign} disabled={!selectedStaff}>Giao khóa học</Button></div></div></Modal>
+      {!editing && <MultiDropdown label="Giao cho nhân viên" placeholder="Chọn nhân viên" values={selectedStaffIds} onChange={setSelectedStaffIds} options={staff.map((person) => ({ value: person.id, label: person.name, detail: person.department ?? undefined }))} />}
+      <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Tệp tài liệu khóa học</span><input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" onChange={(e) => setForm({ ...form, documentFile: e.target.files?.[0] || null })} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-semibold file:text-indigo-700" /><span className="mt-1 block text-xs text-slate-600">PDF, Word, Excel, PowerPoint hoặc TXT · tối đa 20 MB{form.documentFile ? ` · ${form.documentFile.name}` : editing?.document_file_name ? ` · Tệp hiện tại: ${editing.document_file_name}` : ''}</span></label><label className="block"><span className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><Video className="w-4 h-4 text-amber-600" />Video đào tạo</span><input type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v" onChange={(e) => setForm({ ...form, videoFile: e.target.files?.[0] || null })} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-amber-50 file:px-3 file:py-2 file:font-semibold file:text-amber-700" /><span className="mt-1 block text-xs text-slate-600">MP4, WebM, MOV hoặc M4V, tối đa 500 MB{form.videoFile ? ` · ${form.videoFile.name}` : ''}</span></label><Textarea label="Mô tả" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><FormActions><Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang lưu...' : selectedStaffIds.length && !editing ? 'Tạo khóa học & giao' : 'Lưu khóa học'}</Button></FormActions></form></Modal>
+    <Modal open={!!assignOpen} onClose={() => setAssignOpen(null)} title="Giao khóa học"><div className="space-y-4"><p className="text-sm font-bold text-slate-900">{assignOpen?.title}</p><MultiDropdown label="Nhân viên" placeholder="Chọn nhân viên" values={assignIds} onChange={setAssignIds} options={staff.map((person) => ({ value: person.id, label: person.name, detail: person.department ?? undefined }))} /><FormActions><Button variant="secondary" onClick={() => setAssignOpen(null)}>Hủy</Button><Button theme="admin" onClick={assign} disabled={!assignIds.length}>Giao khóa học</Button></FormActions></div></Modal>
   </div>;
 }

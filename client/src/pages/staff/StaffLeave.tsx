@@ -26,6 +26,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { FilterChips } from '@/components/ui/FilterChips';
 import { RequestDetailModal, type RequestDetail } from '@/components/ui/RequestDetailModal';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 export function StaffLeave() {
   const { profile } = useAuth();
@@ -257,7 +258,7 @@ export function StaffLeave() {
   const handleDelete = async (request: LeaveRequest) => {
     const ok = await confirm({
       title: 'Hủy đơn nghỉ phép?',
-      message: `Đơn ${LEAVE_TYPE_CONFIG[request.leave_type].label} ${formatDate(request.start_date)} → ${formatDate(request.end_date)} sẽ bị xóa.`,
+      message: `Đơn ${LEAVE_TYPE_CONFIG[request.leave_type].label} ${formatDate(request.start_date)} → ${formatDate(request.end_date)} sẽ được ẩn.`,
       confirmLabel: 'Hủy đơn',
       danger: true,
     });
@@ -478,10 +479,10 @@ export function StaffLeave() {
         <div className="space-y-4">
 
           <Textarea label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} rows={3} placeholder="VD: Kế hoạch công việc thay đổi, tôi đi làm lại bình thường." />
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={() => { setCancelTarget(null); setCancelReason(''); }} className="flex-1">Đóng</Button>
-            <Button onClick={handleRequestCancellation} disabled={submitting} className="flex-1">{submitting ? 'Đang gửi…' : 'Gửi yêu cầu'}</Button>
-          </div>
+          <FormActions>
+            <Button variant="outline" onClick={() => { setCancelTarget(null); setCancelReason(''); }}>Đóng</Button>
+            <Button onClick={handleRequestCancellation} disabled={submitting}>{submitting ? 'Đang gửi…' : 'Gửi yêu cầu'}</Button>
+          </FormActions>
         </div>
       </Modal>
 
@@ -566,12 +567,12 @@ export function StaffLeave() {
             </p>
           )}
 
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting || requestedDays <= 0} className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting || requestedDays <= 0}>
               {submitting ? 'Đang gửi...' : editing ? 'Lưu thay đổi' : 'Gửi đơn'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
       </>

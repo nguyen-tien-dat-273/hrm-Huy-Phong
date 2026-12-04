@@ -48,7 +48,7 @@ export function SignerSettings({ value, onChange }: { value: SignerNames; onChan
             return { value: item.key, label: filled ? `${item.label} ✓` : item.label };
           })}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {current.slots.map((slot) => (
             <Input
               key={`${selected}:${slot.key}`}

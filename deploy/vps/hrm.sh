@@ -156,14 +156,14 @@ cmd_status() {
   # Sê-ri giả: máy chủ trả 403 kèm số sê-ri đã khai; không ghi gì vào database.
   body=$(curl -s -m 10 "http://$DOMAIN/iclock/cdata?SN=HRM-KIEMTRA&options=all" || true)
   case "$body" in
-    *"da khai 0 serial"*) bad "Máy chấm công: /iclock tới được qua HTTP nhưng ATTENDANCE_DEVICE_SERIALS đang TRỐNG" ;;
+    *"da khai 0 serial"*) ok "Máy chấm công: /iclock tới được qua HTTP cổng 80 (nhận máy theo sê-ri khai trong HRM)" ;;
     *"da khai"*) ok "Máy chấm công: /iclock tới được qua HTTP cổng 80 ($(echo "$body" | sed -n 's/.*(\(da khai [0-9]* serial\)).*/\1/p'))" ;;
     *) bad "Máy chấm công: http://$DOMAIN/iclock không trả lời đúng (nhận: $(echo "$body" | head -c 80))" ;;
   esac
 
   say "Cấu hình còn thiếu"
   missing=0
-  for k in VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY ATTENDANCE_DEVICE_SERIALS; do
+  for k in VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY; do
     [ -n "$(env_get "$k")" ] || { warn "$k trống"; missing=1; }
   done
   smtp=$(grep '^SMTP_HOST=' "$SUPA_DIR/.env" 2>/dev/null | cut -d= -f2-)

@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { supabase } from './supabase';
+import { fetchAll } from './fetchAll';
 import { describeDbErrorOrNull } from './dbError';
 import type { JobPosition, OrganizationUnit, Profile } from '@/types';
 import type {
@@ -113,6 +114,8 @@ function numberizeSales(row: KpiSalesTarget): KpiSalesTarget {
     sales_target: Number(row.sales_target), collect_target: Number(row.collect_target),
     customers_target: Number(row.customers_target), sales_actual: n(row.sales_actual),
     collect_actual: n(row.collect_actual), customers_actual: n(row.customers_actual),
+    so_thu_tien: n(row.so_thu_tien), giam_tru_so_thu: n(row.giam_tru_so_thu), dt_cat_lo: n(row.dt_cat_lo),
+    khoan_cat_ma: n(row.khoan_cat_ma), so_thu_cat_ma: n(row.so_thu_cat_ma), giam_tru_cat_ma: n(row.giam_tru_cat_ma),
   };
 }
 
@@ -207,20 +210,18 @@ export const saveReview = (sheetId: string, items: ReviewInput[], bonus: number,
   rpc('kpi_save_review', { p_sheet: sheetId, p_items: items, p_bonus: bonus, p_bonus_note: bonusNote });
 export const approveSheet = (sheetId: string, note: string | null) => rpc('kpi_approve', { p_sheet: sheetId, p_note: note });
 export const returnSheet = (sheetId: string, reason: string) => rpc('kpi_return', { p_sheet: sheetId, p_reason: reason });
+export const reopenSheet = (sheetId: string, reason: string) => rpc('kpi_reopen_sheet', { p_sheet: sheetId, p_reason: reason });
 export const openPeriod = (month: string) => rpc('kpi_open_period', { p_month: month });
 export const lockPeriod = (month: string) => rpc('kpi_lock_period', { p_month: month });
+export const unlockPeriod = (month: string, reason: string) => rpc('kpi_unlock_period', { p_month: month, p_reason: reason });
 export const requestReopen = (sheetId: string, reason: string, path: string, name: string) =>
   rpc('kpi_request_reopen', { p_sheet: sheetId, p_reason: reason, p_minutes_path: path, p_minutes_name: name });
 export const decideReopen = (requestId: string, approve: boolean, note: string | null) =>
   rpc('kpi_decide_reopen', { p_request: requestId, p_approve: approve, p_note: note });
 export const syncPayroll = (month: string) => rpc('kpi_sync_payroll', { p_month: month, p_user: null });
 
-export const saveSalesTargets = (month: string, rows: Array<{ user_id: string; sales_target: number; collect_target: number; customers_target: number }>) =>
-  rpc('kpi_save_sales_targets', { p_month: month, p_rows: rows });
-export const saveSalesActuals = (month: string, rows: Array<{ user_id: string; sales_actual: number | null; collect_actual: number | null; customers_actual: number | null; note?: string }>) =>
-  rpc('kpi_save_sales_actuals', { p_month: month, p_rows: rows });
-export const reviewSalesTargets = (month: string, users: string[], action: 'SUBMIT' | 'APPROVE' | 'CHANGES', reason?: string) =>
-  rpc('kpi_review_sales_targets', { p_month: month, p_users: users, p_action: action, p_reason: reason ?? null });
+export const saveSales = (month: string, rows: Array<{ user_id: string } & Record<string, string | number | null>>) =>
+  rpc('kpi_save_sales', { p_month: month, p_rows: rows });
 export const confirmSales = (month: string, confirm: boolean, note?: string) =>
   rpc('kpi_confirm_sales', { p_month: month, p_confirm: confirm, p_note: note ?? null });
 
@@ -308,7 +309,8 @@ export async function openKpiFile(path: string): Promise<string | null> {
 
 /** Cách tính của các đầu mục trong cơ chế của nhân sự — để báo đầu mục nhận số KPI chưa để "Thay đổi theo tháng". */
 export async function loadComponentModes(): Promise<Map<string, Set<string>>> {
-  const { data } = await supabase.from('employee_pay_items').select('component_id, mode').is('effective_to', null);
+  const { data } = await fetchAll((from, to) => supabase.from('employee_pay_items').select('component_id, mode')
+    .is('effective_to', null).order('id').range(from, to));
   const map = new Map<string, Set<string>>();
   for (const row of (data || []) as Array<{ component_id: string; mode: string }>) {
     map.set(row.component_id, (map.get(row.component_id) ?? new Set()).add(row.mode));

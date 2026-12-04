@@ -132,7 +132,7 @@ export function ProfilePage() {
     if (!ok) return;
 
     setUploading(true);
-    const { error } = await removeAvatar(profile.id, profile.avatar_url);
+    const { error } = await removeAvatar(profile.id);
     setUploading(false);
 
     if (error) {

@@ -25,8 +25,7 @@ interface AuthContextValue {
   /** Admin cấp tài khoản. Trả về mật khẩu tạm để bàn giao cho nhân viên. */
   createUser: (data: { name: string; identifier: string; role: SystemRole; access_role_code?: string; department?: string; permissions?: string[] }) => Promise<{ error: string | null; id?: string; tempPassword?: string; email?: string }>;
   updateUser: (id: string, updates: Partial<Pick<Profile, 'name' | 'role' | 'access_role_code' | 'department' | 'is_active' | 'permissions' | 'phone' | 'hometown' | 'permanent_address' | 'current_address' | 'education_level' | 'school_name' | 'major' | 'graduation_year' | 'employee_code' | 'id_number' | 'contract_type' | 'sort_order' | 'training_audience'>>) => Promise<{ error: string | null }>;
-  /** `partial` = chỉ xóa được hồ sơ, bản ghi đăng nhập trong auth.users vẫn còn. */
-  deleteUser: (id: string) => Promise<{ error: string | null; partial?: boolean }>;
+  deleteUser: (id: string) => Promise<{ error: string | null }>;
   /** Admin cấp lại mật khẩu tạm mới. */
   resetUserPassword: (id: string) => Promise<{ error: string | null; tempPassword?: string }>;
   /** Người dùng tự đổi mật khẩu — bắt buộc nhập mật khẩu cũ. */
@@ -261,7 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await adminDeleteUser(id);
     if (result.error) return { error: result.error };
     await loadUsers();
-    return { error: null, partial: result.partial };
+    return { error: null };
   };
 
   return (

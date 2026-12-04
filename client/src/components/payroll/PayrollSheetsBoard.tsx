@@ -183,15 +183,15 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
   const handleDelete = async () => {
     if (!draft.id) { pick(sheets[0]?.id ?? null); return; }
     const ok = await confirm({
-      title: `Xoá bảng “${draft.name}”?`,
-      message: 'Chỉ xoá cách xem; số liệu lương không đổi.',
-      confirmLabel: 'Xoá bảng',
+      title: `Ẩn bảng “${draft.name}”?`,
+      message: 'Chỉ ẩn cách xem; số liệu lương không đổi.',
+      confirmLabel: 'Ẩn bảng',
       danger: true,
     });
     if (!ok) return;
     const error = await deletePayrollSheet(draft.id);
-    if (error) { toast('Không xoá được: ' + error, 'error'); return; }
-    toast('Đã xoá bảng.', 'success');
+    if (error) { toast('Không ẩn được: ' + error, 'error'); return; }
+    toast('Đã ẩn bảng.', 'success');
     pick(sheets.find((sheet) => sheet.id !== draft.id)?.id ?? null);
     onChanged();
   };
@@ -201,7 +201,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
     setDraft({ ...toDraft(null), name: 'Bảng mới' });
   };
 
-  const unitName = (id: string) => data.units.find((unit) => unit.id === id)?.name ?? 'Đơn vị đã xoá';
+  const unitName = (id: string) => data.units.find((unit) => unit.id === id)?.name ?? 'Đơn vị đã ẩn';
   const componentName = (code: string) => data.components.find((component) => component.code === code)?.name ?? code;
   const previewColumns = draft.columns.filter((column) => !column.hidden);
   const previewHeads = headerGroups(previewColumns);
@@ -529,7 +529,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
             {canManage && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <Button size="sm" variant="outline" onClick={() => void handleDelete()} className="text-red-700 dark:text-red-400">
-                  <Trash2 className="h-3.5 w-3.5" /> {draft.id ? 'Xoá bảng' : 'Bỏ bảng mới'}
+                  <Trash2 className="h-3.5 w-3.5" /> {draft.id ? 'Ẩn bảng' : 'Bỏ bảng mới'}
                 </Button>
                 <Button size="sm" onClick={() => void handleSave()} disabled={saving || (!dirty && !!draft.id)}>
                   <Save className="h-3.5 w-3.5" /> {saving ? 'Đang lưu…' : 'Lưu bảng'}

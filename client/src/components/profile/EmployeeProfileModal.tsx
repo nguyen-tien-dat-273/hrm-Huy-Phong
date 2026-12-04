@@ -22,6 +22,23 @@ const STATUS_BADGE: Record<string, string> = {
   terminated: 'bg-red-100 text-red-800',
 };
 
+const EDUCATION_LABEL: Record<NonNullable<Profile['education_level']>, string> = {
+  HIGH_SCHOOL: 'THPT',
+  VOCATIONAL: 'Trung cấp / Nghề',
+  COLLEGE: 'Cao đẳng',
+  UNIVERSITY: 'Đại học',
+  POSTGRADUATE: 'Sau đại học',
+  OTHER: 'Khác',
+};
+
+const AUDIENCE_LABEL: Record<NonNullable<Profile['training_audience']>, string> = {
+  INTERN: 'Thực tập sinh',
+  PROBATION: 'Thử việc',
+  PART_TIME: 'Part-time',
+  FULL_TIME: 'Full-time',
+  OFFICIAL: 'Chính thức',
+};
+
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`rounded-lg border border-slate-200 p-3 ${wide ? 'sm:col-span-2' : ''}`}>
@@ -43,6 +60,7 @@ export function EmployeeProfileModal({
   positionName,
   managerName,
   statusLabel,
+  roleName,
   actorId,
   canManage,
   statusAction,
@@ -54,6 +72,7 @@ export function EmployeeProfileModal({
   positionName: string;
   managerName: string;
   statusLabel: string;
+  roleName: string;
   actorId?: string;
   canManage: boolean;
   /** Nút cạnh trạng thái, VD "Chuyển chính thức". */
@@ -92,6 +111,8 @@ export function EmployeeProfileModal({
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Field label="Tài khoản / Email">{displayIdentifier(user.email)}</Field>
                 <Field label="Điện thoại">{user.phone || 'Chưa cập nhật'}</Field>
+                <Field label="Số CCCD">{user.id_number || 'Chưa cập nhật'}</Field>
+                <Field label="Vai trò">{roleName}</Field>
                 <Field label="Tài khoản & Trạng thái">
                   <span className="flex flex-wrap items-center justify-between gap-1">
                     <span>
@@ -102,9 +123,14 @@ export function EmployeeProfileModal({
                   </span>
                 </Field>
                 <Field label="Phép năm">{user.annual_leave_quota} ngày</Field>
+                <Field label="Loại hợp đồng">{user.contract_type || 'Chưa cập nhật'}</Field>
+                <Field label="Đối tượng đào tạo">{user.training_audience ? AUDIENCE_LABEL[user.training_audience] : 'Chưa phân loại'}</Field>
+                <Field label="Thứ tự trong phòng">{user.sort_order ?? 'Chưa cập nhật'}</Field>
                 <Field label="Quê quán">{user.hometown || 'Chưa cập nhật'}</Field>
-                <Field label="Nơi ở hiện tại">{user.current_address || 'Chưa cập nhật'}</Field>
-                <Field label="Học vấn" wide>{[user.school_name, user.major, user.graduation_year].filter(Boolean).join(' · ') || 'Chưa cập nhật'}</Field>
+                <Field label="Địa chỉ thường trú" wide>{user.permanent_address || 'Chưa cập nhật'}</Field>
+                <Field label="Nơi ở hiện tại" wide>{user.current_address || 'Chưa cập nhật'}</Field>
+                <Field label="Trình độ học vấn">{user.education_level ? EDUCATION_LABEL[user.education_level] : 'Chưa cập nhật'}</Field>
+                <Field label="Trường · Ngành · Năm tốt nghiệp">{[user.school_name, user.major, user.graduation_year].filter(Boolean).join(' · ') || 'Chưa cập nhật'}</Field>
               </dl>
               <section className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="text-sm font-bold text-slate-900">Công việc tại tổ chức</h4>

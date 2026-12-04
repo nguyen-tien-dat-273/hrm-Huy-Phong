@@ -1,7 +1,7 @@
+import { ToolbarSearch } from '@/components/ui/TableToolbar';
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, FileText, Search } from 'lucide-react';
+import { Download, ExternalLink, FileText } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Card, CardContent } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { describeDbError } from '@/lib/dbError';
@@ -61,7 +61,7 @@ export function AdminDocumentRepository() {
   };
 
   return <section className="space-y-5">
-        <Card><CardContent className="flex items-center gap-3 py-4"><Search className="h-4 w-4 text-slate-600" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm nhân viên hoặc tài liệu…" className="w-full text-sm outline-none placeholder:text-slate-600" /></CardContent></Card>
+        <ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm nhân viên, tài liệu…" label="Tìm tài liệu" width="sm:w-72" />
     {error && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Không tải được một phần kho hồ sơ: {error}</div>}
     {loading ? <p className="py-8 text-center text-sm text-slate-600">Đang tải hồ sơ…</p> : filteredDocs.length === 0 ? <EmptyState icon={<FileText className="h-7 w-7" />} title="Chưa tìm thấy tài liệu nhân viên" /> : <div className="overflow-hidden rounded-lg border border-slate-200 bg-white"><div className="divide-y divide-slate-100">{pg.rows.map((doc) => { const employee = employeeById.get(doc.employee_id)!; return <div key={doc.id} className="flex flex-wrap items-center gap-3 p-4"><FileText className="h-5 w-5 shrink-0 text-indigo-500" /><div className="min-w-0 flex-1"><p className="font-semibold text-slate-800">{doc.title}</p><p className="mt-1 text-xs text-slate-600">{employee.name}{employee.id_number ? ` · ${employee.id_number}` : ''} · {employee.department || 'Chưa có phòng ban'}</p><p className="mt-1 text-xs text-slate-600">{EMPLOYEE_DOCUMENT_TYPE_LABELS[doc.document_type]} · {doc.file_name} · {formatFileSize(doc.size_bytes)}</p></div>{doc.expiry_date && <Badge className="bg-amber-50 text-amber-700">Hết hạn {new Date(doc.expiry_date).toLocaleDateString('vi-VN')}</Badge>}<button title="Mở tài liệu" onClick={() => void openFile(doc)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></button><button title="Tải tài liệu" onClick={() => void openFile(doc, true)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><Download className="h-4 w-4" /></button></div>; })}</div></div>}
     <Pagination page={pg.page} total={pg.total} size={pg.size} noun="tài liệu" setPage={pg.setPage} />

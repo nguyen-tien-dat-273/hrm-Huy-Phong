@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
 import { BankAccountCard } from '@/components/payroll/BankAccountCard';
+import { EditScopeBanner } from '@/components/payroll/EditScopeBanner';
 import { SchemeCopyMenu } from '@/components/payroll/SchemeCopyMenu';
 import { SchemeRowsEditor, schemeRowDomId } from '@/components/payroll/SchemeRowsEditor';
 import { SchemeSaveBar } from '@/components/payroll/SchemeSaveBar';
@@ -185,6 +186,7 @@ export function PersonSchemeForm({
           )}
         </CardHeader>
         <CardContent className="space-y-3">
+          {!readOnly && <EditScopeBanner scope="scheme" month={monthText(month)} />}
           {month > monthStart && (
             <p className="rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
               Tháng {monthText(monthStart)} đã chốt lương — bản lưu sẽ áp dụng từ {monthText(month)}.

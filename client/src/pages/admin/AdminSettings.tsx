@@ -53,6 +53,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import {
   Bell, CalendarCheck, CheckCircle2, Clock, Loader2, Pencil, Plus, Shield, Trash2,
 } from 'lucide-react';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface AccessRole {
   code: string;
@@ -202,7 +203,7 @@ export function AdminSettings() {
 
   const removeRole = async (role: AccessRole) => {
     if (!canManageRoles || role.is_system) return;
-    const accepted = await confirm({ title: `Xóa vai trò “${role.name}”?`, message: 'Nhân sự đang dùng vai trò này sẽ được chuyển về vai trò Nhân viên.', confirmLabel: 'Xóa vai trò', danger: true });
+    const accepted = await confirm({ title: `Ẩn vai trò “${role.name}”?`, message: 'Nhân sự đang dùng vai trò này sẽ được chuyển về vai trò Nhân viên.', confirmLabel: 'Ẩn vai trò', danger: true });
     if (!accepted) return;
     // Chuyển hồ sơ về Nhân viên trước khi xoá để không để lại mã vai trò mồ côi.
     const { error: reassignmentError } = await supabase
@@ -214,8 +215,8 @@ export function AdminSettings() {
       return;
     }
     const { error } = await supabase.from('system_access_roles').delete().eq('code', role.code);
-    if (error) toast('Không thể xóa vai trò: ' + describeDbError(error), 'error');
-    else { toast('Đã xóa vai trò.', 'success'); await loadRoles(); }
+    if (error) toast('Không thể ẩn vai trò: ' + describeDbError(error), 'error');
+    else { toast('Đã ẩn vai trò.', 'success'); await loadRoles(); }
   };
 
   // Cấu hình tải xong (hoặc bị người khác sửa qua realtime) thì nạp vào nháp —
@@ -267,7 +268,7 @@ export function AdminSettings() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6 pb-28">
+    <div className="space-y-6 pb-28">
       <Tabs items={[{ key: 'org', label: 'Tổ chức' }, { key: 'signers', label: 'Người ký' }, { key: 'roles', label: 'Vai trò' }, { key: 'rules', label: 'Vận hành' }, { key: 'security', label: 'Bảo mật' }] as const} value={tab} onChange={setTab} />
       {/* ---------------------------------------------------------------- */}
       {tab === 'org' && (
@@ -275,7 +276,7 @@ export function AdminSettings() {
         <CardHeader>
           <CardTitle>Thông tin tổ chức</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="grid gap-4 md:grid-cols-3">
           <div>
             <Input
               label="Tên tổ chức"
@@ -330,9 +331,9 @@ export function AdminSettings() {
               Chưa có dữ liệu vai trò. Hãy chạy migration <code>system_access_roles</code> trên Supabase.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {roles.map((role) => (
-                <div key={role.code} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+                <div key={role.code} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold text-slate-900">{role.name}</h3>
@@ -357,7 +358,7 @@ export function AdminSettings() {
                         <Pencil className="h-4 w-4" />
                       </Button>
                       {!role.is_system && (
-                        <Button variant="ghost" onClick={() => void removeRole(role)} aria-label={`Xóa ${role.name}`} className="text-red-600 hover:bg-red-50 hover:text-red-700">
+                        <Button variant="ghost" onClick={() => void removeRole(role)} aria-label={`Ẩn ${role.name}`} className="text-red-600 hover:bg-red-50 hover:text-red-700">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
@@ -376,7 +377,7 @@ export function AdminSettings() {
         <CardHeader>
           <CardTitle>Quy tắc vận hành</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
           <Toggle
             icon={<Clock className="h-5 w-5" />}
             title="Bắt buộc duyệt công việc trước khi Check-out"
@@ -410,7 +411,7 @@ export function AdminSettings() {
             <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-emerald-100 bg-emerald-50 text-emerald-700">
               <Shield className="h-5 w-5" />
             </div>
-            <ul className="space-y-1.5 text-sm leading-relaxed text-slate-600">
+            <ul className="grid flex-1 gap-x-8 gap-y-1.5 text-sm leading-relaxed text-slate-600 lg:grid-cols-2">
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-600" />
                 Mật khẩu do Supabase Auth quản lý, băm bằng bcrypt — hệ thống không lưu bản rõ.
@@ -489,18 +490,18 @@ export function AdminSettings() {
             <FunctionPermissionPicker selected={roleForm.function_permissions} onChange={(function_permissions) => setRoleForm((current) => ({ ...current, function_permissions, permissions: Array.from(new Set([...current.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) }))} disabled={!canManageRoles || !roleFunctionsSupported} />
             {!roleFunctionsSupported && <p className="mt-2 text-xs text-amber-700">Chức năng nâng cao chưa khả dụng vì migration phân quyền chức năng chưa được chạy trên Supabase.</p>}
           </fieldset>
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setRoleModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" theme="admin" disabled={saving} className="flex-1">{saving ? 'Đang lưu…' : 'Lưu vai trò'}</Button>
-          </div>
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setRoleModalOpen(false)}>Hủy</Button>
+            <Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu vai trò'}</Button>
+          </FormActions>
         </form>
       </Modal>
 
       {/* Một thanh lưu duy nhất — trước đây mỗi thẻ một nút "Lưu thay đổi" mà
           cả ba đều lưu toàn bộ, khiến người dùng tưởng lưu riêng từng phần. */}
       {dirty && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 lg:pl-64">
+        <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-30 border-t border-slate-200 bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
+          <div className="mx-auto flex items-center justify-between gap-3 lg:pl-64">
             <p className="text-sm text-slate-600">Có thay đổi chưa lưu</p>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={revert} disabled={saving}>

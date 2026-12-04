@@ -38,6 +38,7 @@ import {
   type ParamType, type ParamUnit,
 } from '@/lib/payrollVariables';
 import type { PayrollWorkspace } from '@/lib/payrollData';
+import { FormActions } from '@/components/ui/FormActions';
 
 /**
  * Bảng mẫu để khỏi gõ lại từ đầu — chỉ là điểm xuất phát: thêm vào bộ đang mở,
@@ -513,16 +514,16 @@ export function PayrollParamsTab({
               </div>
             </div>
           )}
-          <div className="flex justify-end gap-2 pt-1">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setCreating(null)}>Huỷ</Button>
             <Button type="submit"><Plus className="h-4 w-4" /> Tạo bảng</Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
       {/* --- Thanh lưu: chỉ hiện khi có thay đổi --- */}
       {touched && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
+        <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 lg:pl-64">
             <p className={`flex items-center gap-1.5 text-sm ${issueCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
               {issueCount > 0
@@ -615,18 +616,18 @@ function VersionCard({
   const remove = async () => {
     if (!version.id) return;
     const ok = await confirm({
-      title: `Xoá bộ tham số hiệu lực từ ${monthLabel(version.effectiveFrom)}?`,
-      message: 'Các tháng đang theo bộ này sẽ quay về bộ liền trước. Chỉ xoá được bộ chưa dùng cho kỳ lương đã khoá.',
-      confirmLabel: 'Xoá bộ tham số',
+      title: `Ẩn bộ tham số hiệu lực từ ${monthLabel(version.effectiveFrom)}?`,
+      message: 'Các tháng đang theo bộ này sẽ quay về bộ liền trước. Chỉ ẩn được bộ chưa dùng cho kỳ lương đã khoá.',
+      confirmLabel: 'Ẩn bộ tham số',
       danger: true,
     });
     if (!ok) return;
     const error = await deleteParamVersion(version.id);
     if (error) {
-      toast('Xoá thất bại: ' + error, 'error');
+      toast('Ẩn thất bại: ' + error, 'error');
       return;
     }
-    toast('Đã xoá bộ tham số.', 'success');
+    toast('Đã ẩn bộ tham số.', 'success');
     onSaved();
   };
 
@@ -697,7 +698,7 @@ function VersionCard({
           </span>
         )}
         {canManage && !isNew && canDelete && !locked && (
-          <button type="button" aria-label="Xoá bộ" title="Xoá bộ"
+          <button type="button" aria-label="Ẩn bộ" title="Ẩn bộ"
             onClick={(event) => { stop(event); void remove(); }}
             className="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/40">
             <Trash2 className="h-4 w-4" />

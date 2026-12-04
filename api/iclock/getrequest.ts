@@ -41,6 +41,17 @@ async function claimResend(serial: string): Promise<string | null> {
   return typeof data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null;
 }
 
+/** Sê-ri khai trong biến môi trường, hoặc máy đang bật đã khai trong HRM (cần service role key). */
+async function isAllowed(serial: string): Promise<boolean> {
+  if (allowedSerials.has(serial)) return true;
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return false;
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    .rpc('touch_attendance_device_by_serial', { device_serial: serial });
+  return !error && (data as { ok?: boolean } | null)?.ok === true;
+}
+
 async function reportAlive(serial: string) {
   const supabaseUrl = env('SUPABASE_URL', 'VITE_SUPABASE_URL');
   const anonKey = env('SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY');
@@ -69,7 +80,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   const serial = new URL(request.url || '/', 'http://device.local').searchParams.get('SN')?.trim() || '';
   response.setHeader('Content-Type', 'text/plain; charset=utf-8');
 
-  if (!serial || !allowedSerials.has(serial)) {
+  if (!serial || !(await isAllowed(serial))) {
     console.warn(`[iclock] getrequest từ sê-ri lạ: ${serial || '(trống)'}`);
     return response.status(403).send('ERROR: thiet bi chua dang ky');
   }

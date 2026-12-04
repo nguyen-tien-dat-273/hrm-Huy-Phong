@@ -1,12 +1,14 @@
+import { MoneyInput, numberOf, stringOf } from '@/components/payroll/MoneyInput';
 import { useEffect, useMemo, useState } from 'react';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowRight, CheckCircle2, Clock3, FileText, FolderKanban, Plus, Search, Trash2, UserPlus, UserRoundCheck, UsersRound, XCircle,
+  AlertTriangle, CheckCircle2, Clock3, FileText, FolderKanban, Plus, Trash2, UserPlus, UsersRound, XCircle,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
+import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -19,6 +21,8 @@ import { describeDbError } from '@/lib/dbError';
 import { hasPermission, isFullAdmin } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import { FilterChips } from '@/components/ui/FilterChips';
+import { FormActions } from '@/components/ui/FormActions';
+import { TableToolbar, ToolbarEnd, ToolbarSearch } from '@/components/ui/TableToolbar';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
 
 // Tuyển dụng nhân sự ngoài công ty (quyết định nhóm 20/10/2026, lệch SRS F01.03):
@@ -56,7 +60,7 @@ interface RecruitmentRequest {
 /** Nhân sự đã tuyển của một đề xuất, đã được thêm vào dự án. */
 interface Hire { id: string; requisition_id: string; project_id: string; user_id: string; role_code: string; added_at: string }
 
-interface DirectoryItem { id: string; name: string; }
+interface DirectoryItem { id: string; name: string; hire_date?: string | null; employment_status?: string | null; }
 interface OrgItem { id: string; name: string; }
 
 const requestStatus: Record<RequestStatus, { label: string; color: string }> = {
@@ -153,6 +157,7 @@ export function AdminRecruitment() {
   const [requestFilter, setRequestFilter] = useState<'ALL' | 'SUBMITTED' | 'PENDING_BOARD' | 'RETURNED' | 'APPROVED' | 'OPEN' | 'CLOSED' | 'REJECTED'>('ALL');
   const [hiring, setHiring] = useState<RecruitmentRequest | null>(null);
   const [hireForm, setHireForm] = useState(blankHire);
+  const [hireIds, setHireIds] = useState<string[]>([]);
 
   const load = async () => {
     setLoading(true);
@@ -160,7 +165,7 @@ export function AdminRecruitment() {
       supabase.from('recruitment_requisitions').select('*').order('created_at', { ascending: false }),
       supabase.from('recruitment_requisition_hires').select('id,requisition_id,project_id,user_id,role_code,added_at').order('added_at'),
       supabase.from('projects').select('id,name').order('name'),
-      supabase.from('profiles_directory').select('id,name').eq('is_active', true).order('name'),
+      supabase.from('profiles_directory').select('id,name,hire_date,employment_status').eq('is_active', true).order('name'),
       supabase.from('organization_units').select('id,name').eq('is_active', true).order('name'),
       supabase.from('job_positions').select('id,title').eq('is_active', true).order('title'),
     ]);
@@ -203,8 +208,6 @@ export function AdminRecruitment() {
   ] as const).map(([key, label]) => ({ key, label, count: requests.filter((item) => requestFilterMatch(item, key)).length }));
   const visibleRequests = filteredRequests.filter((item) => requestFilterMatch(item, requestFilter));
   const pg = usePagination(visibleRequests, PAGE_SIZE_LIST, [query, requestFilter]);
-  const openHeadcount = requests.filter((item) => item.status === 'OPEN')
-    .reduce((sum, item) => sum + Math.max(0, item.headcount - (hiresByRequest.get(item.id) || []).length), 0);
 
   const createRequest = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -340,42 +343,62 @@ export function AdminRecruitment() {
     setResubmitting(null); await load();
   };
 
-  const setRequestStatus = async (item: RecruitmentRequest, status: RequestStatus) => {
+  const setRequestStatus = async (item: RecruitmentRequest, status: 'OPEN' | 'CLOSED') => {
+    const filled = (hiresByRequest.get(item.id) || []).length;
+    const accepted = await confirm(status === 'OPEN'
+      ? { title: `Mở tuyển ${item.code}?`, message: `${item.title} · ${item.headcount} người`, confirmLabel: 'Mở tuyển' }
+      : { title: `Hoàn tất ${item.code}?`, message: `Đã tuyển ${filled}/${item.headcount} người. Đợt tuyển sẽ đóng.`, confirmLabel: 'Hoàn tất', danger: filled < item.headcount });
+    if (!accepted) return;
     const { error } = await supabase.from('recruitment_requisitions').update({ status }).eq('id', item.id);
     if (error) toast('Không cập nhật được trạng thái: ' + describeDbError(error), 'error');
-    else { toast(status === 'OPEN' ? 'Đã chuyển sang triển khai tuyển dụng.' : 'Đã hoàn tất đợt tuyển dụng.', 'success'); await load(); }
+    else { toast(status === 'OPEN' ? 'Đã mở tuyển.' : 'Đã hoàn tất đợt tuyển dụng.', 'success'); await load(); }
   };
 
   const removeRequest = async (item: RecruitmentRequest) => {
     const count = (hiresByRequest.get(item.id) || []).length;
     const canDelete = count === 0 && ['DRAFT', 'REJECTED', 'CANCELLED'].includes(item.status);
     const accepted = await confirm({
-      title: canDelete ? `Xóa đề xuất ${item.code}?` : `Hủy đề xuất ${item.code}?`,
-      message: canDelete ? 'Đề xuất chưa có nhân sự được tuyển và sẽ bị xóa.' : 'Đề xuất đã phát sinh quy trình nên chỉ được hủy để bảo toàn lịch sử.',
-      confirmLabel: canDelete ? 'Xóa đề xuất' : 'Hủy đề xuất', danger: true,
+      title: canDelete ? `Ẩn đề xuất ${item.code}?` : `Hủy đề xuất ${item.code}?`,
+      message: canDelete ? 'Đề xuất chưa có nhân sự được tuyển và sẽ được ẩn.' : 'Đề xuất đã phát sinh quy trình nên chỉ được hủy để bảo toàn lịch sử.',
+      confirmLabel: canDelete ? 'Ẩn đề xuất' : 'Hủy đề xuất', danger: true,
     });
     if (!accepted) return;
     const result = canDelete
       ? await supabase.from('recruitment_requisitions').delete().eq('id', item.id)
       : await supabase.from('recruitment_requisitions').update({ status: 'CANCELLED' }).eq('id', item.id);
     if (result.error) toast('Không xử lý được đề xuất: ' + describeDbError(result.error), 'error');
-    else { toast(canDelete ? 'Đã xóa đề xuất.' : 'Đã hủy đề xuất và giữ lịch sử.', 'success'); await load(); }
+    else { toast(canDelete ? 'Đã ẩn đề xuất.' : 'Đã hủy đề xuất và giữ lịch sử.', 'success'); await load(); }
   };
 
-  const openHire = (item: RecruitmentRequest) => { setHiring(item); setHireForm(blankHire); };
+  const openHire = (item: RecruitmentRequest) => { setHiring(item); setHireForm(blankHire); setHireIds([]); };
 
   const saveHire = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!hiring || !hireForm.project_id || !hireForm.user_id) { toast('Chọn dự án và nhân sự.', 'warning'); return; }
+    if (!hiring || !hireForm.project_id || !hireIds.length) { toast('Chọn dự án và nhân sự.', 'warning'); return; }
+    const had = (hiresByRequest.get(hiring.id) || []).length;
+    const remaining = hiring.headcount - had;
+    if (hireIds.length > remaining) { toast(`Đề xuất chỉ còn thiếu ${remaining} người.`, 'warning'); return; }
+    if (hireIds.length === remaining && !(await confirm({
+      title: 'Hoàn tất đợt tuyển?',
+      message: `Thêm ${hireIds.map((id) => names.get(id) || 'người này').join(', ')} là đủ ${hiring.headcount} người, đề xuất sẽ đóng.`,
+      confirmLabel: 'Thêm và hoàn tất',
+    }))) return;
     setSaving(true);
-    const { error } = await supabase.rpc('add_hire_to_project', {
-      target_requisition: hiring.id, target_project: hireForm.project_id, target_user: hireForm.user_id, target_role: hireForm.role_code,
-    });
+    let added = 0;
+    let failure = '';
+    for (const userId of hireIds) {
+      const { error } = await supabase.rpc('add_hire_to_project', {
+        target_requisition: hiring.id, target_project: hireForm.project_id, target_user: userId, target_role: hireForm.role_code,
+      });
+      if (error) { failure = `${names.get(userId) || 'nhân sự'}: ${describeDbError(error)}`; break; }
+      added += 1;
+    }
     setSaving(false);
-    if (error) { toast('Không thêm được nhân sự: ' + describeDbError(error), 'error'); return; }
-    const filled = (hiresByRequest.get(hiring.id) || []).length + 1;
-    toast(filled >= hiring.headcount ? 'Đã thêm nhân sự. Đề xuất đủ số lượng và chuyển Hoàn tất.' : `Đã thêm nhân sự vào dự án (${filled}/${hiring.headcount}).`, 'success');
-    if (filled >= hiring.headcount) setHiring(null); else setHireForm({ ...blankHire, project_id: hireForm.project_id, role_code: hireForm.role_code });
+    const filled = had + added;
+    if (failure) toast('Không thêm được ' + failure, 'error');
+    if (added) toast(filled >= hiring.headcount ? 'Đã thêm nhân sự. Đề xuất đủ số lượng và chuyển Hoàn tất.' : `Đã thêm ${added} người vào dự án (${filled}/${hiring.headcount}).`, 'success');
+    setHireIds(hireIds.slice(added));
+    if (filled >= hiring.headcount) setHiring(null);
     await load();
   };
 
@@ -391,49 +414,22 @@ export function AdminRecruitment() {
     else { toast('Đã gỡ khỏi đề xuất.', 'success'); await load(); }
   };
 
-
-  const statCards: Array<{ key: string; label: string; value: number; color: string; active: boolean; onClick: () => void }> = [
-    { key: 'submitted', label: 'Chờ HR kiểm tra', value: requests.filter((item) => item.status === 'SUBMITTED').length, color: 'text-amber-600',
-      active: requestFilter === 'SUBMITTED', onClick: () => setRequestFilter('SUBMITTED') },
-    { key: 'board', label: 'Chờ BGĐ phê duyệt', value: requests.filter((item) => item.status === 'PENDING_BOARD').length, color: 'text-orange-600',
-      active: requestFilter === 'PENDING_BOARD', onClick: () => setRequestFilter('PENDING_BOARD') },
-    { key: 'open', label: 'Đang tuyển', value: requests.filter((item) => item.status === 'OPEN').length, color: 'text-emerald-600',
-      active: requestFilter === 'OPEN', onClick: () => setRequestFilter('OPEN') },
-    { key: 'headcount', label: 'Còn cần tuyển (người)', value: openHeadcount, color: 'text-indigo-600',
-      active: false, onClick: () => setRequestFilter('OPEN') },
-  ];
+  /** Người vừa tuyển: đang hội nhập / thử việc, hoặc vào làm từ ngày lập đề xuất. */
+  const newHires = !hiring ? [] : people.filter((person) =>
+    (['onboarding', 'probation'].includes(person.employment_status || '') || (person.hire_date || '') >= hiring.created_at.slice(0, 10))
+    && !(hiresByRequest.get(hiring.id) || []).some((hire) => hire.user_id === person.id));
 
   return <div className="space-y-5">
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600"><UserRoundCheck className="h-4 w-4" />Quản lý tuyển dụng</div>
-        <h2 className="font-display text-xl font-bold text-slate-900">Tuyển dụng nhân sự</h2>
-      </div>
-      <Button theme="admin" onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" />Lập đề xuất tuyển dụng</Button>
-    </div>
-
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {statCards.map((card) => (
-        <button key={card.key} type="button" onClick={card.onClick} aria-pressed={card.active}
-          className={`rounded-md border bg-white p-4 text-left shadow-sm transition hover:border-indigo-300 ${card.active ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200'}`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{card.label}</p>
-          <p className={`mt-2 text-2xl font-bold ${card.color}`}>{card.value}</p>
-        </button>
-      ))}
-    </div>
-
-    <Card><CardContent className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-slate-700">Đề xuất tuyển dụng ({requests.length})</p>
-        <div className="relative w-full sm:w-72"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm mã, vị trí..." className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" /></div>
-      </div>
-      <FilterChips value={requestFilter} onChange={setRequestFilter} items={requestFilters.map((filter) => ({ key: filter.key, label: filter.label, count: filter.count, alert: ((filter.key === 'SUBMITTED' && canReview) || (filter.key === 'PENDING_BOARD' && isBoard)) && filter.count > 0 }))} />
-    </CardContent></Card>
+    <TableToolbar framed>
+      <ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm mã, vị trí…" label="Tìm đề xuất" />
+      <FilterChips label="Lọc theo trạng thái" value={requestFilter} onChange={setRequestFilter} items={requestFilters.map((filter) => ({ key: filter.key, label: filter.label, count: filter.count, alert: ((filter.key === 'SUBMITTED' && canReview) || (filter.key === 'PENDING_BOARD' && isBoard)) && filter.count > 0 }))} />
+      <ToolbarEnd><Button onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" />Lập đề xuất</Button></ToolbarEnd>
+    </TableToolbar>
 
     {loading ? <Card><CardContent><p className="py-12 text-center text-sm text-slate-600">Đang tải đề xuất tuyển dụng...</p></CardContent></Card>
       : loadError ? <Card><CardContent><div className="flex gap-3 rounded-lg bg-amber-50 p-4 text-sm text-amber-800"><AlertTriangle className="h-5 w-5 shrink-0" /><div><p className="font-bold">Chưa thể đọc dữ liệu tuyển dụng</p><p className="mt-1">{loadError}</p></div></div></CardContent></Card>
       : visibleRequests.length === 0 ? <Card><EmptyState icon={<UsersRound className="h-8 w-8" />} title={requests.length === 0 ? 'Chưa có đề xuất tuyển dụng' : 'Không có đề xuất phù hợp bộ lọc'} action={requests.length === 0 ? <Button theme="admin" onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" />Lập đề xuất</Button> : undefined} /></Card>
-      : <div className="grid gap-4 xl:grid-cols-2">{pg.rows.map((item) => {
+      : <div className="stagger-in grid gap-4 xl:grid-cols-2">{pg.rows.map((item) => {
         const deadline = item.status === 'SUBMITTED' ? deadlineText(item.review_due_at) : null;
         const itemHires = hiresByRequest.get(item.id) || [];
         const filled = itemHires.length;
@@ -452,7 +448,7 @@ export function AdminRecruitment() {
           <p className="line-clamp-2 break-words text-sm text-slate-600">{item.reason}</p>
           {showHires && <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><FolderKanban className="h-3.5 w-3.5" />Nhân sự giải quyết đề xuất</p>
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><FolderKanban className="h-3.5 w-3.5" />Nhân sự đã tuyển</p>
               <span className="text-xs font-semibold text-emerald-700">{filled}/{item.headcount}</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-md bg-emerald-100"><div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, Math.round(filled / Math.max(1, item.headcount) * 100))}%` }} /></div>
@@ -471,36 +467,35 @@ export function AdminRecruitment() {
             {deadline ? <span className={`flex min-w-0 items-center gap-1.5 break-words text-xs font-semibold ${deadline.overdue ? 'text-red-600' : 'text-amber-600'}`}><Clock3 className="h-4 w-4 shrink-0" />{deadline.text} để HR kiểm tra & trình BGĐ</span> : <span className="min-w-0 break-words text-xs text-slate-600">Đề xuất bởi {names.get(item.requested_by) || 'người dùng'}</span>}
             <div className="ml-auto flex flex-wrap justify-end gap-2">
               {item.attachment_path && <Button variant="outline" onClick={() => void openRequisitionFile(item)}><FileText className="h-4 w-4" />Tệp đề xuất</Button>}
-              {canReview && item.status === 'SUBMITTED' && <Button theme="admin" onClick={() => openReview(item, 'hr')}>Kiểm tra & trình BGĐ</Button>}
-              {isBoard && item.status === 'PENDING_BOARD' && <Button theme="admin" onClick={() => openReview(item, 'board')}><CheckCircle2 className="h-4 w-4" />BGĐ phê duyệt</Button>}
+              {canReview && item.status === 'SUBMITTED' && <Button theme="admin" onClick={() => openReview(item, 'hr')}>Kiểm tra</Button>}
+              {isBoard && item.status === 'PENDING_BOARD' && <Button theme="admin" onClick={() => openReview(item, 'board')}><CheckCircle2 className="h-4 w-4" />Phê duyệt</Button>}
               {item.status === 'RETURNED' && item.requested_by === profile?.id && <Button theme="admin" onClick={() => openResubmit(item)}>Sửa & gửi lại</Button>}
-              {canReview && item.status === 'APPROVED' && <Button theme="admin" onClick={() => setRequestStatus(item, 'OPEN')}><ArrowRight className="h-4 w-4" />Triển khai tuyển dụng</Button>}
-              {isBoard && item.status === 'OPEN' && filled < item.headcount && <Button theme="admin" onClick={() => openHire(item)}><UserPlus className="h-4 w-4" />Thêm nhân sự giải quyết đề xuất</Button>}
-              {canReview && item.status === 'OPEN' && <Button variant="secondary" onClick={() => setRequestStatus(item, 'CLOSED')}><CheckCircle2 className="h-4 w-4" />Hoàn tất</Button>}
-              {canReview && !['CLOSED', 'CANCELLED'].includes(item.status) && <Button variant="danger" onClick={() => void removeRequest(item)} aria-label={`Xóa hoặc hủy ${item.code}`}><Trash2 className="h-4 w-4" /></Button>}
+              {canReview && item.status === 'APPROVED' && <Button theme="admin" onClick={() => void setRequestStatus(item, 'OPEN')}>Mở tuyển</Button>}
+              {isBoard && item.status === 'OPEN' && filled < item.headcount && <Button theme="admin" onClick={() => openHire(item)}><UserPlus className="h-4 w-4" />Thêm người</Button>}
+              {canReview && item.status === 'OPEN' && <Button variant="outline" onClick={() => void setRequestStatus(item, 'CLOSED')}><CheckCircle2 className="h-4 w-4" />Hoàn tất</Button>}
+              {canReview && !['CLOSED', 'CANCELLED'].includes(item.status) && <Button variant="danger" onClick={() => void removeRequest(item)} aria-label={`Ẩn hoặc hủy ${item.code}`}><Trash2 className="h-4 w-4" /></Button>}
             </div>
           </div>
         </CardContent></Card>;
       })}</div>}
       <Pagination page={pg.page} total={pg.total} size={pg.size} noun="đề xuất" setPage={pg.setPage} />
 
-    <Modal open={requestOpen} onClose={() => setRequestOpen(false)} title="Lập đề xuất tuyển dụng" size="lg"><form onSubmit={createRequest} className="space-y-4"><Input label="Vị trí cần tuyển" minLength={TITLE_MIN} placeholder="VD: Nhân viên thiết kế" value={requestForm.title} onChange={(e) => setRequestForm({ ...requestForm, title: e.target.value })} required /><div className="grid gap-3 sm:grid-cols-2"><Select label="Đơn vị" value={requestForm.unit_id} onChange={(e) => setRequestForm({ ...requestForm, unit_id: e.target.value })}><option value="">Chọn đơn vị</option>{units.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Select label="Vị trí trong cơ cấu" value={requestForm.position_id} onChange={(e) => setRequestForm({ ...requestForm, position_id: e.target.value })}><option value="">Chọn vị trí</option>{positions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></div><div className="grid gap-3 sm:grid-cols-3"><Input label="Số lượng" type="number" min="1" value={requestForm.headcount} onChange={(e) => setRequestForm({ ...requestForm, headcount: e.target.value })} required /><Select label="Người phụ trách tuyển" value={requestForm.hiring_manager_id || profile?.id || ''} onChange={(e) => setRequestForm({ ...requestForm, hiring_manager_id: e.target.value })}>{people.map((person) => <option key={person.id} value={person.id}>{person.name}{person.id === profile?.id ? ' (tôi)' : ''}</option>)}</Select><Select label="Hình thức" value={requestForm.employment_type} onChange={(e) => setRequestForm({ ...requestForm, employment_type: e.target.value })}><option value="FULL_TIME">Toàn thời gian</option><option value="PART_TIME">Bán thời gian</option><option value="CONTRACT">Hợp đồng</option><option value="INTERN">Thực tập</option></Select><Input label="Ngày mong muốn" type="date" value={requestForm.desired_start_date} onChange={(e) => setRequestForm({ ...requestForm, desired_start_date: e.target.value })} /></div><div className="grid gap-3 sm:grid-cols-2"><Input label="Lương tối thiểu" type="number" min="0" value={requestForm.salary_min} onChange={(e) => setRequestForm({ ...requestForm, salary_min: e.target.value })} /><Input label="Lương tối đa" type="number" min="0" value={requestForm.salary_max} onChange={(e) => setRequestForm({ ...requestForm, salary_max: e.target.value })} /></div><Textarea label="Lý do và yêu cầu tuyển" minLength={REASON_MIN} placeholder="VD: Bổ sung 1 nhân viên thiết kế cho dự án mới, yêu cầu 1 năm kinh nghiệm Figma (tối thiểu 5 ký tự)" value={requestForm.reason} onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })} required /><label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Tệp đề xuất theo mẫu Huy Phong<span className="ml-1 text-red-500">*</span></span><input type="file" accept=".pdf,.doc,.docx" required onChange={(e) => { const file = e.target.files?.[0] || null; const err = checkRequisitionFile(file); if (file && err) { toast(err, 'warning'); e.target.value = ''; setRequestFile(null); } else setRequestFile(file); }} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700" /><span className="mt-1 block text-xs text-slate-600">.pdf, .doc, .docx · tối đa 20 MB</span></label><div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setRequestOpen(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang gửi...' : 'Gửi đề xuất'}</Button></div></form></Modal>
+    <Modal open={requestOpen} onClose={() => setRequestOpen(false)} title="Lập đề xuất tuyển dụng" size="lg"><form onSubmit={createRequest} className="space-y-4"><Input label="Vị trí cần tuyển" minLength={TITLE_MIN} placeholder="VD: Nhân viên thiết kế" value={requestForm.title} onChange={(e) => setRequestForm({ ...requestForm, title: e.target.value })} required /><div className="grid gap-3 sm:grid-cols-2"><Select label="Đơn vị" value={requestForm.unit_id} onChange={(e) => setRequestForm({ ...requestForm, unit_id: e.target.value })}><option value="">Chọn đơn vị</option>{units.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Select label="Vị trí trong cơ cấu" value={requestForm.position_id} onChange={(e) => setRequestForm({ ...requestForm, position_id: e.target.value })}><option value="">Chọn vị trí</option>{positions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></div><div className="grid gap-3 sm:grid-cols-3"><Input label="Số lượng" type="number" min="1" value={requestForm.headcount} onChange={(e) => setRequestForm({ ...requestForm, headcount: e.target.value })} required /><Select label="Người phụ trách tuyển" value={requestForm.hiring_manager_id || profile?.id || ''} onChange={(e) => setRequestForm({ ...requestForm, hiring_manager_id: e.target.value })}>{people.map((person) => <option key={person.id} value={person.id}>{person.name}{person.id === profile?.id ? ' (tôi)' : ''}</option>)}</Select><Select label="Hình thức" value={requestForm.employment_type} onChange={(e) => setRequestForm({ ...requestForm, employment_type: e.target.value })}><option value="FULL_TIME">Toàn thời gian</option><option value="PART_TIME">Bán thời gian</option><option value="CONTRACT">Hợp đồng</option><option value="INTERN">Thực tập</option></Select><Input label="Ngày mong muốn" type="date" value={requestForm.desired_start_date} onChange={(e) => setRequestForm({ ...requestForm, desired_start_date: e.target.value })} /></div><div className="grid gap-3 sm:grid-cols-2"><MoneyInput money label="Lương tối thiểu" min={0} value={numberOf(requestForm.salary_min)} onChange={(v) => setRequestForm((current) => ({ ...current, salary_min: stringOf(v) }))} /><MoneyInput money label="Lương tối đa" min={0} value={numberOf(requestForm.salary_max)} onChange={(v) => setRequestForm((current) => ({ ...current, salary_max: stringOf(v) }))} /></div><Textarea label="Lý do và yêu cầu tuyển" minLength={REASON_MIN} placeholder="VD: Bổ sung 1 nhân viên thiết kế cho dự án mới, yêu cầu 1 năm kinh nghiệm Figma (tối thiểu 5 ký tự)" value={requestForm.reason} onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })} required /><label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Tệp đề xuất theo mẫu Huy Phong<span className="ml-1 text-red-500">*</span></span><input type="file" accept=".pdf,.doc,.docx" required onChange={(e) => { const file = e.target.files?.[0] || null; const err = checkRequisitionFile(file); if (file && err) { toast(err, 'warning'); e.target.value = ''; setRequestFile(null); } else setRequestFile(file); }} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700" /><span className="mt-1 block text-xs text-slate-600">.pdf, .doc, .docx · tối đa 20 MB</span></label><FormActions><Button type="button" variant="outline" onClick={() => setRequestOpen(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang gửi...' : 'Gửi đề xuất'}</Button></FormActions></form></Modal>
 
-    <Modal open={!!reviewing} onClose={() => setReviewing(null)} title={reviewMode === 'hr' ? 'HR kiểm tra đề xuất' : 'Ban Giám đốc phê duyệt'}><div className="space-y-4">
-      <p className="rounded bg-indigo-50 p-3 text-xs leading-relaxed text-indigo-700">{reviewMode === 'hr' ? 'Bước 1/2 · HR kiểm tra nội dung và tệp đề xuất, rồi trình Ban Giám đốc hoặc trả về để người lập điều chỉnh.' : 'Bước 2/2 · Chỉ triển khai tuyển dụng sau khi Ban Giám đốc phê duyệt.'}</p>
+    <Modal open={!!reviewing} onClose={() => setReviewing(null)} title={reviewMode === 'hr' ? 'Kiểm tra đề xuất' : 'Phê duyệt đề xuất'}><div className="space-y-4">
       <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-bold text-indigo-600">{reviewing?.code}</p><p className="mt-1 break-words font-bold text-slate-900">{reviewing?.title}</p><p className="mt-1 break-words text-sm text-slate-600">{reviewing?.headcount} người · {reviewing?.reason}</p>
         {reviewing?.attachment_path ? <button type="button" onClick={() => reviewing && void openRequisitionFile(reviewing)} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 underline"><FileText className="h-4 w-4" />{reviewing.attachment_name || 'Tệp đề xuất'}</button> : <p className="mt-2 text-xs text-amber-700">Đề xuất cũ chưa có tệp đính kèm.</p>}
         {reviewMode === 'board' && reviewing?.hr_note && <p className="mt-2 text-xs text-slate-600"><strong>HR ghi chú:</strong> {reviewing.hr_note}</p>}
       </div>
-      <Textarea label={reviewMode === 'hr' ? 'Ghi chú của HR (bắt buộc khi trả về)' : 'Ý kiến của Ban Giám đốc (bắt buộc khi không phê duyệt / trả về)'} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
-      <div className="flex flex-wrap justify-end gap-2">{reviewMode === 'hr' ? <>
-        <Button variant="outline" onClick={() => void reviewRequest('RETURN')} disabled={saving}>Trả về điều chỉnh</Button>
-        <Button theme="admin" onClick={() => void reviewRequest('FORWARD')} disabled={saving}><ArrowRight className="h-4 w-4" />Trình Ban Giám đốc</Button>
+      <Textarea label={reviewMode === 'hr' ? 'Ghi chú của HR' : 'Ý kiến phê duyệt'} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
+      <FormActions>{reviewMode === 'hr' ? <>
+        <Button variant="outline" onClick={() => void reviewRequest('RETURN')} disabled={saving}>Trả về</Button>
+        <Button onClick={() => void reviewRequest('FORWARD')} disabled={saving}>Trình BGĐ</Button>
       </> : <>
-        <Button variant="outline" onClick={() => void reviewRequest('RETURNED')} disabled={saving}>Trả về điều chỉnh</Button>
-        <Button variant="danger" onClick={() => void reviewRequest('REJECTED')} disabled={saving}><XCircle className="h-4 w-4" />Không phê duyệt</Button>
-        <Button theme="admin" onClick={() => void reviewRequest('APPROVED')} disabled={saving}><CheckCircle2 className="h-4 w-4" />Phê duyệt</Button>
-      </>}</div>
+        <Button variant="danger" className="sm:mr-auto" onClick={() => void reviewRequest('REJECTED')} disabled={saving}>Từ chối</Button>
+        <Button variant="outline" onClick={() => void reviewRequest('RETURNED')} disabled={saving}>Trả về</Button>
+        <Button onClick={() => void reviewRequest('APPROVED')} disabled={saving}>Phê duyệt</Button>
+      </>}</FormActions>
     </div></Modal>
 
     <Modal open={!!resubmitting} onClose={() => setResubmitting(null)} title="Sửa & gửi lại đề xuất" size="lg"><form onSubmit={saveResubmit} className="space-y-4">
@@ -508,13 +503,13 @@ export function AdminRecruitment() {
       <Input label="Vị trí cần tuyển" minLength={TITLE_MIN} value={resubmitForm.title} onChange={(e) => setResubmitForm({ ...resubmitForm, title: e.target.value })} required />
       <div className="grid gap-3 sm:grid-cols-3">
         <Input label="Số lượng" type="number" min="1" value={resubmitForm.headcount} onChange={(e) => setResubmitForm({ ...resubmitForm, headcount: e.target.value })} required />
-        <Input label="Lương tối thiểu" type="number" min="0" value={resubmitForm.salary_min} onChange={(e) => setResubmitForm({ ...resubmitForm, salary_min: e.target.value })} />
-        <Input label="Lương tối đa" type="number" min="0" value={resubmitForm.salary_max} onChange={(e) => setResubmitForm({ ...resubmitForm, salary_max: e.target.value })} />
+        <MoneyInput money label="Lương tối thiểu" min={0} value={numberOf(resubmitForm.salary_min)} onChange={(v) => setResubmitForm((current) => ({ ...current, salary_min: stringOf(v) }))} />
+        <MoneyInput money label="Lương tối đa" min={0} value={numberOf(resubmitForm.salary_max)} onChange={(v) => setResubmitForm((current) => ({ ...current, salary_max: stringOf(v) }))} />
       </div>
       <Input label="Ngày mong muốn" type="date" value={resubmitForm.desired_start_date} onChange={(e) => setResubmitForm({ ...resubmitForm, desired_start_date: e.target.value })} />
       <Textarea label="Lý do và yêu cầu tuyển" minLength={REASON_MIN} placeholder="Tối thiểu 5 ký tự" value={resubmitForm.reason} onChange={(e) => setResubmitForm({ ...resubmitForm, reason: e.target.value })} required />
       <label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Tệp đề xuất mới {resubmitting?.attachment_path ? '(bỏ trống để giữ tệp cũ)' : <span className="text-red-500">*</span>}</span><input type="file" accept=".pdf,.doc,.docx" onChange={(e) => setResubmitFile(e.target.files?.[0] || null)} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700" /></label>
-      <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setResubmitting(null)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang gửi...' : 'Gửi lại'}</Button></div>
+      <FormActions><Button type="button" variant="outline" onClick={() => setResubmitting(null)}>Hủy</Button><Button type="submit" theme="admin" disabled={saving}>{saving ? 'Đang gửi...' : 'Gửi lại'}</Button></FormActions>
     </form></Modal>
 
 
@@ -522,26 +517,24 @@ export function AdminRecruitment() {
 
 
 
-    <Modal open={!!changingOwner} onClose={() => setChangingOwner(null)} title="Đổi người phụ trách tuyển dụng"><div className="space-y-4">
+    <Modal open={!!changingOwner} onClose={() => setChangingOwner(null)} title="Đổi người phụ trách"><div className="space-y-4">
       <p className="text-sm text-slate-600">{changingOwner?.code} · {changingOwner?.title}</p>
       <Select label="Người phụ trách" value={ownerDraft} onChange={(e) => setOwnerDraft(e.target.value)}>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select>
-      <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setChangingOwner(null)}>Hủy</Button><Button theme="admin" disabled={saving || !ownerDraft || ownerDraft === changingOwner?.hiring_manager_id} onClick={() => void saveOwner()}>Lưu</Button></div>
+      <FormActions><Button variant="outline" onClick={() => setChangingOwner(null)}>Hủy</Button><Button theme="admin" disabled={saving || !ownerDraft || ownerDraft === changingOwner?.hiring_manager_id} onClick={() => void saveOwner()}>Lưu</Button></FormActions>
     </div></Modal>
 
-    <Modal open={!!hiring} onClose={() => setHiring(null)} title="Thêm nhân sự giải quyết đề xuất"><form onSubmit={saveHire} className="space-y-4">
+    <Modal open={!!hiring} onClose={() => setHiring(null)} title="Thêm người đã tuyển"><form onSubmit={saveHire} className="space-y-4">
       <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="text-xs font-bold text-indigo-600">{hiring?.code}</p><p className="font-semibold text-slate-900">{hiring?.title}</p><p className="mt-1 text-xs text-slate-600">Đã tuyển {(hiring && (hiresByRequest.get(hiring.id) || []).length) || 0}/{hiring?.headcount} người</p></div>
       <Select label="Dự án" value={hireForm.project_id} onChange={(e) => setHireForm({ ...hireForm, project_id: e.target.value })} required>
         <option value="">Chọn dự án</option>
         {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </Select>
-      <Select label="Nhân sự" value={hireForm.user_id} onChange={(e) => setHireForm({ ...hireForm, user_id: e.target.value })} required>
-        <option value="">Chọn nhân sự</option>
-        {people.filter((person) => !(hiring && (hiresByRequest.get(hiring.id) || []).some((hire) => hire.user_id === person.id))).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </Select>
+      <MultiDropdown label="Nhân viên mới" required placeholder={newHires.length ? 'Chọn nhân viên mới' : 'Chưa có nhân viên mới'} values={hireIds} onChange={setHireIds} options={newHires.map((person) => ({ value: person.id, label: person.name }))} />
+      {isBoard && <Link to="/admin/users" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><Plus className="h-4 w-4" />Tạo hồ sơ mới</Link>}
       <Select label="Vai trò trong dự án" value={hireForm.role_code} onChange={(e) => setHireForm({ ...hireForm, role_code: e.target.value })}>
         {HIRE_ROLES.map((role) => <option key={role.code} value={role.code}>{role.label}</option>)}
       </Select>
-      <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setHiring(null)}>Đóng</Button><Button type="submit" theme="admin" disabled={saving || !hireForm.project_id || !hireForm.user_id}><UserPlus className="h-4 w-4" />{saving ? 'Đang thêm...' : 'Thêm nhân sự giải quyết'}</Button></div>
+      <FormActions><Button type="button" variant="outline" onClick={() => setHiring(null)}>Đóng</Button><Button type="submit" theme="admin" disabled={saving || !hireForm.project_id || !hireIds.length}><UserPlus className="h-4 w-4" />{saving ? 'Đang thêm…' : 'Thêm'}</Button></FormActions>
     </form></Modal>
   </div>;
 }

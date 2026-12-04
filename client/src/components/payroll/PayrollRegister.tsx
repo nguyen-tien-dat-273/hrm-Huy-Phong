@@ -11,10 +11,11 @@
 // • Mọi chuyển trạng thái đi qua RPC ở database; màn này chỉ gọi và hiển thị.
 // ============================================================================
 
+import { MoneyInput, isMoneyItem } from '@/components/payroll/MoneyInput';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import {
+import { CalendarDays,
   BookOpenCheck, Printer, Calculator, Check, CheckCircle2, CircleAlert, CircleCheck, Columns3, FileSpreadsheet, History,
   Lock, Pencil, Plus, Save, Search, Settings, SlidersHorizontal, TriangleAlert, Unlock, X, StickyNote,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import { Timeline } from '@/components/payroll/PayrollApprovals';
 import { PersonAdjustmentModal } from '@/components/payroll/PersonAdjustmentModal';
 import { RowAdjustmentConfirmModal, type RowChangedItem } from '@/components/payroll/RowAdjustmentConfirmModal';
 import { PersonSchemeForm } from '@/components/payroll/PersonSchemeForm';
+import { EditScopeBanner } from '@/components/payroll/EditScopeBanner';
 import { CellFormulaModal } from '@/components/payroll/CellFormulaModal';
 import { PayrollFilterModal, type ItemColumn } from '@/components/payroll/PayrollFilterModal';
 import { PayrollOperationsModal } from '@/components/payroll/PayrollOperationsModal';
@@ -65,6 +67,7 @@ import { DEFAULT_COMPANY } from '@/lib/requestForm';
 import type { ExportOptions } from '@/lib/tableExport';
 import type { EmployeeBankAccount, PayComponentKind, PayrollRunStatus, Profile } from '@/types';
 import { Pagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface PayrollRegisterProps {
   data: PayrollWorkspace;
@@ -102,6 +105,11 @@ const parseQuantity = (raw: string) => {
   const text = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.');
   return Number(text) || 0;
 };
+
+const quantityText = (value: number) => (Number.isFinite(value) ? String(value).replace('.', ',') : '');
+/** Cột khai định dạng ngày công / % / hệ số thì không phải tiền. */
+const isMoneyColumn = (column: { code: string; name: string; kind?: string; format?: string | null }) =>
+  (column.format ?? 'money') === 'money' && isMoneyItem(column.code, column.name, column.kind);
 
 /** Phiếu đã ghi → cùng dạng với phiếu tính trực tiếp, để một bảng vẽ được cả hai. */
 function rowsFromPayslips(data: PayrollWorkspace, monthStartStr: string, monthEndStr: string): PayrollRow[] {
@@ -329,7 +337,7 @@ export function PayrollRegister({
     });
   }, [closed, data, monthStart, monthStartStr, monthEndStr, params]);
 
-  /** Đầu mục "thay đổi theo tháng" của từng người — chỉ những ô này gõ được. Số KPI do hệ thống tự điền khi khoá sổ KPI. */
+  /** Đầu mục "thay đổi theo tháng" của từng người — chỉ những ô này gõ được. Số KPI do hệ thống tự điền khi duyệt phiếu. */
   const kpiCodes = useMemo(
     () => new Set([...data.kpiCodes, ...data.timesheetCodes].map((code) => code.toUpperCase())),
     [data.kpiCodes, data.timesheetCodes],
@@ -675,7 +683,7 @@ export function PayrollRegister({
 
   const checklist = [
     { ok: !!readiness?.timesheetLocked, blocking: true, label: 'Kỳ công tháng đã khoá', hint: 'Khoá ở Bảng công trước.' },
-    { ok: (readiness?.openKpiReviews ?? 0) === 0, blocking: true, label: 'Kỳ KPI tháng đã khoá sổ', hint: 'Khoá sổ ở Phiếu KPI tháng — kết quả KPI tự điền vào lương.' },
+    { ok: (readiness?.openKpiReviews ?? 0) === 0, blocking: true, label: 'Kỳ KPI tháng đã khoá sổ', hint: 'Khoá sổ ở Phiếu KPI tháng.' },
     { ok: missingInputCount === 0, blocking: true, label: 'Đã nhập đủ số liệu theo tháng', hint: `Còn ${missingInputCount} ô số liệu tháng chưa nhập.` },
     {
       ok: closed || (runStatus === 'CALCULATED' && staleCount === 0),
@@ -1295,7 +1303,7 @@ export function PayrollRegister({
             )}
             <div className="ml-auto flex items-center gap-1.5">
               {onMonthChange && (
-                <MonthNav value={monthStart} onChange={onMonthChange} compact square />
+                <MonthNav value={monthStart} onChange={onMonthChange} compact />
               )}
               {activeSheet && canManage && (
                 <Button
@@ -1358,6 +1366,11 @@ export function PayrollRegister({
             </p>
           ) : (
             <div className={full ? 'relative flex min-h-0 flex-1 flex-col' : 'relative'}>
+              {editingRowUserId && (
+                <div className="p-2 no-print">
+                  <EditScopeBanner scope="month" month={monthLabel} />
+                </div>
+              )}
               <ScrollArrows edge={edge} onScroll={scrollColumns} stickyWidth={stickyWidth * zoom} />
             <div ref={scrollRef} onScroll={updateEdge} className={scrollAreaClass(full)}>
               <table style={{ zoom }} className="w-full whitespace-nowrap text-xs tabular-nums text-slate-900 dark:text-slate-100 border-collapse">
@@ -1496,7 +1509,7 @@ export function PayrollRegister({
                                 <p className="truncate text-xs font-black text-slate-900 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400" title={row.profile.name}>{row.profile.name}</p>
                                 {isEditingRow && (
                                   <span className="shrink-0 rounded bg-amber-200 dark:bg-amber-900/80 px-1 py-0.2 text-[11px] font-black text-amber-800 dark:text-amber-200 uppercase">
-                                    Sửa
+                                    Sửa tháng
                                   </span>
                                 )}
                               </div>
@@ -1563,17 +1576,12 @@ export function PayrollRegister({
                                 }`}
                               >
                                 <div className="relative py-0.5">
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={draftVal}
-                                    onChange={(event) => {
-                                      const val = event.target.value.replace(/[^\d.,]/g, '');
-                                      setRowDraftValues((prev) => ({
-                                        ...prev,
-                                        [column.code]: val,
-                                      }));
-                                    }}
+                                  <MoneyInput
+                                    bare
+                                    min={0}
+                                    money={isMoneyColumn(column)}
+                                    value={draftVal === '' ? Number.NaN : parseQuantity(draftVal)}
+                                    onChange={(v) => setRowDraftValues((prev) => ({ ...prev, [column.code]: quantityText(v) }))}
                                     onFocus={(event) => event.currentTarget.select()}
                                     onKeyDown={(event) => {
                                       if (event.key === 'Enter') {
@@ -1625,24 +1633,24 @@ export function PayrollRegister({
                                 monthly
                                   ? `group/fill relative py-0.5 transition-colors ${inDragRange
                                     ? 'bg-indigo-100 dark:bg-indigo-500/25'
-                                    : `${fillDrag ? '' : 'hover:bg-indigo-50/70 dark:hover:bg-slate-800'}`}`
+                                    : `bg-amber-100/70 dark:bg-amber-950/40 ${fillDrag ? '' : 'hover:bg-amber-100 dark:hover:bg-amber-950/60'}`}`
                                   : 'py-0.5'}`}
                             >
                               {monthly ? (
                                 <>
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
+                                  <CalendarDays className="pointer-events-none absolute left-0.5 top-0.5 h-2.5 w-2.5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                                  <MoneyInput
+                                    bare
+                                    min={0}
+                                    money={isMoneyColumn(column)}
                                     data-col={column.code}
-                                    value={inputValueOf(userId, column.code)}
-                                    onChange={(event) => setEdits((current) => ({
-                                      ...current,
-                                      [`${userId}|${column.code}`]: event.target.value.replace(/[^\d.,]/g, ''),
-                                    }))}
+                                    value={inputValueOf(userId, column.code) === '' ? Number.NaN : parseQuantity(inputValueOf(userId, column.code))}
+                                    onChange={(v) => setEdits((current) => ({ ...current, [`${userId}|${column.code}`]: quantityText(v) }))}
                                     onFocus={(event) => event.currentTarget.select()}
                                     onKeyDown={(event) => moveInColumn(event)}
                                     placeholder="Chưa nhập"
                                     aria-label={`${column.name} của ${row.profile.name}`}
+                                    title={`Số liệu chỉ tháng ${monthLabel}`}
                                     className={`${cellClass} !border-transparent transition-colors hover:!border-slate-300 focus:!border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:hover:border-slate-600 ${empty
                                       ? 'placeholder:text-xs placeholder:font-semibold placeholder:text-amber-700 dark:placeholder:text-amber-400'
                                       : ''}`}
@@ -1674,7 +1682,7 @@ export function PayrollRegister({
                                     }
                                   }}
                                   className="group/cell relative flex flex-col items-center justify-center min-h-[26px] min-w-[76px] max-w-[110px] px-1 py-0.5 rounded-md transition-colors select-none cursor-pointer hover:bg-indigo-50/80 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-indigo-200"
-                                  title={closed ? `Bấm để xem công thức "${column.name}" (chỉ xem)` : `Bấm để xem giá trị & chỉnh sửa công thức "${column.name}"`}
+                                  title={closed ? `Bấm để xem công thức "${column.name}" (chỉ xem)` : `Sửa "${column.name}"`}
                                 >
                                   <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
                                     {amount == null ? <span className="text-slate-600 dark:text-slate-400 font-normal">—</span> : formatSheetNumber(amount, column.format ?? 'money')}
@@ -1785,7 +1793,7 @@ export function PayrollRegister({
                                   }
                                 }}
                                 className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-600 dark:text-slate-400 transition-colors hover:bg-rose-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400"
-                                title={closed ? 'Xem điều chỉnh lương (chỉ xem)' : 'Mở chỉnh sửa tất cả đầu lương hàng này'}
+                                title={closed ? 'Xem điều chỉnh lương (chỉ xem)' : `Sửa số tiền — chỉ tháng ${monthLabel}`}
                                 aria-label={`Chỉnh sửa lương của ${row.profile.name}`}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1849,7 +1857,7 @@ export function PayrollRegister({
       )}
 
       {!closed && dirtyCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-[46] border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
+        <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-[46] border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 lg:pl-64">
             <p className="flex items-center gap-1.5 text-sm text-slate-600">
               <Save className="h-4 w-4" /> {dirtyCount} ô số liệu tháng chưa lưu
@@ -1999,19 +2007,19 @@ export function PayrollRegister({
             onChange={(event) => setWithdrawReason(event.target.value)}
             error={withdrawReason && withdrawReason.trim().length < 3 ? 'Ít nhất 3 ký tự.' : undefined}
           />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setWithdrawOpen(false)}>Huỷ</Button>
             <Button type="submit" variant="danger" disabled={withdrawReason.trim().length < 3}>Rút lại</Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
       <Modal open={noteDraft != null} onClose={() => setNoteDraft(null)} title="Ghi chú cuối bảng" size="lg" square>
         <Textarea rows={8} aria-label="Ghi chú cuối bảng" value={noteDraft ?? ''} onChange={(event) => setNoteDraft(event.target.value)} />
-        <div className="mt-4 flex justify-end gap-2">
+        <FormActions>
           <Button variant="outline" square onClick={() => setNoteDraft(null)}>Huỷ</Button>
           <Button square disabled={savingNote} onClick={() => void saveNote()}>Lưu</Button>
-        </div>
+        </FormActions>
       </Modal>
 
       {run && (
@@ -2164,6 +2172,8 @@ export function PayrollRegister({
         canManage={!closed && canManage}
         readOnly={closed}
         onChanged={onChanged}
+        canAdjust={!closed && canAdjust}
+        actorId={profile?.id ?? null}
       />
 
       <PayrollFilterModal

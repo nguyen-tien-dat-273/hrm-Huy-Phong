@@ -27,6 +27,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDate, getTodayString } from '@/lib/utils';
 import type { DailyAssignment, Task } from '@/types';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 const STATUS_STYLE: Record<string, { label: string; className: string }> = {
   pending: { label: 'Cần làm', className: 'bg-slate-100 text-slate-700' },
@@ -330,12 +331,12 @@ export function StaffAssignments() {
             placeholder="VD: Đã giao đủ 12 đơn, còn 1 đơn khách hẹn mai."
             className="w-full rounded-md border border-slate-300 p-3 text-sm outline-none focus:border-indigo-500"
           />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setSubmitTarget(null)} disabled={sending}>Hủy</Button>
             <Button onClick={() => void handleSubmit()} disabled={sending}>
               {sending ? 'Đang gửi…' : 'Gửi cho quản lý'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
     </div>

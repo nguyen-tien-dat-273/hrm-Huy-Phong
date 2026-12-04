@@ -59,7 +59,7 @@ export function AttendanceFileImport({ deviceId, profiles, mappings, onImported 
 
       const profileByCode = new Map(profiles.filter((p) => p.employee_code).map((p) => [normalize(p.employee_code), p.id]));
       mappings.filter((m) => m.device_id === deviceId).forEach((m) => profileByCode.set(normalize(m.device_user_id), m.profile_id));
-      const earliest = new Map<string, { user_id: string; date: string; check_in_time: string }>();
+      const days = new Map<string, { user_id: string; date: string; check_in_time: string; check_out_time: string | null }>();
       let skipped = 0;
 
       rows.forEach((row) => {
@@ -72,15 +72,20 @@ export function AttendanceFileImport({ deviceId, profiles, mappings, onImported 
         if (!userId || !timestamp) { skipped += 1; return; }
         const date = localDateKey(timestamp);
         const key = `${userId}|${date}`;
-        const current = earliest.get(key);
-        if (!current || timestamp.toISOString() < current.check_in_time) earliest.set(key, { user_id: userId, date, check_in_time: timestamp.toISOString() });
+        const at = timestamp.toISOString();
+        const current = days.get(key);
+        if (!current) { days.set(key, { user_id: userId, date, check_in_time: at, check_out_time: null }); return; }
+        // Giờ vào là lần sớm nhất, giờ ra là lần muộn nhất trong ngày.
+        const last = current.check_out_time ?? current.check_in_time;
+        if (at < current.check_in_time) { current.check_in_time = at; current.check_out_time = last; }
+        else if (at > last) current.check_out_time = at;
       });
 
-      const items = [...earliest.values()];
+      const items = [...days.values()];
       if (!items.length) throw new Error('Không đọc được mã nhân viên và thời gian. Hãy dùng cột “Mã nhân viên” và “Thời gian”, hoặc “Ngày” + “Giờ”.');
       const ok = await confirm({
         title: `Nhập ${items.length} ngày công?`,
-        message: `${file.name}: đọc ${rows.length} dòng, nhận ${items.length} người-ngày${skipped ? `, bỏ qua ${skipped} dòng thiếu mã/giờ hoặc chưa ánh xạ` : ''}. Dữ liệu chỉ ghi giờ vào và phải checkout trước khi quản lý duyệt.`,
+        message: `${file.name}: đọc ${rows.length} dòng, nhận ${items.length} người-ngày${skipped ? `, bỏ qua ${skipped} dòng thiếu mã/giờ hoặc chưa ánh xạ` : ''}.`,
         confirmLabel: 'Nhập file',
       });
       if (!ok) return;
@@ -88,7 +93,7 @@ export function AttendanceFileImport({ deviceId, profiles, mappings, onImported 
       const { data, error } = await supabase.rpc('import_attendance_file', {
         target_device: deviceId,
         source_file_name: file.name,
-        source_rows: items.map((item) => ({ user_id: item.user_id, work_date: item.date, check_in_time: item.check_in_time })),
+        source_rows: items.map(({ date, ...item }) => ({ ...item, work_date: date })),
         received_count: rows.length,
         skipped_count: skipped,
       });
@@ -114,7 +119,6 @@ export function AttendanceFileImport({ deviceId, profiles, mappings, onImported 
         });
         const inserts = items.filter((item) => !existingByKey.has(`${item.user_id}|${item.date}`)).map((item) => ({
           ...item,
-          check_out_time: null,
           status: 'completed',
           approved_by_lead: false,
           check_in_method: 'DEVICE',
@@ -139,7 +143,7 @@ export function AttendanceFileImport({ deviceId, profiles, mappings, onImported 
         toast(`Đã thêm ${inserts.length} ngày công, cập nhật ${updated} giờ vào. Hãy chạy migration mới để bật nhật ký lô nhập.`, 'warning');
       } else {
         const result = (data || {}) as { inserted?: number; updated?: number; skipped?: number };
-        toast(`Đã thêm ${result.inserted || 0} ngày công, cập nhật ${result.updated || 0} giờ vào${result.skipped ? `, bỏ qua ${result.skipped} dòng` : ''}.`, 'success');
+        toast(`Đã thêm ${result.inserted || 0} ngày công, cập nhật ${result.updated || 0} ngày${result.skipped ? `, bỏ qua ${result.skipped} dòng` : ''}.`, 'success');
       }
       await onImported();
     } catch (error) {

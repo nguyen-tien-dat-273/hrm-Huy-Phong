@@ -18,6 +18,7 @@ import {
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { MonthNav } from '@/components/ui/MonthNav';
+import { BAR_BUTTON, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { PayslipSkeleton } from '@/components/payroll/PayrollSkeletons';
 import { PayslipBreakdown, type BreakdownLine } from '@/components/payroll/PayslipBreakdown';
 import type { DocumentLine } from '@/components/payroll/PayslipDocument';
@@ -90,21 +91,21 @@ export function StaffPayroll() {
 
   return (
     <div className="space-y-5 payroll-module" data-module="payroll">
-      <div className="flex flex-wrap items-start justify-center gap-3">
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <MonthNav value={monthStart} onChange={setMonthStart} theme="staff" bare />
+      <TableToolbar framed>
+        <ToolbarEnd>
+          <MonthNav value={monthStart} onChange={setMonthStart} compact />
           {payslip && (
             <>
-              <Button variant="outline" onClick={() => window.print()} aria-label="In hoặc lưu PDF phiếu lương">
-                <Printer className="h-4 w-4" /> In / PDF
+              <Button variant="outline" size="xs" square theme="staff" className={BAR_BUTTON} onClick={() => window.print()} aria-label="In hoặc lưu PDF phiếu lương">
+                <Printer className="h-3.5 w-3.5" /> In / PDF
               </Button>
-              <Button variant="ghost" onClick={hide} aria-label="Ẩn phiếu lương">
-                <EyeOff className="h-4 w-4" /> Ẩn
+              <Button variant="outline" size="xs" square theme="staff" className={BAR_BUTTON} onClick={hide} aria-label="Ẩn phiếu lương">
+                <EyeOff className="h-3.5 w-3.5" /> Ẩn
               </Button>
             </>
           )}
-        </div>
-      </div>
+        </ToolbarEnd>
+      </TableToolbar>
 
       {loading ? (
         <PayslipSkeleton />

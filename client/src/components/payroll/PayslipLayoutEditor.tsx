@@ -229,7 +229,7 @@ export function PayslipLayoutEditor({ data, unit, monthStart, canManage, onChang
       </Modal>
 
       {dirty && !readOnly && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
+        <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 lg:pl-64">
             <p className="flex items-center gap-1.5 text-sm text-slate-600"><Save className="h-4 w-4" /> Mẫu phiếu chưa lưu</p>
             <div className="flex gap-2">

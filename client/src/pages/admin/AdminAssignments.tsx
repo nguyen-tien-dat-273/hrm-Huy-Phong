@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input, Select, Textarea } from '@/components/ui/Input';
+import { MultiDropdown } from '@/components/ui/Dropdown';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { TableSkeleton } from '@/components/ui/Skeleton';
@@ -27,6 +28,7 @@ import {
 } from '@/lib/assignments';
 import type { DailyAssignment, Profile, TaskPriority } from '@/types';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface AssignmentHistoryRow {
   id: number;
@@ -202,7 +204,7 @@ export function AdminAssignments() {
     const before = row.old_values;
     const after = row.new_values;
     if (row.event_type === 'CREATED') return 'Tạo giao việc';
-    if (row.event_type === 'DELETED') return 'Xóa giao việc';
+    if (row.event_type === 'DELETED') return 'Ẩn giao việc';
     const changes: string[] = [];
     if (before?.status !== after?.status) changes.push(`Trạng thái: ${String(before?.status ?? '—')} → ${String(after?.status ?? '—')}`);
     if (before?.title !== after?.title) changes.push(`Nội dung: ${String(before?.title ?? '—')} → ${String(after?.title ?? '—')}`);
@@ -502,16 +504,16 @@ export function AdminAssignments() {
 
   const handleDelete = async (a: DailyAssignment) => {
     const ok = await confirm({
-      title: 'Xóa phân công này?',
-      message: `"${a.title}" ngày ${formatDate(a.work_date)} của ${a.profile?.name ?? 'nhân viên'} sẽ bị xóa khỏi danh sách công việc.`,
-      confirmLabel: 'Xóa',
+      title: 'Ẩn phân công này?',
+      message: `"${a.title}" ngày ${formatDate(a.work_date)} của ${a.profile?.name ?? 'nhân viên'} sẽ được ẩn khỏi danh sách công việc.`,
+      confirmLabel: 'Ẩn',
       danger: true,
     });
     if (!ok) return;
 
     const { error } = await supabase.from('daily_assignments').delete().eq('id', a.id);
-    if (error) { toast('Xóa thất bại: ' + describeDbError(error), 'error'); return; }
-    toast('Đã xóa phân công.');
+    if (error) { toast('Ẩn thất bại: ' + describeDbError(error), 'error'); return; }
+    toast('Đã ẩn phân công.');
     setDetail(null);
     loadData(true);
   };
@@ -717,38 +719,13 @@ export function AdminAssignments() {
       <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Giao việc" size="lg">
         <div className="space-y-5">
           {/* Thành viên */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-sm font-medium text-slate-700">Thành viên</label>
-              <button
-                className="text-xs font-medium text-blue-600 hover:text-blue-700"
-                onClick={() =>
-                  setSelMembers(selMembers.size === staff.length ? new Set() : new Set(staff.map((s) => s.id)))
-                }
-              >
-                {selMembers.size === staff.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
-              </button>
-            </div>
-            <div className="border border-slate-200 rounded-lg max-h-44 overflow-y-auto divide-y divide-slate-50">
-              {staff.map((s) => (
-                <label key={s.id} className="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
-                    checked={selMembers.has(s.id)}
-                    onChange={(e) => {
-                      const next = new Set(selMembers);
-                      if (e.target.checked) next.add(s.id); else next.delete(s.id);
-                      setSelMembers(next);
-                    }}
-                  />
-                  <Avatar name={s.name} url={s.avatar_url} size="sm" />
-                  <span className="text-sm text-slate-700">{s.name}</span>
-                  <span className="text-xs text-slate-600 ml-auto">{s.department || ''}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+          <MultiDropdown
+            label="Thành viên"
+            placeholder="Chọn thành viên"
+            values={[...selMembers]}
+            onChange={(ids) => setSelMembers(new Set(ids))}
+            options={staff.map((s) => ({ value: s.id, label: s.name, detail: s.department ?? undefined }))}
+          />
 
           {/* Phạm vi thời gian */}
           <div>
@@ -852,12 +829,12 @@ export function AdminAssignments() {
                   `${new Set(targets.map((t) => t.title)).size > 1 ? `, ${new Set(targets.map((t) => t.title)).size} việc khác nhau` : ''})`
                 : 'Chọn thành viên và ngày để giao việc'}
             </p>
-            <div className="flex gap-3">
+            <FormActions>
               <Button variant="outline" onClick={() => setAssignOpen(false)} disabled={busy}>Hủy</Button>
               <Button onClick={handleAssign} disabled={busy}>
                 {busy ? 'Đang giao…' : 'Giao việc'}
               </Button>
-            </div>
+            </FormActions>
           </div>
         </div>
       </Modal>
@@ -880,12 +857,12 @@ export function AdminAssignments() {
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
           />
-          <div className="flex gap-3 pt-1">
-            <Button variant="outline" onClick={() => setRejectTarget(null)} className="flex-1" disabled={busy}>Hủy</Button>
-            <Button variant="danger" onClick={handleReject} className="flex-1" disabled={busy}>
+          <FormActions>
+            <Button variant="outline" onClick={() => setRejectTarget(null)} disabled={busy}>Hủy</Button>
+            <Button variant="danger" onClick={handleReject} disabled={busy}>
               {busy ? 'Đang gửi…' : 'Trả lại'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 
@@ -984,7 +961,7 @@ export function AdminAssignments() {
                       className="!text-red-600 hover:!bg-red-50"
                       onClick={() => handleDelete(detail)}
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> Xóa
+                      <Trash2 className="w-3.5 h-3.5" /> Ẩn
                     </Button>
                   </div>
                   {detail.status === 'submitted' && (
@@ -1017,14 +994,14 @@ export function AdminAssignments() {
                   </Select>
                   <Input label="Ngày làm" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
                 </div>
-                <div className="flex gap-3 pt-2">
-                  <Button variant="outline" onClick={() => setEditing(false)} className="flex-1" disabled={busy}>
+                <FormActions>
+                  <Button variant="outline" onClick={() => setEditing(false)} disabled={busy}>
                     Quay lại
                   </Button>
-                  <Button onClick={handleSaveEdit} className="flex-1" disabled={busy}>
+                  <Button onClick={handleSaveEdit} disabled={busy}>
                     {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
                   </Button>
-                </div>
+                </FormActions>
               </>
             )}
           </div>

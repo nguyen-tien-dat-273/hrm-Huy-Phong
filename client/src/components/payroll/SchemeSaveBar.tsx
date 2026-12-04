@@ -15,7 +15,7 @@ interface SchemeSaveBarProps {
 
 export function SchemeSaveBar({ issueCount, message, saving, saveLabel, onSave, onCancel }: SchemeSaveBarProps) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden dark:border-slate-700 dark:bg-slate-900/95">
+    <div className="fixed bottom-[var(--mobile-nav-h,0px)] left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md print:hidden dark:border-slate-700 dark:bg-slate-900/95">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 lg:pl-64">
         <p className={`flex items-center gap-1.5 text-sm ${issueCount > 0 ? 'text-red-600' : 'text-slate-600 dark:text-slate-300'}`}>
           {issueCount > 0

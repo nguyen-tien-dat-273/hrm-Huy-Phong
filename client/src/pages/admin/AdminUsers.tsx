@@ -1,6 +1,9 @@
+import { FilterChips } from '@/components/ui/FilterChips';
+import { Dropdown } from '@/components/ui/Dropdown';
+import { ToolbarSearch } from '@/components/ui/TableToolbar';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileSpreadsheet, Search, Trash2, Edit3, KeyRound, Copy, Check, ShieldAlert, ShieldCheck, AtSign, Phone, Building2, Wallet, CheckCircle2, Plus } from 'lucide-react';
+import { FileSpreadsheet, Trash2, Edit3, KeyRound, Copy, Check, ShieldAlert, ShieldCheck, AtSign, Phone, Building2, Wallet, CheckCircle2, Plus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
@@ -27,6 +30,7 @@ import {
 } from '@/lib/permissions';
 import type { EmploymentStatus, Profile, SystemRole } from '@/types';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
+import { FormActions } from '@/components/ui/FormActions';
 
 const employmentStatusOptions: Record<EmploymentStatus, string> = {
   onboarding: 'Đang tiếp nhận',
@@ -467,66 +471,39 @@ export function AdminUsers() {
 
   const handleDelete = async (user: Profile) => {
     if (currentUser && user.id === currentUser.id) {
-      toast('Không thể xóa tài khoản đang đăng nhập.', 'warning');
+      toast('Không thể ẩn tài khoản đang đăng nhập.', 'warning');
       return;
     }
     const ok = await confirm({
-      title: `Xóa người dùng "${user.name}"?`,
+      title: `Ẩn người dùng "${user.name}"?`,
       message: (
         <>
-          Tài khoản <strong className="text-slate-700">{displayIdentifier(user.email)}</strong> sẽ mất
-          quyền truy cập ngay lập tức. Không thể hoàn tác.
+          Tài khoản <strong className="text-slate-900">{displayIdentifier(user.email)}</strong> sẽ bị khóa đăng nhập.
         </>
       ),
-      confirmLabel: 'Xóa người dùng',
+      confirmLabel: 'Ẩn người dùng',
       danger: true,
     });
     if (!ok) return;
-    const { error, partial } = await deleteUser(user.id);
+    const { error } = await deleteUser(user.id);
     if (error) {
-      toast('Xóa thất bại: ' + error, 'error');
-    } else if (partial) {
-      // Chỉ xóa được hồ sơ — người này hết đăng nhập được, nhưng email vẫn bị giữ.
-      toast(
-        `Đã xóa hồ sơ của ${user.name}, người này không đăng nhập được nữa. Tài khoản gốc chưa xóa hẳn (thiếu service_role key), nên "${displayIdentifier(user.email)}" chưa dùng lại được cho tài khoản mới.`,
-        'warning',
-      );
+      toast('Ẩn thất bại: ' + error, 'error');
     } else {
-      toast('Đã xóa người dùng', 'success');
+      toast('Đã ẩn người dùng', 'success');
     }
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-sm font-semibold text-slate-900">{users.length} nhân sự</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {fullAdmin && <Button theme="admin" onClick={openCreateProfile}><Plus className="h-4 w-4" />Thêm hồ sơ nhân sự</Button>}
-          {fullAdmin && (
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <FileSpreadsheet className="w-4 h-4" />
-              Import Excel
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_15rem_auto] sm:items-center">
-          <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã nhân viên, email hoặc số điện thoại" className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
-          </div>
-          <Select aria-label="Lọc theo phòng ban" value={department} onChange={(event) => setDepartment(event.target.value)}>
-            <option value="Tất cả">Tất cả phòng ban</option>
-            {departments.map((item) => <option key={item} value={item}>{item}</option>)}
-          </Select>
-          <button type="button" onClick={() => setAssignmentFilter((current) => current === 'all' ? 'unassigned' : 'all')} aria-pressed={assignmentFilter === 'unassigned'} className={`whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-semibold border transition-colors ${assignmentFilter === 'unassigned' ? 'border-amber-500 bg-amber-500 text-white shadow-sm' : 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300'}`}>
-            Chưa phân công ({unassignedCount})
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ToolbarSearch value={search} onChange={setSearch} placeholder="Tìm tên, mã NV, email, SĐT" label="Tìm nhân sự" width="sm:w-72" />
+        <Dropdown className="w-full sm:w-56" compact aria-label="Lọc theo phòng ban" value={department} onChange={setDepartment}
+          options={[{ value: 'Tất cả', label: 'Tất cả phòng ban' }, ...departments.map((item) => ({ value: item, label: item }))]} />
+        <FilterChips label="Lọc phân công" value={assignmentFilter} onChange={setAssignmentFilter} items={[{ key: 'all', label: 'Tất cả', count: users.length }, { key: 'unassigned', label: 'Chưa phân công', count: unassignedCount }] as const} />
+        {fullAdmin && <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}><FileSpreadsheet className="w-4 h-4" />Import Excel</Button>
+          <Button theme="admin" onClick={openCreateProfile}><Plus className="h-4 w-4" />Thêm nhân sự</Button>
+        </div>}
       </div>
 
       <Card>
@@ -575,6 +552,7 @@ export function AdminUsers() {
         positionName={positionName(viewingUser?.position_id)}
         managerName={managerName(viewingUser?.manager_id)}
         statusLabel={viewingUser ? employmentStatusOptions[viewingUser.employment_status || 'active'] || viewingUser.employment_status || '' : ''}
+        roleName={viewingUser ? [...accessRoles, ...fallbackAccessRoles].find((role) => role.code === (viewingUser.access_role_code || viewingUser.role))?.name ?? viewingUser.role : ''}
         actorId={currentUser?.id}
         canManage={!!viewingUser && canAdminister(viewingUser)}
         statusAction={viewingUser && (viewingUser.employment_status === 'probation' || viewingUser.employment_status === 'onboarding') && canAdminister(viewingUser) && (
@@ -584,8 +562,8 @@ export function AdminUsers() {
           <>
             {isFullAdmin(currentUser) && <Button variant="outline" onClick={() => openPayslip(viewingUser)}><Wallet className="w-4 h-4" />Phiếu lương</Button>}
             {canAdminister(viewingUser) && <Button variant="outline" onClick={() => { setResetTarget(viewingUser); setViewingUser(null); }}><KeyRound className="w-4 h-4" />Cấp lại mật khẩu</Button>}
-            {canAdminister(viewingUser) && <Button onClick={() => { const user = viewingUser; setViewingUser(null); openEdit(user); }}><Edit3 className="w-4 h-4" />Chỉnh sửa hồ sơ</Button>}
-            {canAdminister(viewingUser) && <Button variant="danger" onClick={() => { const user = viewingUser; setViewingUser(null); void handleDelete(user); }}><Trash2 className="w-4 h-4" />Xóa tài khoản</Button>}
+            {canAdminister(viewingUser) && <Button onClick={() => { const user = viewingUser; setViewingUser(null); openEdit(user); }}><Edit3 className="w-4 h-4" />Sửa hồ sơ</Button>}
+            {canAdminister(viewingUser) && <Button variant="danger" onClick={() => { const user = viewingUser; setViewingUser(null); void handleDelete(user); }}><Trash2 className="w-4 h-4" />Ẩn tài khoản</Button>}
           </>
         )}
       />
@@ -836,12 +814,12 @@ export function AdminUsers() {
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Hủy</Button>
-            <Button type="submit" disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={submitting} theme="admin">
               {submitting ? 'Đang lưu...' : editingUser ? 'Lưu thay đổi' : 'Tạo mới'}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
@@ -861,12 +839,12 @@ export function AdminUsers() {
               </p>
             </div>
           </div>
-          <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setResetTarget(null)} className="flex-1">Hủy</Button>
-            <Button type="button" onClick={handleResetPassword} disabled={submitting} theme="admin" className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>Hủy</Button>
+            <Button type="button" onClick={handleResetPassword} disabled={submitting} theme="admin">
               {submitting ? 'Đang xử lý...' : 'Cấp mật khẩu tạm'}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 
@@ -901,8 +879,8 @@ export function AdminUsers() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button type="button" variant="outline" onClick={copyCredential} className="flex-1">
+          <FormActions>
+            <Button type="button" variant="outline" onClick={copyCredential}>
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? 'Đã copy' : 'Copy thông tin'}
             </Button>
@@ -916,15 +894,14 @@ export function AdminUsers() {
                   setIssued(null);
                   navigate(`/admin/organization?tab=assignments&user=${encodeURIComponent(userId)}`);
                 }}
-                className="flex-1"
               >
                 <Building2 className="w-4 h-4" />Phân công
               </Button>
             )}
-            <Button type="button" onClick={() => setIssued(null)} theme="admin" className="flex-1">
+            <Button type="button" onClick={() => setIssued(null)} theme="admin">
               Đã bàn giao xong
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Modal>
 

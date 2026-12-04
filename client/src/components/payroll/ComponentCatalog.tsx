@@ -35,6 +35,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import type {
   PayComponent, PayComponentCategoryCode, PayComponentKind, PayReportTag,
 } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 /** Ba loại dòng chọn được; EMPLOYER_COST chỉ còn trên dữ liệu cũ. */
 const KINDS: Array<Exclude<PayComponentKind, 'EMPLOYER_COST'>> = ['EARNING', 'DEDUCTION', 'INFO'];
@@ -459,10 +460,10 @@ export function ComponentCatalog({ data, canManage, onChanged }: ComponentCatalo
             <Textarea className="" label="Mô tả" rows={2} value={draft.note}
               onChange={(event) => updateDraft({ note: event.target.value })} placeholder="VD: Hỗ trợ đi lại cho nhân viên thị trường." />
 
-            <div className="flex justify-end gap-2 pt-1">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setDraft(null)} disabled={saving}>Huỷ</Button>
               <Button type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu đầu mục'}</Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Modal>

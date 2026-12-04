@@ -15,6 +15,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { MonthNav } from '@/components/ui/MonthNav';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
 import { Banner } from '@/components/payroll/PayrollRegister';
 import { KpiSetBoard } from '@/components/kpi/KpiSetBoard';
 import { KpiPeriodBoard } from '@/components/kpi/KpiPeriodBoard';
@@ -85,17 +86,13 @@ export function AdminKpi({ section }: { section: KpiSection }) {
     );
   }
 
-  const monthNav = meta.monthScoped && (
-    <div className="flex justify-center no-print">
-      <MonthNav value={monthStart} onChange={setMonthStart} bare />
-    </div>
-  );
+  const monthPicker = <MonthNav value={monthStart} onChange={setMonthStart} compact />;
 
   if (loading) {
     return (
       <div className="space-y-5">
-        {monthNav}
-        <div className="space-y-2 border border-slate-200 bg-white p-4">
+        {meta.monthScoped && <TableToolbar framed><ToolbarEnd>{monthPicker}</ToolbarEnd></TableToolbar>}
+        <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
           {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-9 w-full " />)}
         </div>
       </div>
@@ -118,11 +115,10 @@ export function AdminKpi({ section }: { section: KpiSection }) {
 
   return (
     <div className="space-y-5 kpi-module" data-module="kpi">
-      {monthNav}
       {section === 'sets' && <KpiSetBoard data={data} onChanged={reload} />}
-      {section === 'sheets' && <KpiPeriodBoard data={data} month={month} settings={settings} viewer={viewer} onChanged={reload} />}
-      {section === 'sales' && <KpiSalesBoard data={data} month={month} viewer={viewer} onChanged={reload} />}
-      {section === 'report' && <KpiReportBoard data={data} month={month} settings={settings} viewer={viewer} />}
+      {section === 'sheets' && <KpiPeriodBoard data={data} month={month} settings={settings} viewer={viewer} onChanged={reload} monthPicker={monthPicker} />}
+      {section === 'sales' && <KpiSalesBoard data={data} month={month} viewer={viewer} onChanged={reload} monthPicker={monthPicker} />}
+      {section === 'report' && <KpiReportBoard data={data} month={month} settings={settings} viewer={viewer} monthPicker={monthPicker} />}
       {section === 'settings' && <KpiSettingsBoard data={data} month={month} onChanged={reload} />}
     </div>
   );

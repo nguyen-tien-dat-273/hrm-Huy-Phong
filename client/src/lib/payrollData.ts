@@ -13,6 +13,7 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { fetchPayrollSheets, type PayrollSheet } from './payrollSheets';
 import { supabase } from './supabase';
+import { fetchAll } from './fetchAll';
 import { describeDbError } from './dbError';
 import type {
   Attendance,
@@ -139,31 +140,31 @@ export async function loadPayrollWorkspace(
     supabase.from('payroll_component_categories').select('*').order('sort_order'),
     supabase.from('payroll_components').select('*').order('sort_order'),
     // Nạp mọi phiên bản (cả tháng sau): cơ chế sửa được từ một tháng muộn hơn tháng đang xem.
-    supabase.from('employee_pay_items').select('*'),
+    fetchAll((from, to) => supabase.from('employee_pay_items').select('*').order('id').range(from, to)),
     // Bộ cơ chế mẫu: bảng chưa có (migration chưa chạy) thì báo lỗi thay vì đọc sai.
     supabase.from('payroll_schemes').select('id, name, created_at, updated_at').order('name'),
-    supabase.from('payroll_scheme_items').select('id, scheme_id, component_id, mode, amount, formula, sort_order'),
-    supabase.from('payroll_inputs').select('*').eq('month_start', monthStartStr),
-    supabase
+    fetchAll((from, to) => supabase.from('payroll_scheme_items').select('id, scheme_id, component_id, mode, amount, formula, sort_order').order('id').range(from, to)),
+    fetchAll((from, to) => supabase.from('payroll_inputs').select('*').eq('month_start', monthStartStr).order('id').range(from, to)),
+    fetchAll((from, to) => supabase
       .from('attendance')
       .select('id, user_id, date, check_in_time, check_out_time, status, approved_by_lead, created_at')
       .eq('status', 'completed')
       .eq('approved_by_lead', true)
       .gte('date', monthStartStr)
-      .lte('date', monthEndStr),
-    supabase
+      .lte('date', monthEndStr).order('id').range(from, to)),
+    fetchAll((from, to) => supabase
       .from('leave_requests')
       .select('*')
       .eq('status', 'approved')
       .neq('leave_type', 'unpaid')
       .lte('start_date', monthEndStr)
-      .gte('end_date', monthStartStr),
-    supabase
+      .gte('end_date', monthStartStr).order('id').range(from, to)),
+    fetchAll((from, to) => supabase
       .from('attendance_requests')
       .select('user_id, request_type, work_date, minutes, hours')
       .eq('status', 'APPROVED')
       .gte('work_date', monthStartStr)
-      .lte('work_date', monthEndStr),
+      .lte('work_date', monthEndStr).order('id').range(from, to)),
     supabase.from('payroll_runs').select('*').eq('month_start', monthStartStr).maybeSingle(),
     supabase.from('timesheet_periods').select('status').eq('month_start', monthStartStr).maybeSingle(),
     supabase.from('payroll_scheme_requests').select('*').in('status', ['DRAFT', 'SUBMITTED', 'REJECTED'])
@@ -171,9 +172,9 @@ export async function loadPayrollWorkspace(
     // Bảng có thể chưa tồn tại (migration chưa chạy) — chỉ là chưa tách được L03.
     supabase.from('company_holidays').select('holiday_date').eq('is_active', true)
       .gte('holiday_date', monthStartStr).lte('holiday_date', monthEndStr),
-    supabase.from('payroll_adjustments')
+    fetchAll((from, to) => supabase.from('payroll_adjustments')
       .select('id, user_id, kind, amount, reason, taxable, origin_month, component_code')
-      .eq('month_start', monthStartStr),
+      .eq('month_start', monthStartStr).order('id').range(from, to)),
     // Bảng có thể chưa tồn tại (migration chưa chạy) — phiếu dạng mẫu dùng cách hiện mặc định.
     supabase.from('payslip_layouts').select('unit_id, form_code, title, header, before_total, updated_at'),
     // Bảng có thể chưa tồn tại (migration chưa chạy) — Bảng lương chỉ còn kiểu xem mọi đầu mục.
@@ -196,18 +197,20 @@ export async function loadPayrollWorkspace(
 
   if (run) {
     const [slipRes, eventsRes] = await Promise.all([
-      supabase.from('payslips').select('*').eq('run_id', run.id),
+      fetchAll((from, to) => supabase!.from('payslips').select('*').eq('run_id', run.id).order('id').range(from, to)),
       supabase.from('payroll_approval_events').select('*')
         .eq('subject_type', 'RUN').eq('subject_id', run.id).order('created_at', { ascending: false }),
     ]);
     payslips = (slipRes.data || []) as Payslip[];
     runEvents = eventsRes.error ? [] : (eventsRes.data || []) as PayrollApprovalEvent[];
     if (payslips.length > 0) {
-      const linesRes = await supabase
+      const linesRes = await fetchAll((from, to) => supabase!
         .from('payslip_lines')
         .select('*')
         .in('payslip_id', payslips.map((slip) => slip.id))
-        .order('sequence');
+        .order('sequence')
+        .order('id')
+        .range(from, to));
       payslipLines = (linesRes.data || []) as PayslipLine[];
     }
   }
@@ -221,7 +224,8 @@ export async function loadPayrollWorkspace(
   const timesheetCodes = ((timesheetLinks.data || []) as Array<{ component_code: string | null }>)
     .map((link) => link.component_code?.toUpperCase())
     .filter((code): code is string => !!code);
-  const kpiCodes = ['KPI_PCT', ...((kpiLinks.data || []) as Array<{ component_code: string | null }>)
+  // Năm mã doanh số nhập ở màn Chỉ tiêu kinh doanh.
+  const kpiCodes = ['KPI_PCT', 'SO_THU_TIEN', 'GIAM_TRU_SO_THU', 'DT_CAT_LO', 'SO_THU_CAT_MA', 'GIAM_TRU_CAT_MA', ...((kpiLinks.data || []) as Array<{ component_code: string | null }>)
     .map((link) => link.component_code?.toUpperCase())
     .filter((code): code is string => !!code)];
 
@@ -535,6 +539,15 @@ export async function savePayrollAdjustment(
   return error ? describeDbError(error) : null;
 }
 
+/** Thêm cùng một khoản cho nhiều người trong một lệnh: hoặc vào hết, hoặc không dòng nào. */
+export async function insertPayrollAdjustments(
+  rows: Omit<Parameters<typeof savePayrollAdjustment>[0], 'id'>[],
+): Promise<string | null> {
+  if (!supabase) return 'Chưa kết nối Supabase.';
+  const { error } = await supabase.from('payroll_adjustments').insert(rows);
+  return error ? describeDbError(error) : null;
+}
+
 export async function deletePayrollAdjustment(id: string): Promise<string | null> {
   if (!supabase) return 'Chưa kết nối Supabase.';
   const { error } = await supabase.from('payroll_adjustments').delete().eq('id', id);
@@ -686,9 +699,9 @@ export function payslipDeductions(slip: Pick<Payslip, 'insurance_employee' | 'pe
 export async function fetchRunTotals(runIds: string[]): Promise<Map<string, RunTotals>> {
   const totals = new Map<string, RunTotals>();
   if (!supabase || runIds.length === 0) return totals;
-  const { data, error } = await supabase.from('payslips')
+  const { data, error } = await fetchAll((from, to) => supabase!.from('payslips')
     .select('run_id, gross_pay, insurance_employee, personal_income_tax, other_deductions, net_pay')
-    .in('run_id', runIds);
+    .in('run_id', runIds).order('id').range(from, to));
   if (error) return totals;
   for (const row of (data || []) as Array<Record<string, unknown>>) {
     const key = String(row.run_id);

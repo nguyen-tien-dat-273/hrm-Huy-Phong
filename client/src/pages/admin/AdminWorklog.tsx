@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +18,7 @@ import { notifyUser } from '@/lib/assignments';
 import { addDays, startOfWeek, weekDays, UNLOGGED_TOLERANCE_HOURS, attendanceHours, fetchProjectLeadIds, formatHours } from '@/lib/worklog';
 import { formatDate, toDateString } from '@/lib/utils';
 import type { Attendance, Profile } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface WorklogRow {
   user_id: string;
@@ -48,7 +50,8 @@ export function AdminWorklog() {
     const [staffResult, logResult, attResult] = await Promise.all([
       supabase.from('profiles_directory').select('*').eq('is_active', true).order('name'),
       supabase.from('task_worklogs').select('user_id, work_date, hours').gte('work_date', from).lte('work_date', to),
-      supabase.from('attendance').select('user_id, date, check_in_time, check_out_time').gte('date', from).lte('date', to),
+      fetchAll((start, end) => supabase.from('attendance').select('user_id, date, check_in_time, check_out_time').gte('date', from).lte('date', to)
+        .order('id').range(start, end)),
     ]);
 
     const error = describeDbErrorOrNull(staffResult.error) ?? describeDbErrorOrNull(logResult.error) ?? describeDbErrorOrNull(attResult.error) ?? null;
@@ -438,12 +441,12 @@ export function WorklogApprovalQueue({
               onChange={(event) => setReviewNote(event.target.value)}
               required
             />
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="outline" onClick={() => setTarget(null)} disabled={busy}>Hủy</Button>
               <Button onClick={() => void review(target, 'RETURNED')} disabled={busy || reviewNote.trim().length < 3}>
                 Trả để chỉnh sửa
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Modal>

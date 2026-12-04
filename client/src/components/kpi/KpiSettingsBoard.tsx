@@ -91,7 +91,7 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
   };
 
   const handleDeleteVersion = async (row: KpiSettings) => {
-    if (!(await confirm({ title: 'Xoá bộ tham số này?', confirmLabel: 'Xoá', danger: true }))) return;
+    if (!(await confirm({ title: 'Ẩn bộ tham số này?', confirmLabel: 'Ẩn', danger: true }))) return;
     const error = await deleteSettings(row.id);
     if (error) toast(error, 'error'); else onChanged();
   };
@@ -103,7 +103,7 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
     const { error } = await savePayrollLinks(LINK_SOURCES.map(({ source }) => ({ source, component_code: links[source] || null })));
     setSaving(false);
     if (error) { toast(error, 'error'); return; }
-    toast('Đã lưu liên kết lương — kết quả các kỳ đã khoá sổ được điền lại.');
+    toast('Đã lưu liên kết lương.');
     onChanged();
   };
 
@@ -236,7 +236,7 @@ export function KpiSettingsBoard({ data, month, onChanged }: { data: KpiWorkspac
                       Từ {row.effective_from.slice(5, 7)}/{row.effective_from.slice(0, 4)} · trần {fmtNum(row.cap_pct)}% · thưởng tối đa {fmtNum(row.bonus_max_pct)}%
                     </button>
                     {row.id !== current?.id && (
-                      <button type="button" aria-label="Xoá" className="text-slate-600 hover:text-red-600" onClick={() => void handleDeleteVersion(row)}>
+                      <button type="button" aria-label="Ẩn" className="text-slate-600 hover:text-red-600" onClick={() => void handleDeleteVersion(row)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}

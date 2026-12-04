@@ -56,7 +56,7 @@ export function ReminderRulesCard() {
         <CardTitle>Nhắc nhở tự động</CardTitle>
 
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-2 2xl:grid-cols-3">
         {groups.map((group) => (
           <div key={group}>
             <p className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">

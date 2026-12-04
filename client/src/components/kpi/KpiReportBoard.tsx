@@ -2,14 +2,16 @@
 // Báo cáo KPI — tiến độ kỳ, kết quả tháng, tổng hợp quý/năm, xét thưởng năm.
 // ============================================================================
 
+import { MoneyInput, numberOf, stringOf } from '@/components/payroll/MoneyInput';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts';
-import { BellRing, CheckCircle2, Save, Search, TriangleAlert } from 'lucide-react';
+import { BellRing, CheckCircle2, Save, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
+import { TableToolbar, ToolbarEnd, ToolbarSearch } from '@/components/ui/TableToolbar';
 import { ExportButtons } from '@/components/payroll/ExportButtons';
 import type { SheetViewer } from '@/components/kpi/KpiSheetView';
 import { useToast } from '@/contexts/ToastContext';
@@ -109,8 +111,8 @@ function renderHorizontalDeptTick(props: any) {
   );
 }
 
-export function KpiReportBoard({ data, month, settings, viewer }: {
-  data: KpiWorkspace; month: string; settings: KpiSettings | null; viewer: SheetViewer;
+export function KpiReportBoard({ data, month, settings, viewer, monthPicker }: {
+  data: KpiWorkspace; month: string; settings: KpiSettings | null; viewer: SheetViewer; monthPicker: React.ReactNode;
 }) {
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>('year');
@@ -150,30 +152,27 @@ export function KpiReportBoard({ data, month, settings, viewer }: {
     && (!keyword || fold(nameOf(sheet.user_id)).includes(keyword));
 
   const filters = (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3 no-print">
-      <div className="w-full sm:w-56">
-        <Dropdown aria-label="Phòng ban" value={unitFilter} searchable
+    <TableToolbar>
+      <ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm nhân viên…" label="Tìm nhân viên" />
+      <div className="w-full sm:w-52">
+        <Dropdown compact aria-label="Phòng ban" value={unitFilter} searchable
           options={[{ value: '', label: 'Tất cả phòng ban' }, ...data.units.filter((unit) => unit.is_active).map((unit) => ({ value: unit.id, label: unit.name }))]}
           onChange={setUnitFilter} />
       </div>
-      <div className="w-full sm:w-40">
-        <Dropdown aria-label="Khối" value={blockFilter} searchable={false}
+      <div className="w-full sm:w-36">
+        <Dropdown compact aria-label="Khối" value={blockFilter} searchable={false}
           options={[{ value: '', label: 'Mọi khối' }, ...(Object.keys(BLOCK_LABEL) as KpiBlock[]).map((block) => ({ value: block, label: BLOCK_LABEL[block] }))]}
           onChange={setBlockFilter} />
       </div>
       {tab === 'month' && (
         <div className="w-full sm:w-36">
-          <Dropdown aria-label="Xếp loại" value={gradeFilter} searchable={false}
+          <Dropdown compact aria-label="Xếp loại" value={gradeFilter} searchable={false}
             options={[{ value: '', label: 'Mọi xếp loại' }, ...grades.map((grade) => ({ value: grade.code, label: `${grade.code} · ${grade.label}` }))]}
             onChange={setGradeFilter} />
         </div>
       )}
-      <div className="relative w-full sm:w-56">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm nhân viên…" aria-label="Tìm nhân viên"
-          className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
-      </div>
-    </div>
+      <ToolbarEnd>{monthPicker}</ToolbarEnd>
+    </TableToolbar>
   );
 
   return (
@@ -182,7 +181,7 @@ export function KpiReportBoard({ data, month, settings, viewer }: {
 
       {tab === 'progress' && <Progress data={data} month={month} label={label} settings={settings} filters={filters} matches={matches} nameOf={nameOf} unitName={unitName} toast={toast} />}
       {tab === 'month' && <MonthResult data={data} label={label} month={month} grades={grades} gradeFilter={gradeFilter} filters={filters} matches={matches} nameOf={nameOf} unitName={unitName} />}
-      {(tab === 'year' || tab === 'reward') && !yearSheets && <p className="py-10 text-center text-sm text-slate-600">Đang tổng hợp năm {year}…</p>}
+      {(tab === 'year' || tab === 'reward') && !yearSheets && <Card>{filters}<p className="py-10 text-center text-sm text-slate-600">Đang tổng hợp năm {year}…</p></Card>}
       {tab === 'year' && yearSheets && (
         <YearSummary year={year} sheets={yearSheets} lockedMonths={lockedMonths} grades={grades} filters={filters} matches={matches} nameOf={nameOf} unitName={unitName} />
       )}
@@ -205,15 +204,6 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
     ((sheet.status === 'DRAFT' || sheet.status === 'REJECTED') && now > deadlineOf(month, 'SELF', settings))
     || (sheet.status === 'PENDING' && now > deadlineOf(month, 'MANAGER', settings))
     || (sheet.status === 'BOARD' && now > deadlineOf(month, 'BOARD', settings));
-  const count = (status: KpiSheetStatus) => sheets.filter((sheet) => sheet.status === status).length;
-  const tiles: Array<[string, number, string]> = [
-    ['Chưa tự chấm', count('DRAFT'), 'text-slate-700'],
-    ['Bị trả về', count('REJECTED'), 'text-red-600'],
-    ['Chờ quản lý', count('PENDING'), 'text-amber-700'],
-    ['Chờ BGĐ', count('BOARD'), 'text-violet-700'],
-    ['Đã duyệt', count('APPROVED'), 'text-emerald-700'],
-    ['Quá hạn', sheets.filter(overdue).length, 'text-red-600'],
-  ];
   const byUnit = new Map<string, Record<KpiSheetStatus, number>>();
   for (const sheet of sheets) {
     const key = sheet.unit_id ?? '';
@@ -247,15 +237,6 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
   return (
     <Card className="">
       {filters}
-      <div className="grid grid-cols-2 gap-px border-b border-grid bg-grid sm:grid-cols-3 lg:grid-cols-6">
-        {tiles.map(([text, value, tone]) => (
-          <div key={text} className="bg-white px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{text}</p>
-            <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
-          </div>
-        ))}
-      </div>
-
       {/* Biểu đồ tiến độ hoàn thành KPI theo phòng ban */}
       {unitProgressData.length > 0 && (
         <div className="border-b border-slate-100 p-4">
@@ -327,11 +308,19 @@ function Progress({ data, month, label, settings, filters, matches, nameOf, unit
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-slate-400 dark:border-slate-600 font-bold">
+              <td className="px-4 py-2.5">Tổng</td>
+              {(['DRAFT', 'REJECTED', 'PENDING', 'BOARD', 'APPROVED'] as KpiSheetStatus[]).map((status) => (
+                <td key={status} className="border-l border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center">{sheets.filter((sheet) => sheet.status === status).length || '—'}</td>
+              ))}
+            </tr>
+          </tfoot>
         </table>
       </div>
       {sheets.some(overdue) && (
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-red-600">
-          Quá hạn: {sheets.filter(overdue).map((sheet) => nameOf(sheet.user_id)).join(', ')}
+          Quá hạn ({sheets.filter(overdue).length}): {sheets.filter(overdue).map((sheet) => nameOf(sheet.user_id)).join(', ')}
         </p>
       )}
     </Card>
@@ -764,8 +753,8 @@ function Reward({ year, sheets, lockedMonths, grades, filters, matches, nameOf, 
             {grades.map((grade) => (
               <div key={grade.code} className="flex items-center gap-1 border border-grid  px-2 py-1 bg-white dark:bg-slate-800">
                 <span className={`w-7 text-xs font-bold ${GRADE_TONE[grade.code] ?? ''}`}>{grade.code}</span>
-                <input placeholder="Thưởng" aria-label={`Thưởng loại ${grade.code}`} value={frame[grade.code]?.bonus ?? ''}
-                  onChange={(event) => setFrame((current) => ({ ...current, [grade.code]: { raise: current[grade.code]?.raise ?? '', bonus: event.target.value.replace(/[^\d.,]/g, '') } }))}
+                <MoneyInput money bare min={0} placeholder="Thưởng" aria-label={`Thưởng loại ${grade.code}`} value={numberOf(frame[grade.code]?.bonus ?? '')}
+                  onChange={(v) => setFrame((current) => ({ ...current, [grade.code]: { raise: current[grade.code]?.raise ?? '', bonus: stringOf(v) } }))}
                   className="h-8 w-28 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500" />
                 <input placeholder="% tăng" aria-label={`Tăng lương loại ${grade.code}`} value={frame[grade.code]?.raise ?? ''}
                   onChange={(event) => setFrame((current) => ({ ...current, [grade.code]: { bonus: current[grade.code]?.bonus ?? '', raise: event.target.value.replace(/[^\d.,]/g, '') } }))}
@@ -811,7 +800,7 @@ function Reward({ year, sheets, lockedMonths, grades, filters, matches, nameOf, 
                       <input type="checkbox" disabled={!editable} checked={draft.discipline} aria-label="Bị kỷ luật trong năm"
                         onChange={(e) => patch(person.userId, { discipline: e.target.checked, ...(e.target.checked ? { raise: '0' } : {}) })} className="h-4 w-4 accent-red-600" />
                     </td>
-                    <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-2 min-w-[125px]">{editable ? <input value={draft.bonus} inputMode="decimal" onChange={(e) => patch(person.userId, { bonus: e.target.value.replace(/[^\d.,]/g, '') })} className={cell} aria-label="Thưởng" /> : <span className="block text-center font-bold">{fmtNum(record?.bonus_amount)}</span>}</td>
+                    <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-2 min-w-[125px]">{editable ? <MoneyInput money bare min={0} value={numberOf(draft.bonus)} onChange={(v) => patch(person.userId, { bonus: stringOf(v) })} className={cell} aria-label="Thưởng" /> : <span className="block text-center font-bold">{fmtNum(record?.bonus_amount)}</span>}</td>
                     <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-2 min-w-[115px]">{editable ? <input value={draft.raise} inputMode="decimal" disabled={draft.discipline} onChange={(e) => patch(person.userId, { raise: e.target.value.replace(/[^\d.,]/g, '') })} className={`${cell} disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:opacity-50`} aria-label="Tăng lương %" /> : <span className="block text-center font-bold">{record?.raise_pct == null ? '—' : fmtPct(record.raise_pct)}</span>}</td>
                     <td className="border-l border-slate-300 dark:border-slate-700 px-2 py-2 min-w-[170px]">{editable ? <input value={draft.reason} onChange={(e) => patch(person.userId, { reason: e.target.value })} className={`${cell} !text-left`} aria-label="Ghi chú quyết định" /> : <span className="text-slate-700 dark:text-slate-300 font-medium text-xs">{record?.decision_reason ?? ''}</span>}</td>
                     <td className="border-l border-slate-300 dark:border-slate-700 px-3 py-2 text-center min-w-[100px]">

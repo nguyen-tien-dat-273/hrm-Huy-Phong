@@ -1,5 +1,5 @@
 // ============================================================================
-// Tài liệu dự án — tải lên, tải về, xóa.
+// Tài liệu dự án — tải lên, tải về, ẩn.
 // ============================================================================
 
 import { supabase } from './supabase';
@@ -254,31 +254,8 @@ export async function getDocumentUrl(
 }
 
 export async function deleteDocument(doc: ProjectDocument): Promise<{ error?: string }> {
-  // Xóa file trước: nếu xóa dòng trước mà bước này hỏng thì file thành rác
-  // không còn đường lần ra.
-  if (doc.storage_path) {
-    const { error } = await supabase.storage.from(DOCUMENTS_BUCKET).remove([doc.storage_path]);
-    if (error) return { error: `Xóa file thất bại: ${describeDbError(error)}` };
-  }
-
+  // Chỉ ẩn bản ghi; file trong Storage giữ nguyên để khôi phục được.
   const { error } = await supabase.from('project_documents').delete().eq('id', doc.id);
-  if (error) return { error: `Xóa tài liệu thất bại: ${describeDbError(error)}` };
-  return {};
-}
-
-/**
- * Dọn toàn bộ file của một dự án. PHẢI gọi trước khi xóa dự án.
- *
- * `ON DELETE CASCADE` chỉ xóa dòng trong `project_documents` — file trong
- * Storage ở lại vĩnh viễn, chiếm dung lượng mà không còn gì trỏ tới.
- */
-export async function deleteProjectDocuments(projectId: string): Promise<{ error?: string }> {
-  const { data, error } = await supabase.storage.from(DOCUMENTS_BUCKET).list(projectId);
-  if (error) return { error: describeDbError(error) };
-  if (!data || data.length === 0) return {};
-
-  const paths = data.map((f) => `${projectId}/${f.name}`);
-  const { error: removeError } = await supabase.storage.from(DOCUMENTS_BUCKET).remove(paths);
-  if (removeError) return { error: describeDbError(removeError) };
+  if (error) return { error: `Ẩn tài liệu thất bại: ${describeDbError(error)}` };
   return {};
 }

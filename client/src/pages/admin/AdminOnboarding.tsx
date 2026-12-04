@@ -148,7 +148,7 @@ export function AdminOnboarding() {
       <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700">
-            <UserCheck className="h-4 w-4" /> Hồ sơ đã khai báo {pending > 0 && <span className="rounded-full bg-amber-500 px-2 text-xs text-white">{pending} chờ duyệt</span>}
+            <UserCheck className="h-4 w-4" /> Hồ sơ đã khai báo
           </h2>
           <FilterChips value={filter} onChange={setFilter} items={(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((f) => ({ key: f, label: f === 'ALL' ? 'Tất cả' : STATUS_LABEL[f], count: f === 'PENDING' ? pending : undefined, alert: f === 'PENDING' }))} />
         </div>

@@ -378,8 +378,8 @@ function NodeBox({
         <button
           type="button"
           onClick={() => onRemove(unit)}
-          title={`Xóa ${unit.name}`}
-          aria-label={`Xóa ${unit.name}`}
+          title={`Ẩn ${unit.name}`}
+          aria-label={`Ẩn ${unit.name}`}
           className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
         >
           <Trash2 className="h-3 w-3" />

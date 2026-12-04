@@ -5,7 +5,7 @@ import {
   Search, ShieldCheck, Trash2, UserCog, UserMinus, UsersRound, X,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
-import { Dropdown } from '@/components/ui/Dropdown';
+import { Dropdown, MultiDropdown } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -32,6 +32,7 @@ import { FilterChips } from '@/components/ui/FilterChips';
 import type {
   EmploymentStatus, JobPosition, OrganizationUnit, OrganizationUnitType, Profile,
 } from '@/types';
+import { FormActions } from '@/components/ui/FormActions';
 
 const UNIT_TYPES: Record<OrganizationUnitType, string> = {
   group: 'Tập đoàn/Nhóm',
@@ -96,15 +97,6 @@ export function AdminOrganization() {
   });
   const [search, setSearch] = useState('');
   const [unitModal, setUnitModal] = useState(false);
-  // Hai danh sach nguoi trong modal don vi deu liet ke toan bo nhan su. Hai
-  // muoi nguoi la da phai cuon, nen moi danh sach co o tim rieng.
-  const [managerQuery, setManagerQuery] = useState('');
-  const [memberQuery, setMemberQuery] = useState('');
-  // Dong lai thi chi liet ke nguoi DA CHON. Mo danh sach toan bo nhan su ra
-  // san lam modal dai ngoang, trong khi thu nguoi dung can thay truoc het la
-  // don vi nay dang co ai.
-  const [managerPickerOpen, setManagerPickerOpen] = useState(false);
-  const [memberPickerOpen, setMemberPickerOpen] = useState(false);
   const [positionModal, setPositionModal] = useState(false);
   const [editingUnit, setEditingUnit] = useState<OrganizationUnit | null>(null);
   const [editingPosition, setEditingPosition] = useState<JobPosition | null>(null);
@@ -505,31 +497,6 @@ export function AdminOrganization() {
     walk(editingUnit.id);
     return blocked;
   }, [editingUnit, childUnitsByParent]);
-
-  /**
-   * Loc nhan su cho hai danh sach trong modal don vi.
-   *
-   * Tim theo ten KHONG dau luon: go "ha" phai ra "Hà", khong thi o tim coi
-   * nhu vo dung voi ten tieng Viet.
-   */
-  const searchPeople = (query: string) => {
-    const needle = stripTone(query);
-    if (!needle) return activeUsers;
-    return activeUsers.filter((user) => (
-      stripTone(user.name).includes(needle)
-      || stripTone(user.id_number || '').includes(needle)
-    ));
-  };
-
-  // Mo modal la o tim ve rong: giu lai tu khoa cu cua don vi truoc khien
-  // danh sach trong rong mot cach kho hieu.
-  useEffect(() => {
-    if (!unitModal) return;
-    setManagerQuery('');
-    setMemberQuery('');
-    setManagerPickerOpen(false);
-    setMemberPickerOpen(false);
-  }, [unitModal]);
 
   const saveUnit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1120,11 +1087,11 @@ export function AdminOrganization() {
     const blockers = (data as string[] | null) ?? [];
     const hasDependencies = blockers.length > 0;
     const accepted = await confirm({
-      title: hasDependencies ? `Ngừng hoạt động “${unit.name}”?` : `Xóa đơn vị “${unit.name}”?`,
+      title: hasDependencies ? `Ngừng hoạt động “${unit.name}”?` : `Ẩn đơn vị “${unit.name}”?`,
       message: hasDependencies
-        ? `Còn ${blockers.join(', ')} nên không xóa hẳn được. Đơn vị sẽ ẩn khỏi sơ đồ, lịch sử lương và chấm công giữ nguyên.`
-        : 'Đơn vị sẽ bị xóa hẳn.',
-      confirmLabel: hasDependencies ? 'Ngừng hoạt động' : 'Xóa đơn vị', danger: true,
+        ? `Còn ${blockers.join(', ')} nên đơn vị chuyển sang ngừng hoạt động, lịch sử lương và chấm công giữ nguyên.`
+        : 'Đơn vị sẽ được ẩn khỏi sơ đồ.',
+      confirmLabel: hasDependencies ? 'Ngừng hoạt động' : 'Ẩn đơn vị', danger: true,
     });
     if (!accepted) return;
     const result = hasDependencies
@@ -1132,7 +1099,7 @@ export function AdminOrganization() {
       : await supabase.from('organization_units').delete().eq('id', unit.id);
     if (result.error) toast('Không xử lý được đơn vị: ' + describeDbError(result.error), 'error');
     else {
-      toast(hasDependencies ? `Đã ngừng hoạt động “${unit.name}”.` : 'Đã xóa đơn vị.', 'success');
+      toast(hasDependencies ? `Đã ngừng hoạt động “${unit.name}”.` : 'Đã ẩn đơn vị.', 'success');
       if (selectedUnitId === unit.id) setDetailOpen(false);
       await load();
     }
@@ -1157,19 +1124,19 @@ export function AdminOrganization() {
     ].filter(Boolean) as string[];
     const hasDependencies = blockers.length > 0;
     const accepted = await confirm({
-      title: hasDependencies ? `Ngừng hoạt động “${position.title}”?` : `Xóa vị trí “${position.title}”?`,
+      title: hasDependencies ? `Ngừng hoạt động “${position.title}”?` : `Ẩn vị trí “${position.title}”?`,
       message: hasDependencies
-        ? `Không xóa hẳn được vì còn ${blockers.join(', ')}. Vị trí sẽ được đánh dấu ngừng hoạt `
+        ? `Còn ${blockers.join(', ')}. Vị trí sẽ được đánh dấu ngừng hoạt `
           + 'động để lịch sử không mất.'
-        : 'Vị trí chưa được sử dụng và sẽ bị xóa.',
-      confirmLabel: hasDependencies ? 'Ngừng hoạt động' : 'Xóa vị trí', danger: true,
+        : 'Vị trí chưa được sử dụng và sẽ được ẩn.',
+      confirmLabel: hasDependencies ? 'Ngừng hoạt động' : 'Ẩn vị trí', danger: true,
     });
     if (!accepted) return;
     const result = hasDependencies
       ? await supabase.from('job_positions').update({ is_active: false }).eq('id', position.id)
       : await supabase.from('job_positions').delete().eq('id', position.id);
     if (result.error) toast('Không xử lý được vị trí: ' + describeDbError(result.error), 'error');
-    else { toast(hasDependencies ? 'Đã ngừng hoạt động vị trí.' : 'Đã xóa vị trí.', 'success'); await load(); }
+    else { toast(hasDependencies ? 'Đã ngừng hoạt động vị trí.' : 'Đã ẩn vị trí.', 'success'); await load(); }
   };
 
   /**
@@ -1324,7 +1291,7 @@ export function AdminOrganization() {
             {activeCompany && (
               <Tabs label="Quản lý cơ cấu" items={[{ key: 'units', label: 'Phòng ban & nhân sự' }, { key: 'positions', label: 'Chức danh & quyền', count: companyPositions.length }, { key: 'assignments', label: 'Phân công' }] as const} value={effectiveTab} onChange={setTab} />
             )}
-            <div className="relative min-w-[220px] flex-1">
+            <div className="relative w-full sm:mr-auto sm:w-64">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeCompany ? `Tìm trong ${activeCompany.name}...` : 'Tìm doanh nghiệp...'} className="h-11 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-10 pr-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/15" />
             </div>
@@ -1414,7 +1381,7 @@ export function AdminOrganization() {
                                 size="sm"
                                 variant="danger"
                                 onClick={() => void removeUnit(company)}
-                                aria-label={`Xóa ${company.name}`}
+                                aria-label={`Ẩn ${company.name}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1463,7 +1430,7 @@ export function AdminOrganization() {
                             <Button size="sm" variant="secondary" onClick={() => void promoteToCompany(unit)}>
                               Đổi thành pháp nhân
                             </Button>
-                            <Button size="sm" variant="danger" onClick={() => void removeUnit(unit)} aria-label={`Xóa ${unit.name}`}>
+                            <Button size="sm" variant="danger" onClick={() => void removeUnit(unit)} aria-label={`Ẩn ${unit.name}`}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -1582,7 +1549,7 @@ export function AdminOrganization() {
                           <div className="hidden shrink-0 gap-1 group-hover:flex sm:flex">
                             <Button size="sm" variant="ghost" onClick={() => openChildUnit(unit)} aria-label={`Thêm đơn vị con vào ${unit.name}`} title="Thêm đơn vị con"><Plus className="h-4 w-4" /></Button>
                             <Button size="sm" variant="secondary" onClick={() => openEditUnit(unit)} aria-label={`Sửa ${unit.name}`}><Pencil className="h-4 w-4" /></Button>
-                            <Button size="sm" variant="danger" onClick={() => void removeUnit(unit)} aria-label={`Xóa ${unit.name}`}><Trash2 className="h-4 w-4" /></Button>
+                            <Button size="sm" variant="danger" onClick={() => void removeUnit(unit)} aria-label={`Ẩn ${unit.name}`}><Trash2 className="h-4 w-4" /></Button>
                           </div>
                         </div>;
                       })}
@@ -1728,7 +1695,7 @@ export function AdminOrganization() {
                   {/* Xóa để riêng một hàng, không xếp cạnh hai nút dùng thường
                       xuyên — bấm nhầm ở đây là mất một nhánh tổ chức. */}
                   <Button size="sm" variant="danger" className="w-full" onClick={() => { setDetailOpen(false); void removeUnit(selectedUnit); }}>
-                    <Trash2 className="h-4 w-4" />Xóa đơn vị này
+                    <Trash2 className="h-4 w-4" />Ẩn đơn vị này
                   </Button>
                 </div>}</Modal>
               </div>
@@ -1761,7 +1728,7 @@ export function AdminOrganization() {
               ) : (
             <Card><CardContent className="p-0">
               {visiblePositions.length === 0 ? <EmptyState icon={<BriefcaseBusiness className="h-8 w-8" />} title="Chưa có vị trí/chức danh" /> : (
-                <div className="divide-y divide-slate-100">{visiblePositions.map((position) => <div key={position.id} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-slate-50/70"><span className="flex h-10 w-10 items-center justify-center rounded bg-violet-50 text-violet-600"><BriefcaseBusiness className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{position.title}</strong>{position.is_manager && <Badge className="bg-amber-50 text-amber-700">Quản lý</Badge>}{(positionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-indigo-50 text-indigo-700">{positionPermissions[position.id].length} quyền module</Badge>}{(positionFunctionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-violet-50 text-violet-700">{positionFunctionPermissions[position.id].length} chức năng nâng cao</Badge>}{!position.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}</div><p className="mt-1 text-xs text-slate-600">{position.code} · {unitById.get(position.unit_id)?.name || 'Đơn vị không còn tồn tại'}{position.reports_to_position_id ? ` · Báo cáo cho ${positionById.get(position.reports_to_position_id)?.title || 'vị trí cấp trên'}` : ''}</p></div><div className="flex gap-1"><Button variant="secondary" onClick={() => openEditPosition(position)} aria-label={`Sửa ${position.title}`}><Pencil className="h-4 w-4" /></Button><Button variant="danger" onClick={() => void removePosition(position)} aria-label={`Xóa ${position.title}`}><Trash2 className="h-4 w-4" /></Button></div></div>)}</div>
+                <div className="divide-y divide-slate-100">{visiblePositions.map((position) => <div key={position.id} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-slate-50/70"><span className="flex h-10 w-10 items-center justify-center rounded bg-violet-50 text-violet-600"><BriefcaseBusiness className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{position.title}</strong>{position.is_manager && <Badge className="bg-amber-50 text-amber-700">Quản lý</Badge>}{(positionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-indigo-50 text-indigo-700">{positionPermissions[position.id].length} quyền module</Badge>}{(positionFunctionPermissions[position.id]?.length || 0) > 0 && <Badge className="bg-violet-50 text-violet-700">{positionFunctionPermissions[position.id].length} chức năng nâng cao</Badge>}{!position.is_active && <Badge className="bg-red-50 text-red-600">Ngừng hoạt động</Badge>}</div><p className="mt-1 text-xs text-slate-600">{position.code} · {unitById.get(position.unit_id)?.name || 'Đơn vị không còn tồn tại'}{position.reports_to_position_id ? ` · Báo cáo cho ${positionById.get(position.reports_to_position_id)?.title || 'vị trí cấp trên'}` : ''}</p></div><div className="flex gap-1"><Button variant="secondary" onClick={() => openEditPosition(position)} aria-label={`Sửa ${position.title}`}><Pencil className="h-4 w-4" /></Button><Button variant="danger" onClick={() => void removePosition(position)} aria-label={`Ẩn ${position.title}`}><Trash2 className="h-4 w-4" /></Button></div></div>)}</div>
               )}
             </CardContent></Card>
               )}
@@ -1805,71 +1772,23 @@ export function AdminOrganization() {
                 : 'Chưa chạy migration 20261001100000 nên tạm thời chỉ chọn được một người.'}
             </p>
 
-            <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-              <input
-                value={managerQuery}
-                onFocus={() => setManagerPickerOpen(true)}
-                onChange={(event) => { setManagerQuery(event.target.value); setManagerPickerOpen(true); }}
-                placeholder="Bấm để chọn người phụ trách…"
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
-              />
-            </div>
-
-            {managerPickerOpen && (
-              <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2">
-                <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600">Bấm vào tên để chọn</span>
-                  {/* Dong bang nut chu khong phai blur: bam vao mot dong trong
-                      danh sach cung la blur o tim, danh sach se sap ngay giua
-                      luc dang chon. */}
-                  <button
-                    type="button"
-                    onClick={() => { setManagerPickerOpen(false); setManagerQuery(''); }}
-                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                  >
-                    Xong
-                  </button>
-                </div>
-                <div className="max-h-48 space-y-0.5 overflow-y-auto">
-                  {searchPeople(managerQuery).length === 0 && (
-                    <p className="px-2 py-3 text-xs text-slate-600">Không có ai khớp “{managerQuery}”.</p>
-                  )}
-                  {searchPeople(managerQuery).map((user) => {
-                    const checked = unitForm.manager_ids.includes(user.id);
-                    return (
-                      <button
-                        key={user.id}
-                        type="button"
-                        onClick={() => setUnitForm({
-                          ...unitForm,
-                          manager_ids: checked
-                            ? unitForm.manager_ids.filter((id) => id !== user.id)
-                            // Chua co ai thi nguoi vua chon thanh phu trach chinh.
-                            : (multiManagerSupported ? [...unitForm.manager_ids, user.id] : [user.id]),
-                          // Phu trach chua thuoc don vi nao thi dua luon vao
-                          // danh sach nhan su: khong co gi de mat vi ho chua o
-                          // dau ca. Nguoi da thuoc don vi khac thi KHONG tu
-                          // them - chuyen ho di la doi pham vi luong.
-                          member_ids: !checked && !user.unit_id && !unitForm.member_ids.includes(user.id)
-                            ? [...unitForm.member_ids, user.id]
-                            : unitForm.member_ids,
-                        })}
-                        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
-                      >
-                        <span className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
-                          {checked && <Check className="h-3 w-3" />}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{user.name}</span>
-                        {user.id_number && (
-                          <span className="flex-shrink-0 text-xs text-slate-600">{user.id_number}</span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <MultiDropdown
+              compact
+              searchable
+              className="mt-2"
+              aria-label="Người phụ trách"
+              placeholder="Chọn người phụ trách"
+              values={unitForm.manager_ids}
+              options={activeUsers.map((user) => ({ value: user.id, label: user.name, detail: user.id_number ?? undefined }))}
+              onChange={(next) => {
+                const added = next.filter((id) => !unitForm.manager_ids.includes(id));
+                const manager_ids = multiManagerSupported ? next : (added.length ? added.slice(-1) : next);
+                // Phụ trách chưa thuộc đơn vị nào thì đưa luôn vào nhân sự của đơn vị này.
+                // Người đang ở đơn vị khác thì không tự thêm: chuyển họ đi là đổi phạm vi lương.
+                const joining = added.filter((id) => !userById.get(id)?.unit_id && !unitForm.member_ids.includes(id));
+                setUnitForm({ ...unitForm, manager_ids, member_ids: [...unitForm.member_ids, ...joining] });
+              }}
+            />
 
             <div className="mt-2 space-y-1">
               <p className="px-1 text-[11px] font-semibold text-slate-600">
@@ -1919,72 +1838,20 @@ export function AdminOrganization() {
           <fieldset className="rounded-lg border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Nhân sự thuộc đơn vị</legend>
 
-            <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-              <input
-                value={memberQuery}
-                onFocus={() => setMemberPickerOpen(true)}
-                onChange={(event) => { setMemberQuery(event.target.value); setMemberPickerOpen(true); }}
-                placeholder="Bấm để thêm nhân sự vào đơn vị…"
-                className="h-9 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
-              />
-            </div>
-
-            {memberPickerOpen && (
-              <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2">
-                <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600">Bấm vào tên để chọn</span>
-                  <button
-                    type="button"
-                    onClick={() => { setMemberPickerOpen(false); setMemberQuery(''); }}
-                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                  >
-                    Xong
-                  </button>
-                </div>
-                <div className="max-h-56 space-y-0.5 overflow-y-auto">
-                  {searchPeople(memberQuery).length === 0 && (
-                    <p className="px-2 py-3 text-xs text-slate-600">Không có ai khớp “{memberQuery}”.</p>
-                  )}
-                  {searchPeople(memberQuery).map((user) => {
-                    const checked = unitForm.member_ids.includes(user.id);
-                    const elsewhere = !checked && !!user.unit_id && user.unit_id !== editingUnit?.id;
-                    return (
-                      <button
-                        key={user.id}
-                        type="button"
-                        onClick={() => setUnitForm({
-                          ...unitForm,
-                          member_ids: checked
-                            ? unitForm.member_ids.filter((id) => id !== user.id)
-                            : [...unitForm.member_ids, user.id],
-                        })}
-                        className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm transition ${checked ? 'bg-white font-medium text-indigo-700' : 'text-slate-700 hover:bg-white/70'}`}
-                      >
-                        <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${checked ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
-                          {checked && <Check className="h-3 w-3" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">
-                            {user.name}
-                            {user.id_number && (
-                              <span className="ml-1.5 text-xs font-normal text-slate-600">{user.id_number}</span>
-                            )}
-                          </span>
-                          {/* Dang o don vi khac: noi ro de nguoi dung biet minh
-                              dang KEO ho sang, khong phai them mot ban sao. */}
-                          {elsewhere && (
-                            <span className="block text-xs font-normal text-amber-600">
-                              Đang thuộc {unitById.get(user.unit_id || '')?.name ?? '?'} — chọn sẽ chuyển sang đây
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <MultiDropdown
+              compact
+              searchable
+              className="mt-2"
+              aria-label="Nhân sự thuộc đơn vị"
+              placeholder="Chọn nhân sự"
+              values={unitForm.member_ids}
+              options={activeUsers.map((user) => ({
+                value: user.id,
+                label: user.name,
+                detail: user.unit_id && user.unit_id !== editingUnit?.id ? `Đang ở ${unitById.get(user.unit_id)?.name ?? '?'}` : user.id_number ?? undefined,
+              }))}
+              onChange={(member_ids) => setUnitForm({ ...unitForm, member_ids })}
+            />
 
             {(() => {
               // Chuc danh chon duoc: vi tri da co cua don vi, cong voi vi tri
@@ -2110,7 +1977,7 @@ export function AdminOrganization() {
                     <button
                       type="button"
                       onClick={() => void removePosition(position)}
-                      aria-label={`Xóa ${position.title}`}
+                      aria-label={`Ẩn ${position.title}`}
                       className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -2228,7 +2095,7 @@ export function AdminOrganization() {
           </fieldset>
 
           </>}
-          <div className="flex gap-3 pt-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setUnitModal(false)}>Hủy</Button><Button type="submit" theme="admin" className="flex-1" disabled={submitting}>{submitting ? 'Đang lưu…' : editingUnit ? 'Lưu thay đổi' : unitForm.unit_type === 'company' ? 'Tạo doanh nghiệp' : 'Tạo phòng ban'}</Button></div>
+          <FormActions><Button type="button" variant="outline" onClick={() => setUnitModal(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={submitting}>{submitting ? 'Đang lưu…' : editingUnit ? 'Lưu thay đổi' : unitForm.unit_type === 'company' ? 'Tạo doanh nghiệp' : 'Tạo phòng ban'}</Button></FormActions>
         </form>
       </Modal>
 
@@ -2247,7 +2114,7 @@ export function AdminOrganization() {
             {!positionPermissionsSupported && <p className="mt-2 text-xs text-amber-700">Hãy chạy migration mẫu quyền theo vị trí trên Supabase để bật chức năng này.</p>}
             {!positionFunctionPermissionsSupported && <p className="mt-2 text-xs text-amber-700">Để gán chức năng nâng cao, hãy chạy migration quyền chức năng linh hoạt trên Supabase.</p>}
           </fieldset>
-          <div className="flex gap-3 pt-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setPositionModal(false)}>Hủy</Button><Button type="submit" theme="admin" className="flex-1" disabled={submitting}>{submitting ? 'Đang lưu…' : editingPosition ? 'Lưu thay đổi' : 'Tạo vị trí'}</Button></div>
+          <FormActions><Button type="button" variant="outline" onClick={() => setPositionModal(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={submitting}>{submitting ? 'Đang lưu…' : editingPosition ? 'Lưu thay đổi' : 'Tạo vị trí'}</Button></FormActions>
         </form>
       </Modal>
 
@@ -2372,7 +2239,7 @@ export function AdminOrganization() {
               <p className="mt-2 text-xs text-amber-700">Chỉ Admin/CEO mới được thay đổi quyền.</p>
             )}
           </fieldset>
-          <div className="flex gap-3 pt-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setAssignmentModal(false)}>Hủy</Button><Button type="submit" theme="admin" className="flex-1" disabled={submitting || !assignmentForm.user_id}>{submitting ? 'Đang lưu…' : 'Lưu phân công'}</Button></div>
+          <FormActions><Button type="button" variant="outline" onClick={() => setAssignmentModal(false)}>Hủy</Button><Button type="submit" theme="admin" disabled={submitting || !assignmentForm.user_id}>{submitting ? 'Đang lưu…' : 'Lưu phân công'}</Button></FormActions>
         </form>
       </Modal>
     </div>

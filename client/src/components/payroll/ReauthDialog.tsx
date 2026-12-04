@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/Input';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { useAuth } from '@/contexts/AuthContext';
 import { reauthenticateWithPassword } from '@/lib/payrollSecurity';
+import { FormActions } from '@/components/ui/FormActions';
 
 interface ReauthDialogProps {
   open: boolean;
@@ -112,13 +113,13 @@ export function ReauthDialog({
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Huỷ</Button>
           <Button type="submit" variant={tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : 'primary'}
             disabled={busy || !password}>
             {busy ? 'Đang xác thực…' : confirmLabel}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Modal>
   );

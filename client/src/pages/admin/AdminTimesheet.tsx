@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import { MonthNav } from '@/components/ui/MonthNav';
+import { PeriodBadge, type PeriodTone } from '@/components/ui/TableToolbar';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Modal } from '@/components/ui/Modal';
 import { Input, Textarea } from '@/components/ui/Input';
@@ -29,6 +30,7 @@ import type { Attendance, AttendanceSession, DailyAssignment, LeaveRequest, Prof
 import { compareTimesheetUnits, fetchTimesheetUnits, type TimesheetUnit } from '@/lib/timesheetOrder';
 import { Pagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
 import { CONG_SYMBOL, CONG_TONE, type CongTone } from '@/lib/congTone';
+import { FormActions } from '@/components/ui/FormActions';
 
 /** Một ô ngày trên bảng công. */
 interface DayCell {
@@ -103,11 +105,7 @@ const leaveSymbol = (d: Pick<DayCell, 'unpaidLeave' | 'halfLeave'>) => `${d.unpa
 type PeriodStatus = 'OPEN' | 'REVIEW' | 'LOCKED';
 const PERIOD_LABEL: Record<PeriodStatus, string> = { OPEN: 'Đang mở', REVIEW: 'Đang đối soát', LOCKED: 'Đã khóa' };
 const PAGE_SIZE = PAGE_SIZE_MATRIX;
-const PERIOD_TONE: Record<PeriodStatus, string> = {
-  OPEN: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100',
-  REVIEW: 'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100',
-  LOCKED: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-100',
-};
+const PERIOD_TONE: Record<PeriodStatus, PeriodTone> = { OPEN: 'open', REVIEW: 'review', LOCKED: 'locked' };
 /** Cỡ nút trên thanh công cụ của bảng, giống trang Bảng lương. */
 const barButton = '!min-h-0 !h-8 gap-1.5 px-2.5 text-xs';
 interface TimesheetPeriod { id: string; month_start: string; status: PeriodStatus; locked_at: string | null }
@@ -839,13 +837,7 @@ export function AdminTimesheet() {
           {/* Một thanh công cụ như trang Bảng lương: trạng thái kỳ → lọc → tháng, xuất / in, thu phóng. */}
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 px-4 py-2.5 no-print">
             {full && <p className="w-full text-xs font-bold text-slate-800 dark:text-slate-200 sm:w-auto">Bảng công tháng {monthLabel}</p>}
-            <span
-              role="status"
-              aria-label={`Trạng thái kỳ công: ${PERIOD_LABEL[periodStatus]}`}
-              className={`rounded-full px-2.5 py-1 text-xs font-bold ${PERIOD_TONE[periodStatus]}`}
-            >
-              {PERIOD_LABEL[periodStatus]}
-            </span>
+            <PeriodBadge tone={PERIOD_TONE[periodStatus]} label={PERIOD_LABEL[periodStatus]} />
             {canLock && periodStatus === 'OPEN' && (
               <Button size="xs" square className={barButton} onClick={() => setPeriodStatus('REVIEW')} disabled={changingPeriod}><ScanSearch className="h-3.5 w-3.5" /> Bắt đầu đối soát</Button>
             )}
@@ -893,7 +885,7 @@ export function AdminTimesheet() {
             </div>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">{filtered.length}/{rows.length} nhân sự</span>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <MonthNav value={monthStart} onChange={(value) => { setMonthStart(value); setPage(0); setTodayOnly(false); }} compact square />
+              <MonthNav value={monthStart} onChange={(value) => { setMonthStart(value); setPage(0); setTodayOnly(false); }} compact />
               <Button
                 size="xs"
                 square
@@ -1031,12 +1023,12 @@ export function AdminTimesheet() {
                   placeholder="Ví dụ: máy chấm công lỗi, quên check-in…"
                   onChange={(event) => setEdit({ ...edit, reason: event.target.value })}
                   error={edit.reason && edit.reason.trim().length < 3 ? 'Ít nhất 3 ký tự.' : undefined} />
-                <div className="flex justify-end gap-2">
+                <FormActions>
                   <Button type="button" variant="secondary" onClick={() => setEdit(null)} disabled={savingEdit}>Huỷ</Button>
                   <Button type="submit" disabled={savingEdit || !edit.checkIn || !edit.checkOut || edit.reason.trim().length < 3}>
                     {savingEdit ? 'Đang lưu…' : 'Lưu'}
                   </Button>
-                </div>
+                </FormActions>
               </>
             ) : (
               <div className="flex justify-end">
@@ -1051,10 +1043,10 @@ export function AdminTimesheet() {
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void saveCheckouts(); }}>
           <Input label="Giờ ra" type="time" required value={checkoutClock} className=""
             onChange={(event) => setCheckoutClock(event.target.value)} />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="outline" onClick={() => setCheckoutOpen(false)} disabled={savingEdit}>Huỷ</Button>
             <Button type="submit" disabled={savingEdit || !checkoutClock}>{savingEdit ? 'Đang ghi…' : 'Ghi giờ ra'}</Button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
