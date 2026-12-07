@@ -11,6 +11,7 @@
 // • Mọi chuyển trạng thái đi qua RPC ở database; màn này chỉ gọi và hiển thị.
 // ============================================================================
 
+import { UnlockPeriodDialog } from '@/components/ui/UnlockPeriodDialog';
 import { MoneyInput, isMoneyItem } from '@/components/payroll/MoneyInput';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -45,7 +46,7 @@ import {
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { hasAdminFunction } from '@/lib/permissions';
+import { canUnlockPeriods, hasAdminFunction } from '@/lib/permissions';
 import { formatVND } from '@/lib/utils';
 import type { ComputedPayslip, MechanismRow } from '@/lib/payroll';
 import type { PayrollParams } from '@/lib/payrollSettings';
@@ -268,6 +269,7 @@ export function PayrollRegister({
   const [busy, setBusy] = useState<'calc' | 'paid' | 'journal' | null>(null);
   const [lockOpen, setLockOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [bankOpen, setBankOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -1190,6 +1192,11 @@ export function PayrollRegister({
               )}
               <span>{RUN_STATUS_LABEL[runStatus]}</span>
             </Button>
+            {closed && canUnlockPeriods(profile) && (
+              <Button size="xs" square variant="outline" className="!min-h-0 !h-8 gap-1.5 px-2.5 text-xs" onClick={() => setUnlockOpen(true)}>
+                <Unlock className="h-3.5 w-3.5" /> Mở khoá
+              </Button>
+            )}
 
             {/* Tìm kiếm theo tên nhân sự */}
             <div className="relative w-full sm:w-44">
@@ -1995,6 +2002,8 @@ export function PayrollRegister({
         onClose={() => setLockOpen(false)}
         onVerified={handleLock}
       />
+
+      <UnlockPeriodDialog open={unlockOpen} target="PAYROLL" month={monthStartStr} onClose={() => setUnlockOpen(false)} onDone={onChanged} />
 
       <Modal square open={withdrawOpen} onClose={() => setWithdrawOpen(false)} title="Rút kỳ lương về để sửa" size="md">
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void handleWithdraw(); }}>

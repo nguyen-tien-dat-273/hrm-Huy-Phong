@@ -22,8 +22,9 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError, describeDbErrorOrNull } from '@/lib/dbError';
 import { formatTime, toDateString } from '@/lib/utils';
 import { printTimesheet, exportTimesheetExcel, type TimesheetDocInput, type TimesheetDocRow } from '@/lib/timesheetExport';
-import { hasAdminFunction, isTeamlead } from '@/lib/permissions';
-import { fetchWorkSchedules, scheduleForDate, halfDayWindow, EMPTY_SCHEDULES, type ScheduleSet } from '@/lib/workSchedule';
+import { canUnlockPeriods, hasAdminFunction, isTeamlead } from '@/lib/permissions';
+import { UnlockPeriodDialog } from '@/components/ui/UnlockPeriodDialog';
+import { dayCredit, fetchWorkSchedules, scheduleForDate, halfDayWindow, EMPTY_SCHEDULES, type ScheduleSet } from '@/lib/workSchedule';
 import { fetchPayrollMonthClosed } from '@/lib/payrollData';
 import { fetchTimesheetMetrics, type TimesheetMetrics } from '@/lib/timesheetPayroll';
 import type { Attendance, AttendanceSession, DailyAssignment, LeaveRequest, Profile } from '@/types';
@@ -282,6 +283,7 @@ export function AdminTimesheet() {
   const [todayOnly, setTodayOnly] = useState(false);
   /** Kỳ lương tháng này đã khoá — kỳ công không được mở lại nữa (BR-PAY-009). */
   const [payrollClosed, setPayrollClosed] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
 
   const monthEndStr = toDateString(endOfMonth(monthStart));
   const monthStartStr = toDateString(monthStart);
@@ -511,12 +513,13 @@ export function AdminTimesheet() {
         }
       }
 
-      // Số công mỗi ngày: thứ 7 và nghỉ nửa ngày tính 0.5; có giờ chấm công mới có công.
+      // Số công mỗi ngày theo buổi có đủ giờ vào/ra; thứ 7 tối đa 0,5.
       let hoursNT = 0; let hoursCN = 0; let congNT = 0; let congCN = 0;
       days.forEach((d, i) => {
         if (d.hours === null) return;
         const dow = dayDate(i).getDay();
-        d.cong = dow === 6 || d.halfLeave ? 0.5 : 1;
+        const ds = dayStrs[i];
+        d.cong = dayCredit(schedules, ds, (userAtt ?? []).filter((a) => a.date === ds), dow === 6 ? 0.5 : 1, userLeaves);
         if (dow === 0) { hoursCN += d.hours; congCN += d.cong; } else { hoursNT += d.hours; congNT += d.cong; }
       });
       const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -832,6 +835,13 @@ export function AdminTimesheet() {
 
   return (
     <div className="timesheet-module" data-module="timesheet">
+      <UnlockPeriodDialog
+        open={unlockOpen}
+        target="TIMESHEET"
+        month={monthStartStr}
+        onClose={() => setUnlockOpen(false)}
+        onDone={() => { void fetchPayrollMonthClosed(monthStartStr).then(setPayrollClosed); void loadData(true); }}
+      />
       <FullscreenPanel full={full} onExit={exitFull}>
         <TableShell full={full}>
           {/* Một thanh công cụ như trang Bảng lương: trạng thái kỳ → lọc → tháng, xuất / in, thu phóng. */}
@@ -844,8 +854,8 @@ export function AdminTimesheet() {
             {canLock && periodStatus === 'REVIEW' && (
               <Button size="xs" square className={barButton} onClick={() => setPeriodStatus('LOCKED')} disabled={changingPeriod || exceptions > 0}><Lock className="h-3.5 w-3.5" /> Khóa kỳ công</Button>
             )}
-            {canLock && periodStatus === 'LOCKED' && !payrollClosed && (
-              <Button size="xs" square variant="outline" className={barButton} onClick={() => setPeriodStatus('OPEN')} disabled={changingPeriod}><Unlock className="h-3.5 w-3.5" /> Mở lại kỳ</Button>
+            {periodStatus === 'LOCKED' && (canUnlockPeriods(profile) || (canLock && !payrollClosed)) && (
+              <Button size="xs" square variant="outline" className={barButton} onClick={() => (canUnlockPeriods(profile) ? setUnlockOpen(true) : setPeriodStatus('OPEN'))} disabled={changingPeriod}><Unlock className="h-3.5 w-3.5" /> Mở lại kỳ</Button>
             )}
             {periodStatus === 'LOCKED' && payrollClosed && (
               <span className="inline-flex h-8 items-center gap-1.5 bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">

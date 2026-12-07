@@ -138,6 +138,11 @@ export function hasAdminFunction(
   return codes.some((code) => profile.function_permissions?.includes(code) ?? false);
 }
 
+/** Admin, CEO, Ban Giám đốc, Kế toán trưởng: mở khoá kỳ công / lương / KPI. */
+export function canUnlockPeriods(profile: Profile | null | undefined): boolean {
+  return hasAdminFunction(profile, ['admin.payroll_approve', 'admin.kpi_approve', 'admin.kpi_close']);
+}
+
 /** Có vào được khu quản trị không (dù chỉ một quyền). */
 export function hasAnyAdminPermission(profile: Profile | null | undefined): boolean {
   if (!profile) return false;

@@ -213,7 +213,6 @@ export const returnSheet = (sheetId: string, reason: string) => rpc('kpi_return'
 export const reopenSheet = (sheetId: string, reason: string) => rpc('kpi_reopen_sheet', { p_sheet: sheetId, p_reason: reason });
 export const openPeriod = (month: string) => rpc('kpi_open_period', { p_month: month });
 export const lockPeriod = (month: string) => rpc('kpi_lock_period', { p_month: month });
-export const unlockPeriod = (month: string, reason: string) => rpc('kpi_unlock_period', { p_month: month, p_reason: reason });
 export const requestReopen = (sheetId: string, reason: string, path: string, name: string) =>
   rpc('kpi_request_reopen', { p_sheet: sheetId, p_reason: reason, p_minutes_path: path, p_minutes_name: name });
 export const decideReopen = (requestId: string, approve: boolean, note: string | null) =>

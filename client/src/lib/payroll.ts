@@ -30,7 +30,7 @@ import { referencedCodes, renderFormulaWithValues } from './formulaTokens';
 import type { PayrollParams } from './payrollSettings';
 import { OWN_AMOUNT_CODE, TOTAL_EARNINGS_CODE, type RowMode } from './payrollVariables';
 import { sumReportTags, type ReportTotals } from './payrollReportTags';
-import {
+import { dayCredit,
   dayWeight, EMPTY_PUNCTUALITY, EMPTY_SCHEDULES, measurePunctuality,
   type PunctualityExceptions, type ScheduleSet,
 } from './workSchedule';
@@ -127,24 +127,6 @@ export function splitOvertimeHours(
 }
 
 /**
- * Phần công của một ngày đã nằm trong đơn nghỉ phép: nửa trọng số khi nghỉ
- * nửa buổi, cả ngày khi nghỉ trọn. Bảng công và bảng lương cùng trừ phần này
- * khỏi công đi làm để một ngày không bao giờ được trả quá một ngày.
- */
-export function leaveShareOn(
-  leaves: ReadonlyArray<Pick<LeaveRequest, 'start_date' | 'end_date' | 'half_day'>>,
-  iso: string,
-  weight: number,
-): number {
-  let share = 0;
-  for (const leave of leaves) {
-    if (iso < leave.start_date || iso > leave.end_date) continue;
-    share += leave.half_day ? weight / 2 : weight;
-  }
-  return Math.min(share, weight);
-}
-
-/**
  * Gộp chấm công, nghỉ phép và ngày lễ của MỘT người trong MỘT tháng.
  *
  * Ngày phép đếm theo khoảng ngày chứ không lấy thẳng cột `days`: một đơn nghỉ
@@ -180,9 +162,9 @@ export function summarisePeriod(
   let workDays = 0;
   for (const iso of workedDates) {
     const weight = schedules.supported ? dayWeight(schedules, iso, holidaySet) : 1;
-    // Ngày nghỉ phép nửa buổi mà vẫn đi làm buổi kia: chỉ tính công buổi còn
-    // lại, phần nghỉ đã được trả ở `leaveDays` bên dưới — không trả hai lần.
-    workDays += weight - leaveShareOn(leaves, iso, weight);
+    // Công theo buổi có giờ vào/ra. Buổi đã nghỉ phép được trả ở `leaveDays`
+    // bên dưới — không trả hai lần.
+    workDays += dayCredit(schedules, iso, attendance.filter((record) => record.date === iso), weight, leaves);
   }
   workDays = Math.round(workDays * 100) / 100;
 

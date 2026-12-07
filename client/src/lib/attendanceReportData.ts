@@ -13,9 +13,8 @@
 import { endOfMonth, format, getDaysInMonth, startOfMonth } from 'date-fns';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
-import { fetchWorkSchedules, scheduleForDate, halfDayWindow, dayWeight, monthStandardDays, type ScheduleSet } from '@/lib/workSchedule';
+import { dayCredit, fetchWorkSchedules, scheduleForDate, halfDayWindow, dayWeight, monthStandardDays, type ScheduleSet } from '@/lib/workSchedule';
 import { toDateString } from '@/lib/utils';
-import { leaveShareOn } from '@/lib/payroll';
 import type { Attendance, LeaveRequest, LeaveType, LeaveStatus, Profile } from '@/types';
 
 /** Các loại đơn tính vào giờ làm thêm; đơn ca đêm tính theo công nên không nằm đây. */
@@ -437,7 +436,7 @@ export async function loadAttendanceReportWorkspace(
       const approvedLeaves = pLeaves.filter((l) => l.status === 'approved');
       for (const d of workedDates) {
         const weight = schedules.supported ? dayWeight(schedules, d, holidayDates) : 1;
-        workDays += weight - leaveShareOn(approvedLeaves, d, weight);
+        workDays += dayCredit(schedules, d, withCheckIn.filter((a) => a.date === d), weight, approvedLeaves);
       }
       workDays = Math.round(workDays * 10) / 10;
 

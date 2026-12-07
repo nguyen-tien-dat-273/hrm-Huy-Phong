@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
+import { EMPTY_SCHEDULES, dayCredit, fetchWorkSchedules, type ScheduleSet } from '@/lib/workSchedule';
 import { describeDbError } from '@/lib/dbError';
 import { formatDate, formatTime, getTodayString, toDateString } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -26,6 +27,8 @@ export function QuickCheckInCard() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
   const today = getTodayString();
+  const [schedules, setSchedules] = useState<ScheduleSet>(EMPTY_SCHEDULES);
+  useEffect(() => { void fetchWorkSchedules().then(setSchedules); }, []);
 
   const loadData = useCallback(async () => {
     if (!profile) return;
@@ -52,7 +55,12 @@ export function QuickCheckInCard() {
   );
 
   const allKnownRecords = records ?? [];
-  const todayRecord = allKnownRecords.find((record) => record.date === today) || null;
+  const todayRecords = allKnownRecords.filter((record) => record.date === today);
+  const todayRecord = todayRecords.find((record) => !record.check_out_time) || todayRecords[0] || null;
+  // Đã ra giữa ngày mà chưa đủ công: cho check-in lại cho buổi sau.
+  const canReturn = todayRecords.length > 0
+    && todayRecords.every((record) => record.check_in_time && record.check_out_time)
+    && dayCredit(schedules, today, todayRecords, 1) < 1;
   const checkoutRecord = allKnownRecords.find((record) => {
     if (record.check_out_time || !record.check_in_time) return false;
     const ageHours = (Date.now() - new Date(record.check_in_time).getTime()) / 3_600_000;
@@ -66,7 +74,7 @@ export function QuickCheckInCard() {
   // thẳng API vẫn không tạo được dòng thứ hai cùng ngày.
   const handleCheckIn = async () => {
     if (!profile) return;
-    if (todayRecord) {
+    if (todayRecord && !canReturn) {
       if (!todayRecord.check_in_time) {
         setCheckingIn(true);
         const { error } = await supabase
@@ -182,7 +190,7 @@ export function QuickCheckInCard() {
         <Link to="/staff/attendance" className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-slate-800">
           Lịch công <ArrowRight className="h-3.5 w-3.5" />
         </Link>
-        {(!todayRecord || !todayRecord.check_in_time) && (
+        {(!todayRecord || !todayRecord.check_in_time || canReturn) && (
           <Button size="sm" variant={focusRecord && !focusRecord.check_out_time ? 'outline' : 'primary'} onClick={handleCheckIn} disabled={checkingIn || checkingOut}>
             <LogIn className="h-4 w-4" />
             {checkingIn ? 'Đang check-in…' : 'Check-in'}

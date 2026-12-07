@@ -40,7 +40,12 @@ export interface ScheduleSet {
   supported: boolean;
   /** Công chuẩn nhập tay theo tháng, khoá 'YYYY-MM-01'. Có thì thắng số tính từ lịch. */
   overrides?: Readonly<Record<string, number>>;
+  /** Tháng 'YYYY-MM' đã khoá kỳ công trước khi có cách tính công theo buổi: giữ cách tính cũ. */
+  legacyMonths?: ReadonlySet<string>;
 }
+
+/** Thời điểm bắt đầu tính công theo buổi. */
+const SESSION_RULE_SINCE = '2026-12-05T00:00:00+07:00';
 
 export const EMPTY_SCHEDULES: ScheduleSet = { schedules: [], supported: false };
 
@@ -53,7 +58,16 @@ export async function fetchWorkSchedules(includeLocked = false): Promise<Schedul
   const { data, error } = await query.order('effective_from');
 
   if (error) return EMPTY_SCHEDULES;
-  return { schedules: (data || []) as WorkSchedule[], supported: true, overrides: await fetchMonthOverrides() };
+  const [overrides, legacyMonths] = await Promise.all([fetchMonthOverrides(), fetchLegacyMonths()]);
+  return { schedules: (data || []) as WorkSchedule[], supported: true, overrides, legacyMonths };
+}
+
+async function fetchLegacyMonths(): Promise<Set<string>> {
+  if (!supabase) return new Set();
+  const { data, error } = await supabase.from('timesheet_periods').select('month_start')
+    .eq('status', 'LOCKED').lt('locked_at', SESSION_RULE_SINCE);
+  if (error) return new Set();
+  return new Set((data ?? []).map((row) => String(row.month_start).slice(0, 7)));
 }
 
 /** Bảng công chuẩn nhập tay chưa có (migration chưa chạy) thì coi như không ghi đè. */
@@ -294,6 +308,70 @@ export const LATE_CUTOFF_HOUR = 9;
 function clockMinutes(value: string): number {
   const [hours, minutes] = value.split(':').map(Number);
   return (hours || 0) * 60 + (minutes || 0);
+}
+
+/** Có mặt ít nhất chừng này phút trong một buổi thì được tính buổi đó. */
+const SESSION_MIN_MINUTES = 120;
+
+type PunchPair = { check_in_time: string | null; check_out_time: string | null };
+
+/**
+ * Công đi làm của một ngày, từ mọi cặp giờ vào/ra trong ngày đó.
+ *
+ * Thiếu giờ vào hoặc giờ ra: chưa có công. Ngày 1 công chia hai buổi theo ca,
+ * mỗi buổi 0,5 — vào sáng ra chiều là đủ 1, ra buổi trưa chỉ 0,5. Ngày nửa công
+ * và ngày chưa khai ca thì không chia.
+ */
+export function dayCredit(
+  set: ScheduleSet,
+  iso: string,
+  records: readonly PunchPair[],
+  weight: number,
+  leaves: ReadonlyArray<{ start_date: string; end_date: string; half_day?: boolean | null; half_day_period?: 'morning' | 'afternoon' | null }> = [],
+): number {
+  const onDay = leaves.filter((leave) => iso >= leave.start_date && iso <= leave.end_date);
+  const leaveShare = onDay.reduce((sum, leave) => sum + (leave.half_day ? weight / 2 : weight), 0);
+  const cap = Math.max(0, weight - leaveShare);
+
+  if (set.legacyMonths?.has(iso.slice(0, 7))) {
+    return records.some((record) => record.check_in_time) ? cap : 0;
+  }
+
+  const midnight = new Date(`${iso}T00:00:00`).getTime();
+  const spans = records
+    .filter((record) => record.check_in_time && record.check_out_time)
+    .map((record) => [
+      (new Date(record.check_in_time as string).getTime() - midnight) / 60_000,
+      (new Date(record.check_out_time as string).getTime() - midnight) / 60_000,
+    ])
+    .filter(([from, to]) => to > from)
+    .sort((a, b) => a[0] - b[0]);
+  if (spans.length === 0) return 0;
+
+  const schedule = scheduleForDate(set, iso);
+  if (weight < 1 || !schedule) return cap;
+
+  const start = clockMinutes(schedule.start_time);
+  let end = clockMinutes(schedule.end_time);
+  if (end <= start) end += 24 * 60;
+  const half = (end - start - schedule.break_minutes) / 2;
+
+  const attended = (from: number, to: number) => {
+    let minutes = 0;
+    let covered = from;
+    for (const [inAt, outAt] of spans) {
+      const upTo = Math.min(outAt, to);
+      minutes += Math.max(0, upTo - Math.max(inAt, covered));
+      covered = Math.max(covered, upTo);
+    }
+    return minutes >= Math.min(SESSION_MIN_MINUTES, to - from);
+  };
+
+  const offPeriods = new Set(onDay.map((leave) => leave.half_day_period));
+  let credit = 0;
+  if (!offPeriods.has('morning') && attended(start, start + half)) credit += 0.5;
+  if (!offPeriods.has('afternoon') && attended(end - half, end)) credit += 0.5;
+  return Math.min(credit, cap);
 }
 
 function minutesOfDay(timestamp: string): number {

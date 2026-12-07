@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { formatDate, formatTime, getTodayString, toDateString } from '@/lib/utils';
 import { LEAVE_TYPE_CONFIG } from '@/lib/leave';
-import { EMPTY_SCHEDULES, fetchWorkSchedules, dayWeight, monthStandardDays, scheduleForDate, halfDayWindow, measurePunctuality, type ScheduleSet } from '@/lib/workSchedule';
+import { dayCredit, EMPTY_SCHEDULES, fetchWorkSchedules, dayWeight, monthStandardDays, scheduleForDate, halfDayWindow, measurePunctuality, type ScheduleSet } from '@/lib/workSchedule';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -298,11 +298,8 @@ export function StaffDeviceAttendance() {
       }
 
       // Tính công ngày này
-      let workCredit = 0;
-      if (earliestIn) {
-        const baseCredit = weight > 0 ? weight : (weekdayIdx === 6 ? 0.5 : 1);
-        workCredit = leave?.half_day ? Math.min(0.5, baseCredit) : baseCredit;
-      }
+      const baseCredit = weight > 0 ? weight : (weekdayIdx === 6 ? 0.5 : 1);
+      const workCredit = dayCredit(schedules, iso, dayRecs, baseCredit, approvedLeaves);
 
       totalWorkDays += workCredit;
       totalWorkHours += hoursWorked;

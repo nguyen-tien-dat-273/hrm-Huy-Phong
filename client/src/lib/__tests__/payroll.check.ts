@@ -8,7 +8,7 @@ import {
   computePayslip, orderMechanismRows, splitOvertimeHours, summarisePeriod, systemScope,
   type MechanismRow, type PayrollAdjustment,
 } from '../payroll';
-import {
+import { dayCredit,
   EMPTY_SCHEDULES, measurePunctuality, monthStandardBreakdown, monthStandardDays, type ScheduleSet,
 } from '../workSchedule';
 import { toPayrollParams, type PayrollParamVersion } from '../payrollSettings';
@@ -460,7 +460,7 @@ const att = [
 ] as any[];
 const leaveReqs = [{ user_id: 'u1', start_date: '2026-09-07', end_date: '2026-09-08', half_day: false }] as any[];
 const summary = summarisePeriod(att, leaveReqs, new Date(2026, 8, 1), 8);
-check('ngày công đếm theo ngày duy nhất', summary.workDays, 2);
+check('ngày công đếm một lần, thiếu check-out chưa có công', summary.workDays, 1);
 check('giờ làm', summary.workHours, 18);
 check('thiếu check-out', summary.missingCheckout, 1);
 check('ngày phép trong tháng', summary.leaveDays, 2);
@@ -479,7 +479,7 @@ check('ngày lễ không đè lên ngày đã đi làm', withHolidays.holidayDay
 check('ngày lễ trong kỳ nghỉ không bị tính là ngày phép', withHolidays.leaveDays, 1);
 // Điều PHẢI giữ nguyên là TỔNG — đổi cách quy kết giữa phép và lễ không được
 // làm đổi số tiền. Trước khi sửa: 2 công + 2 phép + 1 lễ. Sau: 2 + 1 + 2.
-check('đổi cách quy kết không làm đổi tổng ngày hưởng lương', withHolidays.paidDays, 5);
+check('đổi cách quy kết không làm đổi tổng ngày hưởng lương', withHolidays.paidDays, 4);
 check('tổng luôn bằng ba thành phần cộng lại',
   withHolidays.paidDays,
   withHolidays.workDays + withHolidays.leaveDays + withHolidays.holidayDays);
@@ -751,6 +751,24 @@ check('… còn không có đơn thì vẫn là đi muộn',
 const nghiCaNgayVanDiLam = summarisePeriod(diChieu, [{ ...nghiSang[0], half_day: false, half_day_period: null }],
   new Date(2026, 7, 1), 8, [], lichT7Nua);
 check('đơn nghỉ cả ngày mà vẫn quẹt máy: không trả hai lần', nghiCaNgayVanDiLam.paidDays, 1);
+
+// --- Công theo buổi (ca 08:00–17:00, nghỉ trưa 60 phút) -----------------------
+const caNgay: ScheduleSet = {
+  supported: true, schedules: [{ ...schedules.schedules[0], end_time: '17:00', break_minutes: 60 }],
+};
+const cap = (from: string, to: string | null) => ({
+  check_in_time: `2026-08-04T${from}:00`, check_out_time: to ? `2026-08-04T${to}:00` : null,
+});
+const cong = (...pairs: ReturnType<typeof cap>[]) => dayCredit(caNgay, '2026-08-04', pairs, 1);
+check('chỉ có giờ vào: chưa có công', cong(cap('08:00', null)), 0);
+check('vào sáng ra chiều: 1 công', cong(cap('08:00', '17:00')), 1);
+check('ra buổi trưa: 0,5 công', cong(cap('08:00', '12:00')), 0.5);
+check('chỉ làm buổi chiều: 0,5 công', cong(cap('13:00', '17:00')), 0.5);
+check('ra trưa rồi vào lại: 1 công', cong(cap('08:00', '12:00'), cap('13:00', '17:00')), 1);
+check('về sớm 16:45 vẫn đủ công', cong(cap('08:20', '16:45')), 1);
+check('buổi chiều dưới 2 giờ: không tính buổi chiều', cong(cap('08:00', '14:30')), 0.5);
+check('tháng khoá từ trước giữ cách cũ',
+  dayCredit({ ...caNgay, legacyMonths: new Set(['2026-08']) }, '2026-08-04', [cap('08:00', null)], 1), 1);
 
 // --- Công thức: IF chỉ tính nhánh được chọn, ROUND(x, -3), biểu bậc thang ----
 check('IF không nổ chia 0 ở nhánh không chọn',

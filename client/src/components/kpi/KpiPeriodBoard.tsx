@@ -3,6 +3,9 @@
 // mở lại phiếu đã khoá có biên bản.
 // ============================================================================
 
+import { UnlockPeriodDialog } from '@/components/ui/UnlockPeriodDialog';
+import { useAuth } from '@/contexts/AuthContext';
+import { canUnlockPeriods } from '@/lib/permissions';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -25,7 +28,7 @@ import {
   type KpiSettings, type KpiSheet, type KpiSheetStatus,
 } from '@/lib/kpi';
 import {
-  decideReopen, lockPeriod, openKpiFile, openPeriod, requestReopen, setExempt, syncPayroll, unlockPeriod, uploadKpiFile,
+  decideReopen, lockPeriod, openKpiFile, openPeriod, requestReopen, setExempt, syncPayroll, uploadKpiFile,
   type KpiWorkspace,
 } from '@/lib/kpiData';
 import { formatDateTime } from '@/lib/utils';
@@ -43,6 +46,7 @@ export function KpiPeriodBoard({
   onChanged: () => void;
   monthPicker: ReactNode;
 }) {
+  const { profile } = useAuth();
   const { toast } = useToast();
   const confirm = useConfirm();
   const [unitFilter, setUnitFilter] = useState('');
@@ -58,7 +62,6 @@ export function KpiPeriodBoard({
   const [rejectNote, setRejectNote] = useState('');
   const [deadlinesOpen, setDeadlinesOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
-  const [unlockReason, setUnlockReason] = useState('');
 
   const period = data.period;
   const locked = period?.status === 'LOCKED';
@@ -116,17 +119,6 @@ export function KpiPeriodBoard({
     setBusy(null);
     if (error) { toast(error, 'error'); return; }
     toast(`Đã khoá sổ KPI tháng ${label}.`);
-    onChanged();
-  };
-
-  const handleUnlock = async () => {
-    setBusy('unlock');
-    const { error } = await unlockPeriod(month, unlockReason.trim());
-    setBusy(null);
-    if (error) { toast(error, 'error'); return; }
-    toast(`Đã mở khoá sổ KPI tháng ${label}.`);
-    setUnlockOpen(false);
-    setUnlockReason('');
     onChanged();
   };
 
@@ -277,7 +269,7 @@ export function KpiPeriodBoard({
               <Lock className="h-3.5 w-3.5" /> {busy === 'lock' ? 'Đang khoá…' : 'Khoá sổ'}
             </Button>
           )}
-          {(viewer.canClose || viewer.isBoard) && locked && (
+          {(viewer.canClose || viewer.isBoard || canUnlockPeriods(profile)) && locked && (
             <Button size="xs" square variant="outline" className={BAR_BUTTON} onClick={() => setUnlockOpen(true)} disabled={!!busy}>
               <Unlock className="h-3.5 w-3.5" /> Mở khoá sổ
             </Button>
@@ -455,16 +447,7 @@ export function KpiPeriodBoard({
         )}
       </Modal>
 
-      <Modal square open={unlockOpen} onClose={() => setUnlockOpen(false)} title={`Mở khoá sổ ${label}`} size="sm">
-        <div className="space-y-3">
-          <Textarea label="Lý do" required rows={3} value={unlockReason}
-            onChange={(event) => setUnlockReason(event.target.value)} autoFocus />
-          <FormActions>
-            <Button variant="outline" onClick={() => setUnlockOpen(false)}>Huỷ</Button>
-            <Button onClick={() => void handleUnlock()} disabled={unlockReason.trim().length < 3 || !!busy}>Mở khoá</Button>
-          </FormActions>
-        </div>
-      </Modal>
+      <UnlockPeriodDialog open={unlockOpen} target="KPI" month={month} onClose={() => setUnlockOpen(false)} onDone={onChanged} />
 
       <Modal square open={!!rejectId} onClose={() => setRejectId(null)} title="Không duyệt mở lại" size="sm">
         <div className="space-y-3">
