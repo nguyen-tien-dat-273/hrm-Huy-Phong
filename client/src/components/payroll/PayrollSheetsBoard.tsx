@@ -2,8 +2,7 @@
 // Thiết lập lương → Bảng lương: khai các bảng xem như sheet Excel (BL 01, BL 02,
 // Lương cắt lô, Nghỉ phép, Đầu chai, Làm thêm giờ…).
 // ----------------------------------------------------------------------------
-// Mỗi bảng: tên, ai có mặt (người có một trong các dòng đã chọn, thuộc đơn vị đã
-// chọn), danh sách cột. Cột lấy số từ đầu mục / chấm công / phép năm / tổng
+// Mỗi bảng: tên, ai có mặt (thuộc đơn vị đã chọn hoặc được thêm tay), danh sách cột. Cột lấy số từ đầu mục / chấm công / phép năm / tổng
 // phiếu; cột liền nhau cùng "Nhóm" gộp thành tiêu đề hai tầng. Cột còn mang cách
 // trình bày như file Excel: định dạng, độ rộng, ẩn, nằm ngoài vùng in. Bảng chỉ
 // để xem và nhập số liệu tháng — không đổi cách tính.
@@ -33,7 +32,7 @@ interface Draft {
   subtitle: string;
   show_standard_days: boolean;
   group_by_unit: boolean;
-  require_codes: string[];
+  person_ids: string[];
   unit_ids: string[];
   columns: SheetColumn[];
 }
@@ -43,11 +42,11 @@ const toDraft = (sheet: PayrollSheet | null): Draft => (sheet
     id: sheet.id, name: sheet.name, title: sheet.title ?? '', form_code: sheet.form_code ?? '',
     issuer: sheet.issuer ?? '', subtitle: sheet.subtitle ?? '', show_standard_days: sheet.show_standard_days,
     group_by_unit: sheet.group_by_unit,
-    require_codes: [...sheet.require_codes], unit_ids: [...sheet.unit_ids], columns: sheet.columns.map((column) => ({ ...column })),
+    person_ids: [...sheet.person_ids], unit_ids: [...sheet.unit_ids], columns: sheet.columns.map((column) => ({ ...column })),
   }
   : {
     id: null, name: '', title: '', form_code: '', issuer: '', subtitle: '', show_standard_days: false, group_by_unit: false,
-    require_codes: [], unit_ids: [], columns: [],
+    person_ids: [], unit_ids: [], columns: [],
   });
 
 const cellInput = 'h-8 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 outline-none focus:border-indigo-600 disabled:bg-slate-100 dark:disabled:bg-slate-800/60';
@@ -116,11 +115,12 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
     ...TOTAL_SOURCES.map((item) => ({ value: `TOTAL:${item.code}`, label: item.name, detail: SOURCE_LABEL.TOTAL })),
     ...INFO_SOURCES.map((item) => ({ value: `INFO:${item.code}`, label: item.name, detail: SOURCE_LABEL.INFO })),
   ], [components]);
-  const componentOptions = useMemo<DropdownOption[]>(
-    () => components.filter((component) => !draft.require_codes.includes(component.code))
-      .map((component) => ({ value: component.code, label: component.name })),
-    [components, draft.require_codes],
+  const personOptions = useMemo<DropdownOption[]>(
+    () => data.profiles.filter((person) => person.is_active !== false && !draft.person_ids.includes(person.id))
+      .map((person) => ({ value: person.id, label: person.name, detail: person.employee_code ?? undefined })),
+    [data.profiles, draft.person_ids],
   );
+  const personName = (id: string) => data.profiles.find((person) => person.id === id)?.name ?? 'Nhân viên đã ẩn';
   const unitOptions = useMemo<DropdownOption[]>(
     () => data.units.filter((unit) => !draft.unit_ids.includes(unit.id)).map((unit) => ({ value: unit.id, label: unit.name })),
     [data.units, draft.unit_ids],
@@ -169,7 +169,7 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
       show_standard_days: draft.show_standard_days,
       group_by_unit: draft.group_by_unit,
       sort_order: selected?.sort_order ?? (Math.max(0, ...sheets.map((sheet) => sheet.sort_order)) + 10),
-      require_codes: draft.require_codes,
+      person_ids: draft.person_ids,
       unit_ids: draft.unit_ids,
       columns: draft.columns,
     });
@@ -280,29 +280,29 @@ export function PayrollSheetsBoard({ data, canManage, onChanged }: {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <p className="mb-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">Chỉ người có dòng</p>
+                <p className="mb-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">Thêm người</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {draft.require_codes.map((code) => (
-                    <span key={code} className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
-                      {componentName(code)}
+                  {draft.person_ids.map((id) => (
+                    <span key={id} className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                      {personName(id)}
                       {!readOnly && (
-                        <button type="button" aria-label={`Bỏ ${componentName(code)}`} onClick={() => patch({ require_codes: draft.require_codes.filter((item) => item !== code) })}>
+                        <button type="button" aria-label={`Bỏ ${personName(id)}`} onClick={() => patch({ person_ids: draft.person_ids.filter((item) => item !== id) })}>
                           <X className="h-3 w-3" />
                         </button>
                       )}
                     </span>
                   ))}
-                  {draft.require_codes.length === 0 && <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mọi người</span>}
+                  {draft.person_ids.length === 0 && <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Chưa thêm ai</span>}
                 </div>
                 {!readOnly && (
                   <Dropdown
                     className="mt-2"
                     compact
                     value=""
-                    placeholder="Thêm dòng…"
-                    options={componentOptions}
-                    onChange={(code) => code && patch({ require_codes: [...draft.require_codes, code] })}
-                    aria-label="Thêm dòng bắt buộc"
+                    placeholder="Thêm người…"
+                    options={personOptions}
+                    onChange={(id) => id && patch({ person_ids: [...draft.person_ids, id] })}
+                    aria-label="Thêm người"
                   />
                 )}
               </div>

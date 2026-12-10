@@ -25,7 +25,8 @@ import { useConfirm } from '@/contexts/ConfirmContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
-import { ADMIN_FUNCTION_CODES, ADMIN_FUNCTIONS, ADMIN_PERMISSIONS, PERMISSION_LABELS, isFullAdmin, type AdminFunctionCode, type AdminPermission } from '@/lib/permissions';
+import { ADMIN_FUNCTION_CODES, ADMIN_FUNCTIONS, ADMIN_PERMISSIONS, PERMISSION_LABELS, isFullAdmin, type AdminFunctionCode, type AdminPermission, type FunctionActionMap } from '@/lib/permissions';
+import { loadFunctionActions, saveFunctionActions } from '@/lib/functionActions';
 import { MODULES_BY_PERMISSION } from '@/config/navigation';
 import { Tabs } from '@/components/ui/Tabs';
 import { FilterChips } from '@/components/ui/FilterChips';
@@ -142,7 +143,7 @@ export function AdminOrganization() {
   });
   /** Bang noi organization_unit_managers da ton tai chua. */
   const [multiManagerSupported, setMultiManagerSupported] = useState(true);
-  const [positionForm, setPositionForm] = useState({ code: '', title: '', unit_id: '', reports_to_position_id: '', is_manager: false, permissions: [] as string[], function_permissions: [] as AdminFunctionCode[] });
+  const [positionForm, setPositionForm] = useState({ code: '', title: '', unit_id: '', reports_to_position_id: '', is_manager: false, permissions: [] as string[], function_permissions: [] as AdminFunctionCode[], function_actions: {} as FunctionActionMap });
   const [assignmentForm, setAssignmentForm] = useState({
     user_id: '', employee_code: '', unit_id: '', position_id: '', manager_id: '',
     hire_date: '', employment_status: 'active' as EmploymentStatus,
@@ -155,10 +156,13 @@ export function AdminOrganization() {
      */
     permissions: [] as AdminPermission[],
     function_permissions: [] as AdminFunctionCode[],
+    function_actions: {} as FunctionActionMap,
   });
   const [assignmentDefaultUnitId, setAssignmentDefaultUnitId] = useState('');
   /** Quyen chuc nang cap rieng theo tai khoan: userId -> ma chuc nang. */
   const [userFunctionPermissions, setUserFunctionPermissions] = useState<Record<string, string[]>>({});
+  const [positionActions, setPositionActions] = useState<Record<string, FunctionActionMap>>({});
+  const [userActions, setUserActions] = useState<Record<string, FunctionActionMap>>({});
   const [profileFunctionPermissionsSupported, setProfileFunctionPermissionsSupported] = useState(true);
 
   const load = async (silent = false) => {
@@ -189,6 +193,8 @@ export function AdminOrganization() {
       userFunctionMap[item.user_id] = [...(userFunctionMap[item.user_id] || []), item.function_code];
     }
     setUserFunctionPermissions(userFunctionMap);
+    setPositionActions(await loadFunctionActions('position'));
+    setUserActions(await loadFunctionActions('user'));
     // Chua chay migration 20261002100000 thi khoi quyen rieng tu an di, phan
     // con lai cua man phan cong chay nhu cu.
     setProfileFunctionPermissionsSupported(!userFunctionResult.error);
@@ -698,6 +704,10 @@ export function AdminOrganization() {
           );
           error = functionResult.error;
         }
+        if (!error) {
+          const actionError = await saveFunctionActions('position', savedPositionId, positionForm.function_permissions, positionForm.function_actions);
+          if (actionError) toast('Đã lưu vị trí nhưng chưa lưu được thao tác: ' + actionError, 'warning');
+        }
       }
     }
     setSubmitting(false);
@@ -705,7 +715,7 @@ export function AdminOrganization() {
     toast(editingPosition ? 'Đã cập nhật vị trí/chức danh.' : 'Đã thêm vị trí/chức danh.', 'success');
     setPositionModal(false);
     setEditingPosition(null);
-    setPositionForm({ code: '', title: '', unit_id: '', reports_to_position_id: '', is_manager: false, permissions: [], function_permissions: [] });
+    setPositionForm({ code: '', title: '', unit_id: '', reports_to_position_id: '', is_manager: false, permissions: [], function_permissions: [], function_actions: {} });
     void load();
   };
 
@@ -869,13 +879,13 @@ export function AdminOrganization() {
     setEditingPosition(null);
     // Vi tri cap cong ty gan thang vao phap nhan dang mo; con muon gan vao
     // phong ban thi doi lai trong o "Thuoc don vi".
-    setPositionForm({ code: '', title: '', unit_id: activeCompany?.id ?? '', reports_to_position_id: '', is_manager: false, permissions: [], function_permissions: [] });
+    setPositionForm({ code: '', title: '', unit_id: activeCompany?.id ?? '', reports_to_position_id: '', is_manager: false, permissions: [], function_permissions: [], function_actions: {} });
     setPositionModal(true);
   };
 
   const openEditPosition = (position: JobPosition) => {
     setEditingPosition(position);
-    setPositionForm({ code: position.code, title: position.title, unit_id: position.unit_id, reports_to_position_id: position.reports_to_position_id || '', is_manager: position.is_manager, permissions: positionPermissions[position.id] || [], function_permissions: (positionFunctionPermissions[position.id] || []).filter((item): item is AdminFunctionCode => item.startsWith('admin.')) });
+    setPositionForm({ code: position.code, title: position.title, unit_id: position.unit_id, reports_to_position_id: position.reports_to_position_id || '', is_manager: position.is_manager, permissions: positionPermissions[position.id] || [], function_permissions: (positionFunctionPermissions[position.id] || []).filter((item): item is AdminFunctionCode => item.startsWith('admin.')), function_actions: positionActions[position.id] ?? {} });
     setPositionModal(true);
   };
 
@@ -1152,6 +1162,7 @@ export function AdminOrganization() {
     function_permissions: (userFunctionPermissions[user?.id ?? ''] ?? []).filter(
       (code): code is AdminFunctionCode => (ADMIN_FUNCTION_CODES as readonly string[]).includes(code),
     ),
+    function_actions: userActions[user?.id ?? ''] ?? ({} as FunctionActionMap),
   });
 
   const openAssignment = (user?: Profile, defaultUnitId?: string) => {
@@ -1252,6 +1263,18 @@ export function AdminOrganization() {
             setSubmitting(false);
             return toast('Đã lưu phân công nhưng không cấp được quyền chức năng: ' + describeDbError(grantError), 'error');
           }
+        }
+      }
+    }
+
+    if (canManagePositionPermissions && profileFunctionPermissionsSupported) {
+      const before = ownGrantsOf(userById.get(assignmentForm.user_id));
+      if (JSON.stringify(before.function_actions) !== JSON.stringify(assignmentForm.function_actions)
+        || before.function_permissions.length !== assignmentForm.function_permissions.length) {
+        const actionError = await saveFunctionActions('user', assignmentForm.user_id, assignmentForm.function_permissions, assignmentForm.function_actions);
+        if (actionError) {
+          setSubmitting(false);
+          return toast('Đã lưu phân công nhưng chưa lưu được thao tác: ' + actionError, 'error');
         }
       }
     }
@@ -2109,7 +2132,7 @@ export function AdminOrganization() {
             <legend className="px-1 text-sm font-semibold text-slate-700">Quyền module mặc định</legend>
             <StaffFunctionSummary />
             <div className="mt-2 grid gap-2 sm:grid-cols-2">{ADMIN_PERMISSIONS.map((permission) => <label key={permission} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-white/70"><input type="checkbox" checked={positionForm.permissions.includes(permission)} onChange={(event) => setPositionForm({ ...positionForm, permissions: event.target.checked ? [...positionForm.permissions, permission] : positionForm.permissions.filter((item) => item !== permission) })} className="mt-0.5 h-4 w-4 accent-indigo-600" /><span className="min-w-0"><span className="font-medium">{(MODULES_BY_PERMISSION[permission] ?? [PERMISSION_LABELS[permission].label]).join(' · ')}</span><span className="block text-xs text-slate-600">{PERMISSION_LABELS[permission].desc}</span><PermissionFunctionList permission={permission} compact /></span></label>)}</div>
-            <FunctionPermissionPicker selected={positionForm.function_permissions} onChange={(function_permissions) => setPositionForm({ ...positionForm, function_permissions, permissions: Array.from(new Set([...positionForm.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) })} disabled={!canManagePositionPermissions || !positionFunctionPermissionsSupported} />
+            <FunctionPermissionPicker actions={positionForm.function_actions} onActionsChange={(function_actions) => setPositionForm({ ...positionForm, function_actions })} selected={positionForm.function_permissions} onChange={(function_permissions) => setPositionForm({ ...positionForm, function_permissions, permissions: Array.from(new Set([...positionForm.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) })} disabled={!canManagePositionPermissions || !positionFunctionPermissionsSupported} />
             {!canManagePositionPermissions && <p className="mt-2 text-xs text-amber-700">Chỉ Admin/CEO mới được thay đổi mẫu quyền theo vị trí.</p>}
             {!positionPermissionsSupported && <p className="mt-2 text-xs text-amber-700">Hãy chạy migration mẫu quyền theo vị trí trên Supabase để bật chức năng này.</p>}
             {!positionFunctionPermissionsSupported && <p className="mt-2 text-xs text-amber-700">Để gán chức năng nâng cao, hãy chạy migration quyền chức năng linh hoạt trên Supabase.</p>}
@@ -2214,6 +2237,8 @@ export function AdminOrganization() {
 
             {profileFunctionPermissionsSupported ? (
               <FunctionPermissionPicker
+                actions={assignmentForm.function_actions}
+                onActionsChange={(function_actions) => setAssignmentForm({ ...assignmentForm, function_actions })}
                 selected={assignmentForm.function_permissions}
                 onChange={(function_permissions) => setAssignmentForm({
                   ...assignmentForm,

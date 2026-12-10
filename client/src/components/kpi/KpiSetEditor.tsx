@@ -30,6 +30,7 @@ import {
 } from '@/lib/kpi';
 import { saveSet, type KpiWorkspace, type SetDraftItem } from '@/lib/kpiData';
 import { unitLineage } from '@/lib/orgUnits';
+import { getTodayString } from '@/lib/utils';
 
 export type KpiTargetKind = 'PERSON' | 'POSITION' | 'UNIT' | 'TEMPLATE';
 
@@ -118,7 +119,7 @@ function toPayload(items: DraftItem[]): SetDraftItem[] {
   }));
 }
 
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const thisMonth = () => getTodayString().slice(0, 7);
 
 export function KpiSetEditor({ data, target, set, copyFrom, defaultName, embedded = false, titleSlot, onToggleLock, onCancel, onSaved }: {
   data: KpiWorkspace;

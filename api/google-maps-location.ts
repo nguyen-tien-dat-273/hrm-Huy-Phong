@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { parseBody, readBearer } from './_http.js';
 
 type ApiRequest = {
   method?: string;
@@ -17,20 +18,6 @@ const APP_USER_AGENT = process.env.APP_USER_AGENT || 'HuyPhongHRM/1.0 (self-host
 
 function fail(response: ApiResponse, status: number, error: string) {
   response.status(status).json({ error });
-}
-
-function readBearer(request: ApiRequest) {
-  const raw = request.headers.authorization;
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.startsWith('Bearer ') ? value.slice(7).trim() : null;
-}
-
-function parseBody(body: unknown): Record<string, unknown> {
-  if (body && typeof body === 'object') return body as Record<string, unknown>;
-  if (typeof body === 'string') {
-    try { return JSON.parse(body) as Record<string, unknown>; } catch { return {}; }
-  }
-  return {};
 }
 
 function allowedGoogleMapsUrl(value: string) {
@@ -72,20 +59,44 @@ function placeNameFromUrl(value: string) {
   }
 }
 
+/** Đọc tối đa `limit` byte đầu của thân, rồi ngắt luôn — không tải cả trang. */
+async function readCapped(result: Response, limit: number) {
+  if (!result.body) return '';
+  const reader = result.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  while (text.length < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel().catch(() => undefined);
+  return text.slice(0, limit);
+}
+
 async function resolveGoogleUrl(inputUrl: string) {
   if (parseCoordinates(inputUrl)) return { resolvedUrl: inputUrl, html: '' };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const result = await fetch(inputUrl, {
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: { 'User-Agent': APP_USER_AGENT, Accept: 'text/html' },
-    });
-    const resolvedUrl = result.url;
-    if (!allowedGoogleMapsUrl(resolvedUrl)) throw new Error('Link chuyển hướng ra ngoài Google Maps.');
-    const html = (await result.text()).slice(0, 1_000_000);
-    return { resolvedUrl, html };
+    // Tự đi theo từng lần chuyển hướng: kiểm tra máy chủ ĐÍCH trước khi gọi,
+    // không gọi rồi mới kiểm tra.
+    let current = inputUrl;
+    for (let hop = 0; hop < 5; hop += 1) {
+      if (!allowedGoogleMapsUrl(current)) throw new Error('Link chuyển hướng ra ngoài Google Maps.');
+      const result = await fetch(current, {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { 'User-Agent': APP_USER_AGENT, Accept: 'text/html' },
+      });
+      const location = result.headers.get('location');
+      if (result.status >= 300 && result.status < 400 && location) {
+        current = new URL(location, current).toString();
+        continue;
+      }
+      return { resolvedUrl: current, html: await readCapped(result, 1_000_000) };
+    }
+    throw new Error('Link chuyển hướng quá nhiều lần.');
   } finally {
     clearTimeout(timeout);
   }

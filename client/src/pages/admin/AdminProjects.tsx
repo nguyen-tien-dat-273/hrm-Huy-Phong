@@ -7,6 +7,7 @@ import { Plus, FolderKanban, Calendar, Users as UsersIcon, Edit3, Trash2, Extern
 import { Card } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
@@ -318,20 +319,8 @@ export function AdminProjects() {
                     <ExternalLink className="w-3.5 h-3.5" />
                     Chi tiết
                   </Button>
-                  {portfolioManager && <button
-                    onClick={() => openEdit(project)}
-                    title="Sửa dự án"
-                    className="p-2 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>}
-                  {portfolioManager && <button
-                    onClick={() => handleDelete(project)}
-                    title="Ẩn dự án"
-                    className="p-2 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>}
+                  {portfolioManager && <IconButton label="Sửa dự án" onClick={() => openEdit(project)}><Edit3 className="w-4 h-4" /></IconButton>}
+                  {portfolioManager && <IconButton label="Ẩn dự án" tone="danger" onClick={() => handleDelete(project)}><Trash2 className="w-4 h-4" /></IconButton>}
                 </div>
               </div>
             </div>

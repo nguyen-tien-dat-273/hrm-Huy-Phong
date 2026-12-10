@@ -1,5 +1,5 @@
 // ============================================================================
-// Xuất / in Bảng công theo mẫu "BẢNG THỐNG KÊ CHẤM CÔNG" (sheet Tong hop của 1.BCC).
+// Xuất / in Bảng công theo mẫu "BẢNG CHẤM CÔNG" (sheet Tong hop của 1.BCC).
 // ----------------------------------------------------------------------------
 // Một mô hình (`TimesheetDoc`) → file .xlsx (exceljs: ô gộp, viền, Times New Roman,
 // A4 ngang vừa chiều ngang, lặp 2 dòng tiêu đề) và trang in HTML cùng cột. Một
@@ -27,7 +27,7 @@ export interface TimesheetDocRow {
   /** Tên phòng ban; các dòng cùng phòng phải đứng liền nhau. */
   department: string;
   name: string;
-  /** Mỗi ngày một ô: giờ vào "07:56" hoặc ký hiệu P, P/2, KL, KL/2, NL. */
+  /** Mỗi ngày một ô: số công "1", "0,5" hoặc ký hiệu P, P/2, KL, KL/2, NL. */
   cells: string[];
   /** Các số theo `TS_SUM_HEADERS`; null = để trống. */
   sums: Array<number | null>;
@@ -37,8 +37,6 @@ export interface TimesheetDocRow {
 export interface TimesheetDocInput {
   filename: string;
   company: string;
-  /** Dòng đơn vị lập dưới tên công ty. */
-  unit: string;
   title: string;
   /** "T.5", "T.6", … "CN" — một nhãn cho mỗi ngày trong tháng. */
   weekdays: string[];
@@ -59,7 +57,7 @@ const signers = (input: TimesheetDocInput) => signerSlots('timesheet').map((slot
 }));
 
 /** Độ rộng cột theo mẫu (đơn vị ký tự). */
-const W = { stt: 4.7, name: 24, vao: 4.7, day: 5.9, sum: [6.6, 7.4, 6.1, 7, 8.4, 7.6, 9.1], note: 50.1 };
+const W = { stt: 4.7, name: 24, day: 5.9, sum: [6.6, 7.4, 6.1, 7, 8.4, 7.6, 9.1], note: 50.1 };
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -87,20 +85,20 @@ export async function buildTimesheetWorkbook(input: TimesheetDocInput, extra?: (
   const ExcelJS = ((mod as unknown as { default?: ExcelModule }).default ?? mod) as ExcelModule;
   const book = new ExcelJS.Workbook();
   const days = input.weekdays.length;
-  const firstDay = 4;
+  const firstDay = 3;
   const sumStart = firstDay + days;
   const noteCol = sumStart + SUM_COUNT;
   const n = noteCol;
 
   {
     const sheet = book.addWorksheet('Tổng hợp', {
-      views: [{ showGridLines: false, state: 'frozen', xSplit: 3, ySplit: 5 }],
+      views: [{ showGridLines: false, state: 'frozen', xSplit: 2, ySplit: 5 }],
       pageSetup: {
         paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
         margins: { left: 0.2, right: 0.2, top: 0.3, bottom: 0.3, header: 0.2, footer: 0.2 },
       },
     });
-    const widths = [W.stt, W.name, W.vao, ...Array<number>(days).fill(W.day), ...W.sum, W.note];
+    const widths = [W.stt, W.name, ...Array<number>(days).fill(W.day), ...W.sum, W.note];
     widths.forEach((w, i) => { sheet.getColumn(i + 1).width = w; });
 
     const put = (r: number, c: number, value: string | number | null, o: { bold?: boolean; italic?: boolean; size?: number; align?: 'left' | 'center' | 'right'; border?: boolean; wrap?: boolean } = {}) => {
@@ -118,8 +116,7 @@ export async function buildTimesheetWorkbook(input: TimesheetDocInput, extra?: (
 
     // Đầu phiếu
     const printLast = sumStart + PRINT_SUMS - 1;
-    put(1, 1, `Công ty: ${input.company}`, { bold: true });
-    put(2, 1, input.unit, { bold: true });
+    put(1, 1, input.company, { bold: true });
     put(2, sumStart, `Công chuẩn: ${input.congChuan}`);
     put(3, 1, input.title, { bold: true, size: 14, align: 'center' });
     merge(3, 1, 3, printLast);
@@ -127,7 +124,7 @@ export async function buildTimesheetWorkbook(input: TimesheetDocInput, extra?: (
 
     // Tiêu đề bảng: hai tầng (ngày / thứ)
     const h1 = 4; const h2 = 5;
-    ['STT', 'Tên nhân viên', ''].forEach((t, i) => {
+    ['STT', 'Tên nhân viên'].forEach((t, i) => {
       put(h1, i + 1, t, { bold: true, size: 10, align: 'center', border: true, wrap: true });
       merge(h1, i + 1, h2, i + 1);
     });
@@ -158,7 +155,6 @@ export async function buildTimesheetWorkbook(input: TimesheetDocInput, extra?: (
       }
       put(r, 1, i + 1, { size: 10, align: 'center', border: true });
       put(r, 2, row.name, { size: 10, border: true });
-      put(r, 3, 'Vào', { size: 10, align: 'center', border: true });
       row.cells.forEach((text, d) => put(r, firstDay + d, text, { size: 10, align: 'center', border: true }));
       row.sums.forEach((v, k) => put(r, sumStart + k, v, { size: 10, align: 'center', border: true }));
       put(r, noteCol, row.note ?? '', { size: 10, border: true, wrap: true });
@@ -231,15 +227,15 @@ export function buildTimesheetPrintHtml(input: TimesheetDocInput): string {
   const dayHead = Array.from({ length: days }, (_, d) => `<th>${d + 1}</th>`).join('');
   const wdHead = input.weekdays.map((w) => `<th>${esc(w)}</th>`).join('');
   const sumHead = TS_SUM_HEADERS.slice(0, PRINT_SUMS).map((t) => `<th rowspan="2" class="sum">${esc(t)}</th>`).join('');
-  const thead = `<thead><tr><th rowspan="2">STT</th><th rowspan="2">Tên nhân viên</th><th rowspan="2"></th>${dayHead}${sumHead}</tr><tr>${wdHead}</tr></thead>`;
+  const thead = `<thead><tr><th rowspan="2">STT</th><th rowspan="2">Tên nhân viên</th>${dayHead}${sumHead}</tr><tr>${wdHead}</tr></thead>`;
 
   const band = (row: TimesheetDocRow, i: number) => (i === 0 || input.rows[i - 1].department !== row.department
-    ? `<tr class="band"><td colspan="${3 + days + PRINT_SUMS}">${esc(row.department)}</td></tr>`
+    ? `<tr class="band"><td colspan="${2 + days + PRINT_SUMS}">${esc(row.department)}</td></tr>`
     : '');
-  const body = input.rows.map((row, i) => `${band(row, i)}<tr><td>${i + 1}</td><td class="l">${esc(row.name)}</td><td>Vào</td>${
+  const body = input.rows.map((row, i) => `${band(row, i)}<tr><td>${i + 1}</td><td class="l">${esc(row.name)}</td>${
     row.cells.map((c) => `<td class="d${/^\d/.test(c) ? '' : ' sym'}">${esc(c)}</td>`).join('')
   }${row.sums.slice(0, PRINT_SUMS).map((v) => `<td>${numText(v)}</td>`).join('')}</tr>`).join('');
-  const totalRow = `<tr class="b"><td colspan="2">Cộng</td><td></td><td colspan="${days}"></td>${sumRows(input.rows).slice(0, PRINT_SUMS).map((v) => `<td>${numText(v)}</td>`).join('')}</tr>`;
+  const totalRow = `<tr class="b"><td colspan="2">Cộng</td><td colspan="${days}"></td>${sumRows(input.rows).slice(0, PRINT_SUMS).map((v) => `<td>${numText(v)}</td>`).join('')}</tr>`;
   const legend = TS_LEGEND.map(([code, text]) => `<div><b>${esc(code)}</b> ${esc(text)}</div>`).join('');
   const signBoxes = signers(input).map(({ role, name }) => `<div class="s"><b>${esc(role)}</b><div class="gap"></div><b>${esc(name)}</b></div>`).join('');
 
@@ -270,8 +266,7 @@ tbody tr { height: 6.4mm; }
 .sign .row { display: flex; justify-content: space-around; margin-top: 4px; }
 .sign .s { flex: 1; } .sign .gap { height: 46px; }
 </style></head><body>
-<div class="co">Công ty: ${esc(input.company)}</div>
-<div class="co">${esc(input.unit)}</div>
+<div class="co">${esc(input.company)}</div>
 <div class="std">Công chuẩn: ${input.congChuan}</div>
 <h1>${esc(input.title)}</h1>
 <table>${thead}<tbody>${body}${totalRow}</tbody></table>

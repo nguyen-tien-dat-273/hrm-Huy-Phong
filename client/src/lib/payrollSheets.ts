@@ -79,7 +79,10 @@ export interface PayrollSheet {
   /** Chia khối theo phòng ban (thứ tự các đơn vị đã chọn), như BL 01. */
   group_by_unit: boolean;
   sort_order: number;
-  require_codes: string[];
+  /** Người thêm tay vào bảng, ngoài các đơn vị đã chọn. */
+  person_ids: string[];
+  /** Người bị bỏ khỏi bảng dù thuộc đơn vị đã chọn. */
+  excluded_ids: string[];
   unit_ids: string[];
   columns: SheetColumn[];
   updated_at?: string;
@@ -152,13 +155,14 @@ export function headerGroups<T extends { group?: string | null }>(columns: reado
   return out;
 }
 
-/** Người có mặt trong bảng: thuộc đơn vị đã chọn (kể cả đơn vị con) và có ít nhất một dòng đã chọn. */
+/** Người có mặt trong bảng: được chọn tay, hoặc thuộc đơn vị đã chọn (kể cả đơn vị con). Chưa chọn gì thì mọi người. */
 export function isSheetMember(
-  sheet: Pick<PayrollSheet, 'require_codes' | 'unit_ids'>,
-  person: { unit_id?: string | null },
-  lineCodes: ReadonlySet<string>,
+  sheet: Pick<PayrollSheet, 'person_ids' | 'unit_ids'> & { excluded_ids?: string[] },
+  person: { id: string; unit_id?: string | null },
   units: readonly OrganizationUnit[],
 ): boolean {
+  if (sheet.person_ids.includes(person.id)) return true;
+  if (sheet.excluded_ids?.includes(person.id)) return false;
   if (sheet.unit_ids.length > 0) {
     const chosen = new Set(sheet.unit_ids);
     const parentOf = new Map(units.map((unit) => [unit.id, unit.parent_id]));
@@ -168,9 +172,9 @@ export function isSheetMember(
       if (chosen.has(current)) { inside = true; break; }
       current = parentOf.get(current) ?? null;
     }
-    if (!inside) return false;
+    return inside;
   }
-  return sheet.require_codes.length === 0 || sheet.require_codes.some((code) => lineCodes.has(code.toUpperCase()));
+  return sheet.person_ids.length === 0;
 }
 
 /** Đơn vị trong danh sách của bảng chứa người này: chính đơn vị của họ hoặc một đơn vị cha. */
@@ -270,13 +274,14 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 export async function fetchLeaveYear(year: number): Promise<{ data: LeaveYear; error: string | null }> {
   const data: LeaveYear = new Map();
   if (!supabase) return { data, error: 'Chưa kết nối Supabase.' };
-  const [requestsRes, ledgerRes, quotaRes] = await Promise.all([
+  const [requestsRes, ledgerRes, quotaRes, overrideRes] = await Promise.all([
     supabase.from('leave_requests')
       .select('user_id, start_date, end_date, days, status, leave_type, is_cancelled')
       .eq('leave_type', 'annual').eq('status', 'approved')
       .lte('start_date', `${year}-12-31`).gte('end_date', `${year}-01-01`),
     supabase.from('leave_ledger').select('*').eq('leave_year', year).eq('leave_type', 'annual'),
     supabase.from('profiles_leave_quota').select('id, annual_leave_quota'),
+    supabase.from('leave_book_overrides').select('user_id, code, value').eq('leave_year', year),
   ]);
   if (requestsRes.error) return { data, error: describeDbError(requestsRes.error) };
 
@@ -315,6 +320,13 @@ export async function fetchLeaveYear(year: number): Promise<{ data: LeaveYear; e
   const quotaOf = new Map(((quotaRes.error ? [] : quotaRes.data || []) as Array<{ id: string; annual_leave_quota: number | null }>)
     .map((row) => [row.id, Number(row.annual_leave_quota) || 0]));
 
+  // Số sửa tay: tháng đè trước khi cộng dồn, tổng đè sau cùng. Ô đã sửa tay đánh dấu MANUAL_<mã>.
+  const overrides = ((overrideRes.error ? [] : overrideRes.data || []) as Array<{ user_id: string; code: string; value: number | null }>)
+    .filter((item) => item.value != null);
+  const isTotalCode = (code: string) => !/_M\d\d$/.test(code);
+  for (const item of overrides) {
+    if (!isTotalCode(item.code)) entry(item.user_id)[item.code] = round2(Number(item.value));
+  }
   for (const userId of new Set([...data.keys(), ...granted.keys(), ...quotaOf.keys()])) {
     const row = entry(userId);
     const used = MONTHS.reduce((sum, month) => sum + (row[`LEAVE_M${month}`] ?? 0), 0);
@@ -324,6 +336,17 @@ export async function fetchLeaveYear(year: number): Promise<{ data: LeaveYear; e
     row.LATE_TOTAL = round2(late);
     row.LEAVE_QUOTA = round2(quota);
     row.LEAVE_REMAIN = round2(quota - used - late);
+  }
+  for (const item of overrides) {
+    const row = entry(item.user_id);
+    if (isTotalCode(item.code)) {
+      row[item.code] = round2(Number(item.value));
+      // Sửa phép năm hoặc phép đã nghỉ thì "còn lại" tính lại, trừ khi chính nó cũng được sửa tay.
+    }
+    row[`MANUAL_${item.code}`] = 1;
+  }
+  for (const [, row] of data) {
+    if (!row.MANUAL_LEAVE_REMAIN) row.LEAVE_REMAIN = round2((row.LEAVE_QUOTA ?? 0) - (row.LEAVE_USED ?? 0) - (row.LATE_TOTAL ?? 0));
   }
   return { data, error: null };
 }
@@ -362,7 +385,8 @@ function sheetFromRow(row: Record<string, unknown>): PayrollSheet {
     show_standard_days: row.show_standard_days === true,
     group_by_unit: row.group_by_unit === true,
     sort_order: Number(row.sort_order) || 0,
-    require_codes: Array.isArray(row.require_codes) ? row.require_codes.map(String) : [],
+    person_ids: Array.isArray(row.person_ids) ? row.person_ids.map(String) : [],
+    excluded_ids: Array.isArray(row.excluded_ids) ? row.excluded_ids.map(String) : [],
     unit_ids: Array.isArray(row.unit_ids) ? row.unit_ids.map(String) : [],
     columns: columns.map((column) => ({
       group: (column.group as string) || null,
@@ -387,11 +411,37 @@ export async function fetchPayrollSheets(): Promise<PayrollSheet[]> {
 
 export async function savePayrollSheet(
   id: string | null,
-  sheet: Omit<PayrollSheet, 'id' | 'updated_at'>,
+  sheet: Omit<PayrollSheet, 'id' | 'updated_at' | 'excluded_ids'> & { excluded_ids?: string[] },
 ): Promise<{ id: string | null; error: string | null }> {
   if (!supabase) return { id: null, error: 'Chưa kết nối Supabase.' };
   const { data, error } = await supabase.rpc('save_payroll_sheet', { p_id: id, p_sheet: sheet });
   return error ? { id: null, error: describeDbError(error) } : { id: String(data), error: null };
+}
+
+export async function setSheetExcluded(id: string, ids: string[]): Promise<string | null> {
+  if (!supabase) return 'Chưa kết nối Supabase.';
+  const { error } = await supabase.rpc('set_payroll_sheet_excluded', { p_id: id, p_ids: ids });
+  return error ? describeDbError(error) : null;
+}
+
+/** Phép đã nghỉ sửa tay của một tháng, theo từng người. Bảng chưa có thì coi như chưa ai sửa. */
+export async function fetchMonthLeaveOverrides(monthStart: string): Promise<Record<string, number>> {
+  if (!supabase) return {};
+  const { data, error } = await supabase.from('leave_book_overrides').select('user_id, value')
+    .eq('leave_year', Number(monthStart.slice(0, 4))).eq('code', `LEAVE_M${monthStart.slice(5, 7)}`);
+  if (error) {
+    if (/leave_book_overrides|schema cache|does not exist/i.test(error.message ?? '')) return {};
+    throw new Error(describeDbError(error));
+  }
+  return Object.fromEntries(((data || []) as Array<{ user_id: string; value: number | null }>)
+    .filter((row) => row.value != null).map((row) => [row.user_id, Number(row.value)]));
+}
+
+/** Sửa tay một ô của bảng Nghỉ phép; value null = trả về số tự tính. */
+export async function saveLeaveOverride(userId: string, year: number, code: string, value: number | null): Promise<string | null> {
+  if (!supabase) return 'Chưa kết nối Supabase.';
+  const { error } = await supabase.rpc('set_leave_book_override', { p_user: userId, p_year: year, p_code: code, p_value: value });
+  return error ? describeDbError(error) : null;
 }
 
 export async function deletePayrollSheet(id: string): Promise<string | null> {

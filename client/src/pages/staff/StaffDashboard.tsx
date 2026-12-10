@@ -5,7 +5,6 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { QuickCheckInCard } from '@/components/attendance/QuickCheckInCard';
 import { UpcomingEventsCard } from '@/components/UpcomingEventsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
@@ -132,8 +131,6 @@ const mList = (memberships || []) as { project_id: string }[];
 
   return (
     <div className="space-y-6">
-      <QuickCheckInCard />
-
       {/* Lịch họp & nhắc nhở sắp tới — tự ẩn khi không có */}
       <UpcomingEventsCard />
 

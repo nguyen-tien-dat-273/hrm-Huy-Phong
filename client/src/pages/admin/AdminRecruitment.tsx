@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
@@ -426,7 +427,7 @@ export function AdminRecruitment() {
       <ToolbarEnd><Button onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" />Lập đề xuất</Button></ToolbarEnd>
     </TableToolbar>
 
-    {loading ? <Card><CardContent><p className="py-12 text-center text-sm text-slate-600">Đang tải đề xuất tuyển dụng...</p></CardContent></Card>
+    {loading ? <Card><CardContent><TableSkeleton rows={5} /></CardContent></Card>
       : loadError ? <Card><CardContent><div className="flex gap-3 rounded-lg bg-amber-50 p-4 text-sm text-amber-800"><AlertTriangle className="h-5 w-5 shrink-0" /><div><p className="font-bold">Chưa thể đọc dữ liệu tuyển dụng</p><p className="mt-1">{loadError}</p></div></div></CardContent></Card>
       : visibleRequests.length === 0 ? <Card><EmptyState icon={<UsersRound className="h-8 w-8" />} title={requests.length === 0 ? 'Chưa có đề xuất tuyển dụng' : 'Không có đề xuất phù hợp bộ lọc'} action={requests.length === 0 ? <Button theme="admin" onClick={() => setRequestOpen(true)}><Plus className="h-4 w-4" />Lập đề xuất</Button> : undefined} /></Card>
       : <div className="stagger-in grid gap-4 xl:grid-cols-2">{pg.rows.map((item) => {

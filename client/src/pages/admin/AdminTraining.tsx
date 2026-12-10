@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Edit3, EyeOff, Plus, Search, Users, Video } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
@@ -139,7 +140,7 @@ export function AdminTraining() {
     <Tabs items={[{ key: 'courses', label: 'Khóa học' }, { key: 'paths', label: 'Lộ trình đào tạo' }] as const} value={tab} onChange={setTab} />
     {tab === 'paths' ? <TrainingPathsBoard /> : <>
     <div className="flex flex-wrap items-center justify-between gap-2"><ToolbarSearch value={query} onChange={setQuery} placeholder="Tìm khóa học, giảng viên…" label="Tìm khóa học" width="sm:w-72" /><Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button></div>
-    {loading ? <Card><CardContent><p className="text-sm text-slate-600 py-10 text-center">Đang tải khóa học...</p></CardContent></Card> : courses.length === 0 ? <Card><EmptyState icon={<BookOpen className="w-8 h-8" />} title="Chưa có khóa học" action={<Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button>} /></Card> : filteredCourses.length === 0 ? <Card><EmptyState icon={<Search className="w-8 h-8" />} title="Không tìm thấy khóa học" /></Card> : <div className="stagger-in grid grid-cols-1 lg:grid-cols-2 gap-4">{pg.rows.map((course) => <Card key={course.id} className="flex flex-col">
+    {loading ? <Card><CardContent><TableSkeleton rows={5} /></CardContent></Card> : courses.length === 0 ? <Card><EmptyState icon={<BookOpen className="w-8 h-8" />} title="Chưa có khóa học" action={<Button onClick={openCreate} theme="admin"><Plus className="w-4 h-4" />Tạo khóa học</Button>} /></Card> : filteredCourses.length === 0 ? <Card><EmptyState icon={<Search className="w-8 h-8" />} title="Không tìm thấy khóa học" /></Card> : <div className="stagger-in grid grid-cols-1 lg:grid-cols-2 gap-4">{pg.rows.map((course) => <Card key={course.id} className="flex flex-col">
       <CardContent className="flex flex-1 flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 break-words font-display text-base font-bold text-slate-900 dark:text-slate-100">{course.title}</h3>

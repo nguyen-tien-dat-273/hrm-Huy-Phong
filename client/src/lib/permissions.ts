@@ -25,6 +25,13 @@ export const ADMIN_FUNCTION_CODES = [
 ] as const;
 export type AdminFunctionCode = (typeof ADMIN_FUNCTION_CODES)[number];
 
+/** Thao tác trong một chức năng. Cấp chức năng mà không hạn chế = đủ cả bốn. */
+export const FUNCTION_ACTIONS = ['view', 'create', 'edit', 'delete'] as const;
+export type FunctionAction = (typeof FUNCTION_ACTIONS)[number];
+export const FUNCTION_ACTION_LABEL: Record<FunctionAction, string> = { view: 'Xem', create: 'Thêm', edit: 'Sửa', delete: 'Xoá' };
+/** Thao tác đã chọn theo từng chức năng; chức năng vắng mặt = đủ cả bốn. */
+export type FunctionActionMap = Partial<Record<string, FunctionAction[]>>;
+
 export const ADMIN_FUNCTIONS: Record<AdminFunctionCode, { label: string; description: string; module: AdminPermission }> = {
   'admin.overview': { label: 'Tổng quan điều hành', description: 'Xem dashboard điều hành và cảnh báo toàn công ty.', module: 'reports' },
   'admin.employee_lifecycle': { label: 'Hội nhập & nghỉ việc', description: 'Quản lý checklist onboarding/offboarding.', module: 'users' },
@@ -136,6 +143,18 @@ export function hasAdminFunction(
   if (isFullAdmin(profile)) return true;
   const codes: readonly AdminFunctionCode[] = typeof functionCode === 'string' ? [functionCode] : functionCode;
   return codes.some((code) => profile.function_permissions?.includes(code) ?? false);
+}
+
+/** Có làm được thao tác này trong chức năng không (Admin/CEO luôn được). */
+export function canDoFunction(
+  profile: Profile | null | undefined,
+  functionCode: AdminFunctionCode,
+  action: FunctionAction,
+): boolean {
+  if (!hasAdminFunction(profile, functionCode)) return false;
+  if (isFullAdmin(profile)) return true;
+  const actions = profile?.function_actions?.[functionCode];
+  return actions ? actions.includes(action) : true;
 }
 
 /** Admin, CEO, Ban Giám đốc, Kế toán trưởng: mở khoá kỳ công / lương / KPI. */

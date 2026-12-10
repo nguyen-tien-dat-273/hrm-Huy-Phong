@@ -139,16 +139,31 @@ export function computeForPerson(
   if (inputs.OT_HOLIDAY_HOURS == null && ot.holiday > 0) inputs.OT_HOLIDAY_HOURS = ot.holiday;
   Object.assign(inputs, options.inputsOverride ?? {});
 
+  const leaves = data.leaves.filter((leave) => leave.user_id === person.id);
   const real = summarisePeriod(
     data.attendance.filter((record) => record.user_id === person.id),
-    data.leaves.filter((leave) => leave.user_id === person.id),
+    leaves,
     monthStart,
     params.hoursPerDay,
     data.holidays,
     data.schedules,
     { lateDates, earlyDates },
   );
-  const override = options.statsOverride ?? {};
+  // Công phép / nghỉ lễ sửa tay ở Bảng công làm số gốc; số giả định khi chạy thử vẫn đè lên trên.
+  const manual = data.dayAdjustments.find((row) => row.user_id === person.id);
+  // Số phép sửa tay ở bảng Nghỉ phép (chỉ là phép năm) thắng số ở Bảng công; nghỉ có lương loại khác vẫn cộng thêm.
+  const annual = data.leaveOverrides[person.id];
+  const leaveDays = annual != null
+    ? annual + summarisePeriod([], leaves.filter((leave) => leave.leave_type !== 'annual'), monthStart, params.hoursPerDay, data.holidays, data.schedules).leaveDays
+    : manual?.leave_days;
+  const override: StatsOverride = {
+    ...(leaveDays != null ? { leaveDays } : {}),
+    ...(manual?.holiday_days != null ? { holidayDays: manual.holiday_days } : {}),
+    // Số gõ thẳng vào cột Công trên Bảng lương thắng mọi nguồn khác.
+    ...(inputs.LEAVE_DAYS != null ? { leaveDays: inputs.LEAVE_DAYS } : {}),
+    ...(inputs.HOLIDAY_DAYS != null ? { holidayDays: inputs.HOLIDAY_DAYS } : {}),
+    ...(options.statsOverride ?? {}),
+  };
   const stats: PeriodStats = {
     ...real,
     workDays: override.workDays ?? real.workDays,

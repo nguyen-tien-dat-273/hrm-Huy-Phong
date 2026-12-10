@@ -35,13 +35,13 @@ export function KpiGrid({ items, sheet, totalPct }: {
   const heads = ['TT', 'TIÊU CHÍ', 'TỶ TRỌNG', 'MỤC TIÊU', 'Điểm KPI', 'Ghi chú', ...(sheet ? ['Thực hiện', 'Kết quả', '% KPI'] : [])];
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto overflow-y-auto max-h-[68vh] print:max-h-none">
       <table className="w-full table-fixed border-collapse text-sm text-slate-900 dark:text-slate-100" style={{ minWidth: widths.reduce((a, b) => a + b, 0) * 7.4 }}>
         <colgroup>{widths.map((w, i) => <col key={i} style={{ width: px(w) }} />)}</colgroup>
         <thead>
           <tr className="bg-slate-100 dark:bg-slate-800">
             {heads.map((head) => (
-              <th key={head} className={`${CELL} text-center text-xs font-black tracking-wide`}>{head}</th>
+              <th key={head} className={`${CELL} sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-center text-xs font-black tracking-wide`}>{head}</th>
             ))}
           </tr>
         </thead>

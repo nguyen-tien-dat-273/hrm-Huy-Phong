@@ -11,6 +11,7 @@
 // • Mọi chuyển trạng thái đi qua RPC ở database; màn này chỉ gọi và hiển thị.
 // ============================================================================
 
+import { buildInputTable, readInputTable } from '@/lib/payrollInputFile';
 import { UnlockPeriodDialog } from '@/components/ui/UnlockPeriodDialog';
 import { MoneyInput, isMoneyItem } from '@/components/payroll/MoneyInput';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -18,7 +19,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { CalendarDays,
   BookOpenCheck, Printer, Calculator, Check, CheckCircle2, CircleAlert, CircleCheck, Columns3, FileSpreadsheet, History,
-  Lock, Pencil, Plus, Save, Search, Settings, SlidersHorizontal, TriangleAlert, Unlock, X, StickyNote,
+  Lock, Pencil, Plus, Save, Search, Settings, SlidersHorizontal, TriangleAlert, Unlock, X, StickyNote, Download, Upload,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -32,6 +33,7 @@ import { printTables } from '@/lib/tablePrint';
 import { payrollSheetSignOff, payrollSignOff, signOffLines } from '@/lib/payrollSignOff';
 import { TwoFactorDialog } from '@/components/payroll/TwoFactorDialog';
 import { BankExportModal } from '@/components/payroll/BankExportModal';
+import { FooterNoteDialog, PreLockChecklistDialog, WithdrawRunDialog } from '@/components/payroll/PayrollRunDialogs';
 import { Timeline } from '@/components/payroll/PayrollApprovals';
 import { PersonAdjustmentModal } from '@/components/payroll/PersonAdjustmentModal';
 import { RowAdjustmentConfirmModal, type RowChangedItem } from '@/components/payroll/RowAdjustmentConfirmModal';
@@ -46,7 +48,7 @@ import {
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { canUnlockPeriods, hasAdminFunction } from '@/lib/permissions';
+import { canDoFunction, canUnlockPeriods, hasAdminFunction } from '@/lib/permissions';
 import { formatVND } from '@/lib/utils';
 import type { ComputedPayslip, MechanismRow } from '@/lib/payroll';
 import type { PayrollParams } from '@/lib/payrollSettings';
@@ -56,17 +58,18 @@ import { buildPayrollJournal } from '@/lib/payrollJournal';
 import { formatFormulaNumber, normalizeText } from '@/lib/formulaTokens';
 import {
   REAUTH_REQUIRED, ensurePayrollRun, fetchBankAccounts, fetchPayrollApproverIds, lockPayrollRun, markPayrollRunPaid, payslipDeductions,
-  persistPayslips, savePayrollInput, withdrawPayrollRun, type PayrollWorkspace,
+  persistPayslips, savePayrollInput, deletePayrollInput, withdrawPayrollRun, type PayrollWorkspace,
 } from '@/lib/payrollData';
 import { notifyUsers } from '@/lib/assignments';
 import {
   columnFormat, columnLabel, comparePaths, dataValueOf, fetchLeaveYear, formatSheetNumber, headerGroups, infoValueOf,
-  fetchSheetNote, saveSheetNote, isSheetMember, sheetSectionOf, sheetTitle, totalValueOf, unitSortPath, type LeaveYear,
+  fetchSheetNote, saveSheetNote, savePayrollSheet, setSheetExcluded, saveLeaveOverride, isSheetMember, sheetSectionOf, sheetTitle, totalValueOf, unitSortPath, type LeaveYear,
 } from '@/lib/payrollSheets';
 import { exportSheetExcel, printSheet, type SheetDoc } from '@/lib/payrollSheetExport';
 import { DEFAULT_COMPANY } from '@/lib/requestForm';
 import type { ExportOptions } from '@/lib/tableExport';
 import type { EmployeeBankAccount, PayComponentKind, PayrollRunStatus, Profile } from '@/types';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { Pagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
 import { FormActions } from '@/components/ui/FormActions';
 
@@ -165,10 +168,13 @@ export function PayrollRegister({
   const { toast } = useToast();
   const confirm = useConfirm();
   const canManage = hasAdminFunction(profile, 'admin.payroll');
-  const canAdjust = hasAdminFunction(profile, 'admin.payroll_adjustments');
-  const canEnter = hasAdminFunction(profile, 'admin.payroll_inputs');
+  const canAdjust = canDoFunction(profile, 'admin.payroll_adjustments', 'edit');
+  const canEnter = canDoFunction(profile, 'admin.payroll_inputs', 'edit');
   const canOpenSchemes = hasAdminFunction(profile, 'admin.payroll_schemes') || hasAdminFunction(profile, 'admin.payroll_settings');
   const canApprove = hasAdminFunction(profile, 'admin.payroll_approve');
+  const canEditSheet = hasAdminFunction(profile, 'admin.payroll_settings');
+  const canAddToSheet = canDoFunction(profile, 'admin.payroll_settings', 'create');
+  const canRemoveFromSheet = canDoFunction(profile, 'admin.payroll_settings', 'delete');
 
   const [unitFilter, setUnitFilter] = useState('');
   const [personFilter, setPersonFilter] = useState('');
@@ -265,6 +271,7 @@ export function PayrollRegister({
   /** Vị trí chuột khi đang kéo — giữ qua các lần vẽ lại để bảng cuộn liên tục ở mép. */
   const fillPointer = useRef({ x: -1, y: -1 });
   const [inputMode, setInputMode] = useState(false);
+  const [onlyWithData, setOnlyWithData] = useState(false);
   const [savingInputs, setSavingInputs] = useState(false);
   const [busy, setBusy] = useState<'calc' | 'paid' | 'journal' | null>(null);
   const [lockOpen, setLockOpen] = useState(false);
@@ -293,6 +300,7 @@ export function PayrollRegister({
   const needsLeave = !!activeSheet?.columns.some((column) => column.source === 'LEAVE');
   const sheetYear = monthStart.getFullYear();
   const [leaveYear, setLeaveYear] = useState<LeaveYear | null>(null);
+  const [leaveTick, setLeaveTick] = useState(0);
   useEffect(() => {
     if (!needsLeave) return undefined;
     let alive = true;
@@ -302,7 +310,7 @@ export function PayrollRegister({
       setLeaveYear(leave);
     });
     return () => { alive = false; };
-  }, [needsLeave, sheetYear]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [needsLeave, sheetYear, leaveTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Khối "Ghi chú" in cuối bảng đang mở, theo tháng. */
   const [sheetNote, setSheetNote] = useState('');
@@ -426,8 +434,12 @@ export function PayrollRegister({
     .filter((row) => !selectedUserId || row.profile.id === selectedUserId)
     .filter((row) => !keyword || normalizeText(`${row.profile.name} ${row.profile.id_number ?? ''}`).includes(keyword))
     .filter((row) => !shownInputCodes || [...shownInputCodes].some((code) => neededByPerson.get(row.profile.id)?.has(code)))
+    .filter((row) => !inputMode || !onlyWithData || [...(neededByPerson.get(row.profile.id) ?? [])].some((code) => {
+      const value = inputValueOf(row.profile.id, code);
+      return value !== '' && Number(value) !== 0;
+    }))
     .filter((row) => !activeSheet
-      || isSheetMember(activeSheet, row.profile, new Set(row.computed.lines.map((line) => line.code.toUpperCase())), data.units));
+      || isSheetMember(activeSheet, row.profile, data.units));
   /**
    * Khối phòng ban của một dòng. Bảng cấu hình có danh sách đơn vị thì khối là
    * đơn vị trong danh sách chứa người đó (đơn vị con gộp vào đơn vị cha đã chọn);
@@ -435,7 +447,7 @@ export function PayrollRegister({
    */
   const sectionIds = useMemo(() => activeSheet?.unit_ids ?? [], [activeSheet]);
   const sectionOf = (row: PayrollRow): string => (sectionIds.length > 0
-    ? sheetSectionOf(sectionIds, row.profile.unit_id, data.units) ?? ''
+    ? sheetSectionOf(sectionIds, row.profile.unit_id, data.units) ?? row.profile.unit_id ?? ''
     : row.profile.unit_id ?? '');
   const sectionLabel = (id: string, row?: PayrollRow) => unitNames.get(id) ?? row?.profile.department ?? 'Chưa có phòng ban';
   const unitOf = (row: PayrollRow) => sectionLabel(sectionOf(row), row);
@@ -452,6 +464,58 @@ export function PayrollRegister({
       || (a.profile.sort_order ?? 9999) - (b.profile.sort_order ?? 9999)
       || a.profile.name.localeCompare(b.profile.name, 'vi');
   });
+  /** Dấu + cuối bảng: thêm một văn phòng (đơn vị) vào bảng đang xem. */
+  const addableUnits = useMemo(
+    () => (activeSheet ? data.units.filter((unit) => !activeSheet.unit_ids.includes(unit.id)).map((unit) => ({ value: unit.id, label: unit.name })) : []),
+    [activeSheet, data.units],
+  );
+  const removeUnitFromSheet = async (unitId: string) => {
+    if (!activeSheet) return;
+    const { id: _id, updated_at: _at, ...rest } = activeSheet;
+    const { error } = await savePayrollSheet(activeSheet.id, { ...rest, unit_ids: activeSheet.unit_ids.filter((id) => id !== unitId) });
+    if (error) { toast('Không bỏ được: ' + error, 'error'); return; }
+    onChanged();
+  };
+  const removePersonFromSheet = async (row: PayrollRow) => {
+    if (!activeSheet) return;
+    const personId = row.profile.id;
+    if (activeSheet.person_ids.includes(personId)) {
+      const { id: _id, updated_at: _at, ...rest } = activeSheet;
+      const { error } = await savePayrollSheet(activeSheet.id, { ...rest, person_ids: activeSheet.person_ids.filter((id) => id !== personId) });
+      if (error) { toast('Không bỏ được: ' + error, 'error'); return; }
+    }
+    if (isSheetMember({ ...activeSheet, person_ids: activeSheet.person_ids.filter((id) => id !== personId) }, row.profile, data.units)) {
+      const error = await setSheetExcluded(activeSheet.id, [...activeSheet.excluded_ids, personId]);
+      if (error) { toast('Không bỏ được: ' + error, 'error'); return; }
+    }
+    onChanged();
+  };
+  const addPersonToSheet = async (personId: string) => {
+    if (!activeSheet || !personId) return;
+    const { id: _id, updated_at: _at, ...rest } = activeSheet;
+    if (activeSheet.excluded_ids.includes(personId)) {
+      const error = await setSheetExcluded(activeSheet.id, activeSheet.excluded_ids.filter((id) => id !== personId));
+      if (error) { toast('Không thêm được: ' + error, 'error'); return; }
+    }
+    const { error } = await savePayrollSheet(activeSheet.id, { ...rest, person_ids: [...new Set([...activeSheet.person_ids, personId])] });
+    if (error) { toast('Không thêm được: ' + error, 'error'); return; }
+    onChanged();
+  };
+  const addablePeople = useMemo(
+    () => (activeSheet
+      ? data.profiles
+        .filter((person) => person.is_active !== false && !isSheetMember(activeSheet, person, data.units))
+        .map((person) => ({ value: person.id, label: person.name }))
+      : []),
+    [activeSheet, data.profiles, data.units],
+  );
+  const addUnitToSheet = async (unitId: string) => {
+    if (!activeSheet || !unitId) return;
+    const { id: _id, updated_at: _at, ...rest } = activeSheet;
+    const { error } = await savePayrollSheet(activeSheet.id, { ...rest, unit_ids: [...activeSheet.unit_ids, unitId] });
+    if (error) { toast('Không thêm được: ' + error, 'error'); return; }
+    onChanged();
+  };
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const pageRows = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
@@ -838,6 +902,41 @@ export function PayrollRegister({
       row,
       items: changedItems,
     });
+  };
+
+  const importRef = useRef<HTMLInputElement>(null);
+  const downloadInputFile = async () => {
+    const XLSX = await import('xlsx');
+    const nameOfCode = new Map(data.components.map((item) => [item.code, item.name]));
+    const table = buildInputTable(
+      sorted.map((row) => row.profile),
+      inputOptions.map((code) => ({ code, name: nameOfCode.get(code) ?? code })),
+      neededByPerson,
+      inputValueOf,
+    );
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet(table);
+    sheet['!cols'] = table[0].map((_, i) => ({ hidden: i === 0, wch: i === 1 ? 26 : 18 }));
+    XLSX.utils.book_append_sheet(book, sheet, 'So lieu thang');
+    XLSX.writeFile(book, `so-lieu-luong-${monthStartStr.slice(0, 7)}.xlsx`);
+  };
+  /** Đọc file vào ô đang sửa — người dùng xem lại rồi mới bấm Lưu. */
+  const importInputFile = async (file: File) => {
+    try {
+      const XLSX = await import('xlsx');
+      const book = XLSX.read(await file.arrayBuffer());
+      const table = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1 });
+      const { values, skipped } = readInputTable(table, neededByPerson);
+      const changed = Object.entries(values).filter(([key, value]) => value !== (savedInputs.get(key) ?? '').replace('.', ','));
+      setEdits((prev) => ({ ...prev, ...Object.fromEntries(changed) }));
+      const note = skipped ? ` Bỏ qua ${skipped} ô không hợp lệ.` : '';
+      toast(
+        changed.length ? `Đã đọc ${changed.length} ô thay đổi — kiểm tra rồi bấm Lưu.${note}` : `File không có số nào thay đổi.${note}`,
+        skipped || !changed.length ? 'warning' : 'success',
+      );
+    } catch (failure) {
+      toast('Không đọc được file: ' + (failure instanceof Error ? failure.message : String(failure)), 'error');
+    }
   };
 
   const handleSaveInputs = async () => {
@@ -1308,6 +1407,32 @@ export function PayrollRegister({
                 <SlidersHorizontal className="h-3.5 w-3.5" /> {`Nhập số liệu tháng ${monthLabel}`}
               </Button>
             )}
+            {canEnter && !closed && inputMode && (
+              <Button
+                size="xs"
+                square
+                variant={onlyWithData ? 'primary' : 'outline'}
+                aria-pressed={onlyWithData}
+                onClick={() => { setOnlyWithData((value) => !value); setPage(0); }}
+                className="!min-h-0 !h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700 gap-1.5"
+              >
+                Chỉ người có số liệu
+              </Button>
+            )}
+            {canEnter && !closed && inputMode && (
+              <>
+                <Button size="xs" square variant="outline" onClick={() => void downloadInputFile()}
+                  className="!min-h-0 !h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700 gap-1.5">
+                  <Download className="h-3.5 w-3.5" /> File mẫu
+                </Button>
+                <Button size="xs" square variant="outline" onClick={() => importRef.current?.click()}
+                  className="!min-h-0 !h-8 px-2.5 text-xs border-slate-300 dark:border-slate-700 gap-1.5">
+                  <Upload className="h-3.5 w-3.5" /> Nhập Excel
+                </Button>
+                <input ref={importRef} type="file" accept=".xlsx,.xls" className="hidden" aria-label="Chọn file số liệu tháng"
+                  onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importInputFile(file); }} />
+              </>
+            )}
             <div className="ml-auto flex items-center gap-1.5">
               {onMonthChange && (
                 <MonthNav value={monthStart} onChange={onMonthChange} compact />
@@ -1468,8 +1593,19 @@ export function PayrollRegister({
                       return (
                         <tr key={`band-${item.key}`} className="bg-slate-100 dark:bg-slate-800">
                           <td colSpan={bodyColSpan} className="border-y border-slate-400 dark:border-slate-600 px-0 py-1.5">
-                            <span className="sticky left-0 inline-block px-3 text-xs font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">
+                            <span className="sticky left-0 inline-flex items-center gap-2 px-3 text-xs font-black uppercase tracking-wide text-slate-900 dark:text-slate-100">
                               {item.label}
+                              {activeSheet && canRemoveFromSheet && !closed && activeSheet.unit_ids.includes(item.key) && (
+                                <button
+                                  type="button"
+                                  onClick={() => void removeUnitFromSheet(item.key)}
+                                  className="no-print inline-flex h-5 w-5 items-center justify-center rounded text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-700"
+                                  title="Bỏ văn phòng khỏi bảng"
+                                  aria-label={`Bỏ ${item.label} khỏi bảng`}
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </span>
                           </td>
                         </tr>
@@ -1546,6 +1682,48 @@ export function PayrollRegister({
                           if (!isLine(column)) {
                             // Dữ liệu chấm công / phép năm / tổng phiếu: chỉ xem.
                             const value = valueOf(row, column);
+                            const isLeaveCell = column.source === 'LEAVE' && !!leaveYear;
+                            const isDayCell = column.source === 'DATA' && (column.code === 'LEAVE_DAYS' || column.code === 'HOLIDAY_DAYS');
+                            if ((isLeaveCell || isDayCell) && canEnter && !closed) {
+                              const manual = isDayCell
+                                ? savedInputs.has(`${row.profile.id}|${column.code}`)
+                                : leaveYear?.get(row.profile.id)?.[`MANUAL_${column.code}`] === 1;
+                              return (
+                                <td key={column.key ?? column.code} className={`px-1 py-0.5 border-l border-slate-300 dark:border-slate-700 text-center ${manual ? 'bg-amber-50 dark:bg-amber-950/30' : ''}`}>
+                                  <input
+                                    key={`${row.profile.id}|${column.code}|${value ?? ''}`}
+                                    type="number"
+                                    step="0.5"
+                                    defaultValue={value ?? 0}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onBlur={(event) => {
+                                      const text = event.currentTarget.value.trim();
+                                      const typed = text === '' ? null : Number(text);
+                                      if (typed != null && !Number.isFinite(typed)) return;
+                                      if (typed === (value ?? 0) || (typed == null && !manual)) return;
+                                      if (isDayCell && typed != null && (typed < 0 || typed > 31)) {
+                                        event.currentTarget.value = String(value ?? 0);
+                                        toast('Số công phải từ 0 đến 31.', 'warning');
+                                        return;
+                                      }
+                                      const save = !isDayCell
+                                        ? saveLeaveOverride(row.profile.id, sheetYear, column.code, typed)
+                                        : typed == null
+                                          ? deletePayrollInput(row.profile.id, monthStartStr, column.code)
+                                          : savePayrollInput({ user_id: row.profile.id, month_start: monthStartStr, code: column.code, quantity: typed, created_by: profile?.id ?? null });
+                                      void save.then((error) => {
+                                        if (error) toast('Không lưu được: ' + error, 'error');
+                                        else { setLeaveTick((tick) => tick + 1); onChanged(); }
+                                      });
+                                    }}
+                                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                    title={manual ? 'Số sửa tay — xoá trống để về số tự tính' : 'Bấm để sửa'}
+                                    aria-label={`${column.name} của ${row.profile.name}`}
+                                    className="h-7 w-full min-w-[3.2rem] border border-transparent bg-transparent px-1 text-center text-xs font-bold tabular-nums text-slate-900 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none dark:text-slate-100 dark:focus:bg-slate-800"
+                                  />
+                                </td>
+                              );
+                            }
                             return (
                               <td key={column.key ?? column.code} className={`px-1 py-0.5 border-l border-slate-300 dark:border-slate-700 text-center ${column.source === 'TOTAL' ? 'bg-emerald-50/50 dark:bg-emerald-950/30' : 'bg-slate-50/60 dark:bg-slate-800/40'}`}>
                                 <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
@@ -1788,7 +1966,19 @@ export function PayrollRegister({
                               </button>
                             </div>
                           ) : (
-                            canAdjust && (
+                            <div className="flex items-center justify-center gap-1">
+                            {activeSheet && canRemoveFromSheet && !closed && (
+                              <button
+                                type="button"
+                                onClick={(event) => { event.stopPropagation(); void removePersonFromSheet(row); }}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-600 dark:text-slate-400 transition-colors hover:bg-rose-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400"
+                                title="Bỏ khỏi bảng"
+                                aria-label={`Bỏ ${row.profile.name} khỏi bảng`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canAdjust && (
                               <button
                                 type="button"
                                 onClick={(event) => {
@@ -1805,7 +1995,8 @@ export function PayrollRegister({
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
-                            )
+                            )}
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -1850,6 +2041,17 @@ export function PayrollRegister({
             </div>
             </div>
           )}
+          {activeSheet && canAddToSheet && !closed && (addableUnits.length > 0 || addablePeople.length > 0) && (
+            <div className="no-print flex flex-wrap items-center gap-2 border-t border-slate-300 dark:border-slate-700 px-3 py-2">
+              <Plus className="h-4 w-4 text-slate-700 dark:text-slate-300" aria-hidden />
+              {addableUnits.length > 0 && (
+                <Dropdown compact value="" placeholder="Thêm văn phòng…" options={addableUnits} onChange={(id) => void addUnitToSheet(id)} aria-label="Thêm văn phòng vào bảng" className="w-64" />
+              )}
+              {addablePeople.length > 0 && (
+                <Dropdown compact value="" placeholder="Thêm nhân viên…" options={addablePeople} onChange={(id) => void addPersonToSheet(id)} aria-label="Thêm nhân viên vào bảng" className="w-64" />
+              )}
+            </div>
+          )}
           <Pagination page={currentPage + 1} total={sorted.length} size={PAGE_SIZE} noun="người" setPage={(value) => setPage(value - 1)} />
       </TableShell>
       </FullscreenPanel>
@@ -1880,24 +2082,7 @@ export function PayrollRegister({
       )}
 
       {/* --- Hộp thoại --- */}
-      <Modal square open={checkOpen} onClose={() => setCheckOpen(false)} title="Kiểm tra trước khi khoá kỳ" size="lg">
-        <ul className="space-y-2.5">
-          {checklist.map((item) => (
-            <li key={item.label} className="flex items-start gap-2.5 text-sm">
-              {item.ok
-                ? <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                : <CircleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${item.blocking ? 'text-red-500' : 'text-amber-500'}`} />}
-              <span className={item.ok ? 'text-slate-600' : item.blocking ? 'font-semibold text-red-700' : 'text-amber-800'}>
-                {item.label}
-                {!item.ok && <span className="block text-xs font-normal">{item.hint}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-xs text-slate-600">
-          Mục <span className="font-semibold text-red-600">đỏ</span> chặn khoá kỳ; mục <span className="font-semibold text-amber-600">vàng</span> chỉ là nhắc.
-        </p>
-      </Modal>
+      <PreLockChecklistDialog open={checkOpen} onClose={() => setCheckOpen(false)} items={checklist} />
 
       <Modal
         square
@@ -2005,31 +2190,9 @@ export function PayrollRegister({
 
       <UnlockPeriodDialog open={unlockOpen} target="PAYROLL" month={monthStartStr} onClose={() => setUnlockOpen(false)} onDone={onChanged} />
 
-      <Modal square open={withdrawOpen} onClose={() => setWithdrawOpen(false)} title="Rút kỳ lương về để sửa" size="md">
-        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void handleWithdraw(); }}>
-          <p className="text-sm text-slate-600">Kỳ sẽ về trạng thái <strong>Đã tính</strong>; sửa xong phải tính lại và khoá lại bằng 2FA.</p>
-          <Textarea className=""
-            label="Lý do rút lại"
-            required
-            rows={3}
-            value={withdrawReason}
-            onChange={(event) => setWithdrawReason(event.target.value)}
-            error={withdrawReason && withdrawReason.trim().length < 3 ? 'Ít nhất 3 ký tự.' : undefined}
-          />
-          <FormActions>
-            <Button type="button" variant="secondary" onClick={() => setWithdrawOpen(false)}>Huỷ</Button>
-            <Button type="submit" variant="danger" disabled={withdrawReason.trim().length < 3}>Rút lại</Button>
-          </FormActions>
-        </form>
-      </Modal>
+      <WithdrawRunDialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} reason={withdrawReason} setReason={setWithdrawReason} onSubmit={() => void handleWithdraw()} />
 
-      <Modal open={noteDraft != null} onClose={() => setNoteDraft(null)} title="Ghi chú cuối bảng" size="lg" square>
-        <Textarea rows={8} aria-label="Ghi chú cuối bảng" value={noteDraft ?? ''} onChange={(event) => setNoteDraft(event.target.value)} />
-        <FormActions>
-          <Button variant="outline" square onClick={() => setNoteDraft(null)}>Huỷ</Button>
-          <Button square disabled={savingNote} onClick={() => void saveNote()}>Lưu</Button>
-        </FormActions>
-      </Modal>
+      <FooterNoteDialog draft={noteDraft} setDraft={setNoteDraft} saving={savingNote} onSave={() => void saveNote()} />
 
       {run && (
         <BankExportModal

@@ -140,7 +140,7 @@ export function EmployeeDocumentVault({ employee, actorId, canManage, mode = 'do
           <Input label={isContracts ? 'Ngày hiệu lực' : 'Ngày cấp'} type="date" value={form.issueDate} required={isContracts} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} />
           <Input label="Ngày hết hạn" type="date" min={form.issueDate || undefined} value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
         </div>
-                <Input label="File (tối đa 10 MB)" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })} required />
+                <Input label="File (tối đa 50 MB)" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })} required />
         <Textarea label="Ghi chú" rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
         <FormActions><Button type="button" variant="outline" onClick={() => setOpen(false)}>Hủy</Button><Button type="submit" disabled={saving}><Upload className="h-4 w-4" />{saving ? 'Đang tải...' : 'Lưu'}</Button></FormActions>
       </form>

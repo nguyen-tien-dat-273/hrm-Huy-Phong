@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { MonthNav } from '@/components/ui/MonthNav';
 import type { Attendance, LeaveRequest } from '@/types';
 import { Tabs } from '@/components/ui/Tabs';
+import { QuickCheckInCard } from '@/components/attendance/QuickCheckInCard';
 import { Modal } from '@/components/ui/Modal';
 import { CONG_SYMBOL, CONG_TONE, type CongTone } from '@/lib/congTone';
 
@@ -424,6 +425,7 @@ export function StaffDeviceAttendance() {
 
       {tab === 'calendar' && (
         <div className="space-y-3">
+          <QuickCheckInCard />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             {[
               { icon: CalendarDays, label: 'Tổng công của tháng', value: String(calendarData.standardDays), tone: 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300' },

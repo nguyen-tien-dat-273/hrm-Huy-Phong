@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, ExternalLink, FileText, PlayCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -108,7 +109,7 @@ export function StaffTraining() {
       <TrainingPathsBoard managerView />
       <StaffLearningPaths />
             {loading ? (
-        <Card><CardContent><p className="py-10 text-center text-sm text-slate-600">Đang tải lộ trình...</p></CardContent></Card>
+        <Card><CardContent><TableSkeleton rows={5} /></CardContent></Card>
       ) : loadError ? (
         <Card><ErrorState message={loadError} onRetry={() => load()} /></Card>
       ) : courses.length === 0 ? (

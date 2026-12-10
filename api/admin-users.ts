@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { parseBody, readBearer } from './_http.js';
 
 type ApiRequest = {
   method?: string;
@@ -25,12 +26,6 @@ function fail(response: ApiResponse, status: number, error: string) {
   response.status(status).json({ error });
 }
 
-function readBearer(request: ApiRequest): string | null {
-  const raw = request.headers.authorization;
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.startsWith('Bearer ') ? value.slice(7).trim() : null;
-}
-
 function normalizeIdentifier(input: unknown): { email?: string; error?: string } {
   if (typeof input !== 'string') return { error: 'Thiếu tên đăng nhập hoặc email.' };
   const value = input.trim().toLowerCase();
@@ -45,14 +40,6 @@ function normalizeIdentifier(input: unknown): { email?: string; error?: string }
 
 function temporaryPassword(): string {
   return `${randomBytes(12).toString('base64url')}aA1!`;
-}
-
-function parseBody(body: unknown): Record<string, unknown> {
-  if (body && typeof body === 'object') return body as Record<string, unknown>;
-  if (typeof body === 'string') {
-    try { return JSON.parse(body) as Record<string, unknown>; } catch { return {}; }
-  }
-  return {};
 }
 
 export default async function handler(request: ApiRequest, response: ApiResponse) {

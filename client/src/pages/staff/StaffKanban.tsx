@@ -12,6 +12,7 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { Modal } from '@/components/ui/Modal';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -846,14 +847,7 @@ export function StaffKanban() {
                     <Paperclip className="h-4 w-4 shrink-0 text-indigo-600" />
                     <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">{workflowEvidenceFile.name}</span>
                     <span className="shrink-0 text-[11px] text-slate-600">{(workflowEvidenceFile.size / (1024 * 1024)).toFixed(2)} MB</span>
-                    <button
-                      type="button"
-                      onClick={() => setWorkflowEvidenceFile(null)}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-white hover:text-red-600"
-                      aria-label="Gỡ file minh chứng"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                    <IconButton label="Gỡ file minh chứng" tone="danger" className="!h-7 !w-7" onClick={() => setWorkflowEvidenceFile(null)}><X className="h-4 w-4" /></IconButton>
                   </div>
                 )}
               </div>
@@ -944,40 +938,16 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
         <p className="text-sm font-medium text-slate-800 leading-snug">{task.title}</p>
         <div className="flex items-center gap-0.5 flex-shrink-0">
           {onEdit && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onEdit(); }}
-              className="p-1 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-              title="Sửa"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-            </button>
+            <IconButton label="Sửa" className="!h-7 !w-7" onClick={(e) => { e.stopPropagation(); onEdit(); }}><Edit3 className="w-3.5 h-3.5" /></IconButton>
           )}
           {onDelete && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onDelete(); }}
-              className="p-1 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-              title="Ẩn"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            <IconButton label="Ẩn" tone="danger" className="!h-7 !w-7" onClick={(e) => { e.stopPropagation(); onDelete(); }}><Trash2 className="w-3.5 h-3.5" /></IconButton>
           )}
           {onRequestDeadline && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onRequestDeadline(); }}
-              className="p-1 rounded-md text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-              title="Yêu cầu gia hạn deadline"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-            </button>
+            <IconButton label="Yêu cầu gia hạn deadline" className="!h-7 !w-7" onClick={(e) => { e.stopPropagation(); onRequestDeadline(); }}><Calendar className="w-3.5 h-3.5" /></IconButton>
           )}
           {onRequestCompletion && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onRequestCompletion(); }}
-              className="p-1 rounded-md text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-              title="Gửi nghiệm thu"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-            </button>
+            <IconButton label="Gửi nghiệm thu" className="!h-7 !w-7" onClick={(e) => { e.stopPropagation(); onRequestCompletion(); }}><ShieldCheck className="w-3.5 h-3.5" /></IconButton>
           )}
           {canMove && <GripVertical className="w-3.5 h-3.5 text-slate-600 mt-0.5" />}
         </div>
@@ -1028,19 +998,13 @@ function TaskCard({ task, assignee, dragging, canMove = true, onEdit, onDelete, 
       {(onStart || onRequestCompletion || onReview) && (
         <div className="mt-2">
           {onReview && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onReview(); }} className="w-full rounded-md bg-amber-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-amber-600">
-              Chờ bạn duyệt · Nghiệm thu
-            </button>
+            <Button size="sm" variant="primary" theme="staff" className="w-full" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onReview(); }}>Chờ bạn duyệt · Nghiệm thu</Button>
           )}
           {onStart && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onStart(); }} className="w-full rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
-              Bắt đầu tác vụ
-            </button>
+            <Button size="sm" variant="outline" theme="staff" className="w-full" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onStart(); }}>Bắt đầu tác vụ</Button>
           )}
           {onRequestCompletion && (
-            <button onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRequestCompletion(); }} className="w-full rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700">
-              Nộp task · gửi nghiệm thu
-            </button>
+            <Button size="sm" variant="primary" theme="staff" className="w-full" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onRequestCompletion(); }}>Nộp task · gửi nghiệm thu</Button>
           )}
         </div>
       )}

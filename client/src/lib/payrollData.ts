@@ -11,9 +11,10 @@
 // ============================================================================
 
 import type { PostgrestError } from '@supabase/supabase-js';
-import { fetchPayrollSheets, type PayrollSheet } from './payrollSheets';
+import { fetchMonthLeaveOverrides, fetchPayrollSheets, type PayrollSheet } from './payrollSheets';
 import { supabase } from './supabase';
 import { fetchAll } from './fetchAll';
+import { fetchDayAdjustments, type DayAdjustment } from './timesheetPayroll';
 import { describeDbError } from './dbError';
 import type {
   Attendance,
@@ -86,6 +87,10 @@ export interface PayrollWorkspace {
   schedules: ScheduleSet;
   /** Điều chỉnh tăng / giảm dồn vào tháng này (FR06.04.02). */
   adjustments: PayrollAdjustment[];
+  /** Công phép / nghỉ lễ sửa tay ở Bảng công — đè số tự tính. */
+  dayAdjustments: DayAdjustment[];
+  /** Phép năm đã nghỉ trong tháng sửa tay ở bảng Nghỉ phép, theo user_id. */
+  leaveOverrides: Record<string, number>;
   /** Đề xuất cơ chế lương chưa xử lý xong — để cây hiện "chờ duyệt". */
   schemeRequests: PayrollSchemeRequest[];
   run: PayrollRun | null;
@@ -120,7 +125,7 @@ export async function loadPayrollWorkspace(
     profiles: [], units: [], categories: [], components: [], paramVersions: [],
     items: [], schemes: [], schemeItems: [], payslipLayouts: [], sheets: [], positionTitles: {}, inputs: [],
     attendance: [], leaves: [], attendanceRequests: [], holidays: [], schedules: EMPTY_SCHEDULES,
-    adjustments: [], schemeRequests: [], run: null, runEvents: [], payslips: [], payslipLines: [],
+    adjustments: [], dayAdjustments: [], leaveOverrides: {}, schemeRequests: [], run: null, runEvents: [], payslips: [], payslipLines: [],
     readiness: null, kpiCodes: [], timesheetCodes: [], timesheetLocked: false, engineReady: false, specReady: false, error: null,
   };
   if (!supabase) return { ...empty, error: 'Chưa kết nối Supabase.' };
@@ -215,12 +220,23 @@ export async function loadPayrollWorkspace(
     }
   }
 
-  const [readiness, kpiLinks, timesheetLinks] = await Promise.all([
+  const [readiness, kpiLinks, timesheetLinks, dayAdjustments, leaveOverrides] = await Promise.all([
     fetchLockReadiness(monthStartStr),
     // Bảng có thể chưa có (migration KPI chưa chạy) — khi đó chỉ KPI_PCT là mã tự điền.
     supabase.from('kpi_payroll_links').select('component_code'),
     supabase.from('timesheet_payroll_links').select('component_code'),
+    fetchDayAdjustments(monthStartStr).then(
+      (rows) => ({ rows, error: null as string | null }),
+      (failure: unknown) => ({ rows: [] as DayAdjustment[], error: failure instanceof Error ? failure.message : String(failure) }),
+    ),
+    fetchMonthLeaveOverrides(monthStartStr).then(
+      (rows) => ({ rows, error: null as string | null }),
+      (failure: unknown) => ({ rows: {} as Record<string, number>, error: failure instanceof Error ? failure.message : String(failure) }),
+    ),
   ]);
+  // Thiếu số sửa tay thì không cho tính lương: bảng lương sẽ lệch mà nhìn vẫn bình thường.
+  if (dayAdjustments.error) return { ...empty, error: dayAdjustments.error };
+  if (leaveOverrides.error) return { ...empty, error: leaveOverrides.error };
   const timesheetCodes = ((timesheetLinks.data || []) as Array<{ component_code: string | null }>)
     .map((link) => link.component_code?.toUpperCase())
     .filter((code): code is string => !!code);
@@ -229,15 +245,26 @@ export async function loadPayrollWorkspace(
     .map((link) => link.component_code?.toUpperCase())
     .filter((code): code is string => !!code)];
 
-  // Người đã khoá tài khoản vẫn có mặt ở tháng mà cơ chế lương của họ còn hiệu
-  // lực VÀ có ngày kết thúc (làm đến hết tháng đó rồi nghỉ). Cơ chế để mở thì
-  // không tính — người nghỉ thật thường giữ nguyên dòng cơ chế cũ.
+  // Người đã nghỉ việc vẫn có mặt ở tháng họ còn phát sinh (chấm công, nghỉ phép,
+  // số liệu, điều chỉnh, phiếu lương) hoặc cơ chế lương kết thúc trong tháng đó.
+  // Cơ chế để mở thì không tính — người nghỉ thật thường giữ nguyên dòng cơ chế cũ.
   const payItems = (itemsRes.data || []) as EmployeePayItem[];
   const endedInMonth = new Set(payItems
     .filter((item) => item.effective_to && item.effective_from <= monthEndStr && item.effective_to >= monthStartStr)
     .map((item) => item.user_id));
+  const monthIds = new Set([
+    ...endedInMonth,
+    ...[
+      ...(attendanceRes.data || []) as Attendance[],
+      ...(leavesRes.data || []) as LeaveRequest[],
+      // Bảng công ghi cả số 0 cho mọi tài khoản — số 0 không tính là phát sinh.
+      ...((inputsRes.data || []) as PayrollInput[]).filter((input) => Number(input.quantity) !== 0),
+      ...(adjustmentsRes.data || []) as PayrollAdjustment[],
+      ...payslips,
+    ].map((row) => row.user_id),
+  ]);
   const profiles = ((profilesRes.data || []) as Profile[])
-    .filter((person) => person.is_active === true || endedInMonth.has(person.id));
+    .filter((person) => !hasLeftCompany(person) || monthIds.has(person.id));
 
   return {
     profiles,
@@ -261,6 +288,8 @@ export async function loadPayrollWorkspace(
       : (attendanceRequestsRes.data || []) as AttendanceRequestForPayroll[],
     holidays: ((holidaysRes.data || []) as Pick<CompanyHoliday, 'holiday_date'>[]).map((row) => row.holiday_date),
     adjustments: (adjustmentsRes.data || []) as PayrollAdjustment[],
+    dayAdjustments: dayAdjustments.rows,
+    leaveOverrides: leaveOverrides.rows,
     schemeRequests: requestsRes.error ? [] : (requestsRes.data || []) as PayrollSchemeRequest[],
     run,
     runEvents,
@@ -507,6 +536,18 @@ export async function fetchPayrollApproverIds(): Promise<string[]> {
 // ---------------------------------------------------------------------------
 // Số liệu tháng và điều chỉnh (FR06.04.02)
 // ---------------------------------------------------------------------------
+
+/** Đã nghỉ việc: trạng thái nhân sự "Đã nghỉ việc" hoặc tài khoản đã ẩn. */
+export const hasLeftCompany = (person: Pick<Profile, 'is_active' | 'employment_status'>) =>
+  person.is_active === false || person.employment_status === 'terminated';
+
+/** Bỏ số nhập tay của một ô, trở về số tự tính. */
+export async function deletePayrollInput(userId: string, monthStart: string, code: string): Promise<string | null> {
+  if (!supabase) return 'Chưa kết nối Supabase.';
+  const { error } = await supabase.from('payroll_inputs').delete()
+    .eq('user_id', userId).eq('month_start', monthStart).eq('code', code);
+  return error ? describeDbError(error) : null;
+}
 
 export async function savePayrollInput(
   input: { user_id: string; month_start: string; code: string; quantity: number; created_by?: string | null },

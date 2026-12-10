@@ -16,6 +16,7 @@ import { describeDbError } from '@/lib/dbError';
 import { fetchProfileMap } from '@/lib/profileDirectory';
 import { PROJECT_STATUS_CONFIG, MEMBER_ROLE_CONFIG, KANBAN_COLUMNS, formatDate } from '@/lib/utils';
 import type { Project, ProjectMember, Task } from '@/types';
+import { Button } from '@/components/ui/Button';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
 
 export function StaffProjects() {
@@ -175,19 +176,8 @@ const result = projectList.map((project) => {
 
             {/* Nhân viên không có trang chi tiết dự án riêng, nên tài liệu mở
                 trong hộp thoại ngay từ thẻ. */}
-            <button
-              onClick={() => setDetailProject(project)}
-              className="ml-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
-            >
-              <ExternalLink className="w-4 h-4" /> Chi tiết
-            </button>
-            <button
-              onClick={() => setDocsProject({ id: project.id, name: project.name })}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
-            >
-              <FileText className="w-4 h-4" />
-              Tài liệu
-            </button>
+            <Button size="sm" variant="outline" className="ml-auto" onClick={() => setDetailProject(project)}><ExternalLink className="w-4 h-4" />Chi tiết</Button>
+            <Button size="sm" variant="outline" onClick={() => setDocsProject({ id: project.id, name: project.name })}><FileText className="w-4 h-4" />Tài liệu</Button>
           </div>
         </Card>
       ))}

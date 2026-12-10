@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { parseBody } from './_http.js';
 
 type ApiRequest = { method?: string; body?: unknown };
 type ApiResponse = {
@@ -31,14 +32,6 @@ function maskPhone(phone: string): string {
   return digits.length <= 4 ? '***' : `${'*'.repeat(digits.length - 3)}${digits.slice(-3)}`;
 }
 
-function parseBody(body: unknown): Record<string, unknown> {
-  if (body && typeof body === 'object') return body as Record<string, unknown>;
-  if (typeof body === 'string') {
-    try { return JSON.parse(body) as Record<string, unknown>; } catch { return {}; }
-  }
-  return {};
-}
-
 function normalizePhone(value: string): string | null {
   const digits = value.replace(/\D/g, '');
   if (/^0\d{9}$/.test(digits)) return `+84${digits.slice(1)}`;
@@ -58,9 +51,13 @@ function authEmailFromUsername(username: string): string {
  * gửi bằng email/số điện thoại tự nhập.
  */
 async function findRecoveryAccount(service: any, username: string): Promise<RecoveryAccount | null> {
+  // Tên đăng nhập phải đúng khuôn, và so khớp tuyệt đối (.eq): `ilike` coi _ và %
+  // là ký tự thay thế nên "a_b" từng khớp cả "axb".
+  const loginName = username.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(loginName) && !/^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/.test(loginName)) return null;
   const { data } = await service.from('profiles')
     .select('id, email, phone')
-    .ilike('email', authEmailFromUsername(username))
+    .eq('email', authEmailFromUsername(loginName))
     .maybeSingle();
   if (!data) return null;
 

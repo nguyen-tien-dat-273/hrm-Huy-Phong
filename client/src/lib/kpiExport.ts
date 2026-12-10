@@ -284,7 +284,7 @@ export function buildKpiPrintHtml(input: KpiDocInput): string {
   const model = buildKpiDoc(input);
   const total = model.widths.reduce((a, b) => a + b, 0);
   const cols = model.widths.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%">`).join('');
-  const body = model.rows.map((row) => {
+  const rowHtml = (row: MRow) => {
     const tds = row.cells.map((cell) => {
       if (!cell) return '';
       const tag = row.header ? 'th' : 'td';
@@ -292,8 +292,18 @@ export function buildKpiPrintHtml(input: KpiDocInput): string {
       return `<${tag}${attrs}>${cellText(cell)}</${tag}>`;
     }).join('');
     return `<tr>${tds}</tr>`;
-  }).join('');
-  const [head, ...rest] = body.split('</tr>');
+  };
+  // Mỗi tiêu chí (nhiều dòng mức điểm, gộp ô) nằm trong một <tbody> riêng để không bị cắt đôi / lặp khi ngắt trang.
+  const blocks: string[] = [];
+  let open: string[] = [];
+  const flush = () => { if (open.length) blocks.push(`<tbody>${open.join('')}</tbody>`); open = []; };
+  model.rows.slice(1).forEach((row) => {
+    const starts = !!(row.cells[0]?.rs || row.cells[0]?.cs);
+    if (starts) flush();
+    open.push(rowHtml(row));
+  });
+  flush();
+  const head = rowHtml(model.rows[0]);
   const half = Math.max(1, Math.floor(model.headers.length / 2) - 1);
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(input.title)}</title><style>
 @page { size: A4 portrait; margin: 10mm 9mm; }
@@ -303,12 +313,13 @@ body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #00
 .top .l { width: ${(half / model.headers.length * 100).toFixed(1)}%; text-align: center; }
 .top .r { flex: 1; text-align: center; }
 .unit { margin: 2px 0 0; }
-h1 { font-size: 14pt; text-align: center; margin: 8px 0 6px; }
+h1 { font-size: 15pt; text-align: center; text-transform: uppercase; margin: 12px 0 8px; }
 .subject { font-weight: 700; border-bottom: 1px solid #000; padding: 4px 0; margin: 0 0 0; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 0; }
-th, td { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; word-break: break-word; line-height: 1.25; }
+th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; word-break: break-word; line-height: 1.25; }
 thead { display: table-header-group; }
-tr { page-break-inside: avoid; break-inside: avoid; }
+thead th { background: #e8edf3; }
+tbody { break-inside: avoid; page-break-inside: avoid; }
 .a-left { text-align: left; } .a-center { text-align: center; } .a-right { text-align: right; }
 .b { font-weight: 700; } .i { font-style: italic; }
 .sign { display: flex; margin-top: 14px; page-break-inside: avoid; break-inside: avoid; font-size: 11pt; }
@@ -323,7 +334,7 @@ tr { page-break-inside: avoid; break-inside: avoid; }
 ${input.unitLine ? `<p class="unit">${esc(input.unitLine)}</p>` : ''}
 <h1>${esc(input.title)}</h1>
 <p class="subject">${esc(input.subjectLine)}</p>
-<table><colgroup>${cols}</colgroup><thead>${head}</tr></thead><tbody>${rest.join('</tr>')}</tbody></table>
+<table><colgroup>${cols}</colgroup><thead>${head}</thead>${blocks.join('')}</table>
 <p class="date">${esc(input.dateLine)}</p>
 <div class="sign">${kpiSigners(input).map((signer, k) => `<div class="${k === 0 ? 'p' : 'd'}"><b>${esc(signer.role)}</b><br><span class="hint">(Ký, ghi rõ họ tên)</span><div class="gap"></div><b>${esc(signer.name)}</b></div>`).join('')}</div>
 </body></html>`;

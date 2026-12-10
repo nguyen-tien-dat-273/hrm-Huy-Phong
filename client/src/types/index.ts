@@ -60,6 +60,8 @@ export interface Profile {
   access_role_permissions?: string[];
   /** Quyền chức năng nhạy cảm được gán riêng từ vai trò hoặc vị trí. */
   function_permissions?: string[];
+  /** Thao tác được làm theo từng chức năng; chức năng vắng mặt = đủ mọi thao tác. */
+  function_actions?: Partial<Record<string, Array<'view' | 'create' | 'edit' | 'delete'>>>;
   /** Số ngày phép năm được hưởng. Mặc định 12 theo Bộ luật Lao động. */
   annual_leave_quota: number;
   created_at: string;

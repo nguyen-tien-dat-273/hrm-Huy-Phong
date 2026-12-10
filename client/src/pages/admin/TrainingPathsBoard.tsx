@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronRight, Edit3, EyeOff, Plus, Send, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Dropdown, MultiDropdown } from '@/components/ui/Dropdown';
@@ -192,7 +193,7 @@ export function TrainingPathsBoard({ managerView = false }: { managerView?: bool
     <div className="flex items-center justify-between gap-3">
       {managerView ? <h3 className="font-display text-lg font-bold text-slate-900">Lộ trình được giao</h3> : <Button className="ml-auto" onClick={() => openPath()}><Plus className="h-4 w-4" />Tạo lộ trình</Button>}
     </div>
-    {visiblePaths.length === 0 ? <Card><CardContent className="py-10 text-center text-sm text-slate-600">{loading ? 'Đang tải…' : 'Chưa có lộ trình đào tạo'}</CardContent></Card> : <div className="stagger-in grid grid-cols-1 gap-4 lg:grid-cols-2">
+    {visiblePaths.length === 0 ? <Card><CardContent className="py-6">{loading ? <TableSkeleton rows={4} /> : <p className="py-4 text-center text-sm text-slate-600">Chưa có lộ trình đào tạo</p>}</CardContent></Card> : <div className="stagger-in grid grid-cols-1 gap-4 lg:grid-cols-2">
       {pg.rows.map((path) => {
         const ids = milestones.filter((m) => m.path_id === path.id).map((m) => m.id);
         const stepCount = steps.filter((s) => ids.includes(s.milestone_id)).length;

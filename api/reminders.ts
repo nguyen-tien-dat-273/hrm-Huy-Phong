@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { deliverNotices, type NoticeRow } from './_push.js';
+import { readBearer } from './_http.js';
 
 type ApiRequest = {
   method?: string;
@@ -12,12 +13,6 @@ type ApiResponse = {
   json: (body: Record<string, unknown>) => void;
   setHeader: (name: string, value: string) => void;
 };
-
-function readBearer(request: ApiRequest): string {
-  const raw = request.headers.authorization;
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.startsWith('Bearer ') ? value.slice(7).trim() : '';
-}
 
 function sameSecret(given: string, expected: string): boolean {
   const a = Buffer.from(given);
@@ -46,7 +41,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (!cronSecret || !supabaseUrl || !serviceKey) {
     return response.status(503).json({ error: 'Dịch vụ nhắc nhở chưa được cấu hình đầy đủ.' });
   }
-  if (!sameSecret(readBearer(request), cronSecret)) {
+  if (!sameSecret(readBearer(request) ?? "", cronSecret)) {
     return response.status(401).json({ error: 'Không có quyền chạy nhắc nhở.' });
   }
 

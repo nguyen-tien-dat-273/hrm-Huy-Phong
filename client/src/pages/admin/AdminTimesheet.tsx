@@ -24,9 +24,9 @@ import { formatTime, toDateString } from '@/lib/utils';
 import { printTimesheet, exportTimesheetExcel, type TimesheetDocInput, type TimesheetDocRow } from '@/lib/timesheetExport';
 import { canUnlockPeriods, hasAdminFunction, isTeamlead } from '@/lib/permissions';
 import { UnlockPeriodDialog } from '@/components/ui/UnlockPeriodDialog';
-import { dayCredit, fetchWorkSchedules, scheduleForDate, halfDayWindow, EMPTY_SCHEDULES, type ScheduleSet } from '@/lib/workSchedule';
-import { fetchPayrollMonthClosed } from '@/lib/payrollData';
-import { fetchTimesheetMetrics, type TimesheetMetrics } from '@/lib/timesheetPayroll';
+import { dayCredit, fetchWorkSchedules, monthStandardDays, scheduleForDate, halfDayWindow, EMPTY_SCHEDULES, type ScheduleSet } from '@/lib/workSchedule';
+import { fetchPayrollMonthClosed, hasLeftCompany } from '@/lib/payrollData';
+import { fetchTimesheetMetrics, fetchDayAdjustments, saveDayAdjustment, type DayAdjustment, type TimesheetMetrics } from '@/lib/timesheetPayroll';
 import type { Attendance, AttendanceSession, DailyAssignment, LeaveRequest, Profile } from '@/types';
 import { compareTimesheetUnits, fetchTimesheetUnits, type TimesheetUnit } from '@/lib/timesheetOrder';
 import { Pagination, PAGE_SIZE_MATRIX } from '@/components/ui/Pagination';
@@ -73,6 +73,9 @@ interface EmployeeRow {
   unpaidDays: number;
   /** Ngày nghỉ lễ hưởng lương. */
   holidayDays: number;
+  /** Công phép / nghỉ lễ đang là số sửa tay (không phải số hệ thống tự tính). */
+  leaveAdjusted: boolean;
+  holidayAdjusted: boolean;
   /** Phòng ban — dòng tiêu đề nhóm trên bảng, bản in và file xuất. */
   unitName: string;
   /** Giờ công / ngày công tách ngày thường (NT) và Chủ nhật (CN), như mẫu bảng thống kê chấm công. */
@@ -190,6 +193,50 @@ interface TimesheetRowProps {
   canEdit: boolean;
   canManage?: boolean;
   onEditCell: (person: Profile, dayIndex: number, cell: DayCell) => void;
+  /** Lưu số công phép / nghỉ lễ sửa tay; `null` = bỏ sửa, dùng số tự tính. */
+  onEditTotal: (userId: string, field: 'leave' | 'holiday', value: number | null) => Promise<boolean>;
+}
+
+/** Ô tổng sửa được: bấm để nhập, Enter / rời ô để lưu, để trống rồi lưu = về số tự tính. */
+function EditableTotal({ value, adjusted, editable, label, onSave, className }: {
+  value: number; adjusted: boolean; editable: boolean; label: string;
+  onSave: (value: number | null) => Promise<boolean>; className: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = async () => {
+    if (draft === null) return;
+    const text = draft.trim().replace(',', '.');
+    setDraft(null);
+    const next = text === '' ? null : Number(text);
+    if (next !== null && (!Number.isFinite(next) || next < 0 || next > 31)) return;
+    if (next === null ? !adjusted : next === value) return;
+    await onSave(next);
+  };
+  if (draft !== null) {
+    return (
+      <td className={className}>
+        <input
+          autoFocus
+          inputMode="decimal"
+          value={draft}
+          aria-label={label}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setDraft(null); }}
+          className="h-7 w-11 rounded border border-slate-300 bg-white px-1 text-center text-xs font-bold text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        />
+      </td>
+    );
+  }
+  return (
+    <td
+      className={`${className} ${adjusted ? 'text-indigo-700 dark:text-indigo-300' : ''} ${editable ? 'cursor-pointer hover:bg-indigo-50 dark:hover:bg-slate-800' : ''}`}
+      title={editable ? (adjusted ? `${label}: đã sửa tay — bấm để sửa, để trống để về số tự tính` : `${label}: bấm để sửa`) : adjusted ? `${label}: đã sửa tay` : undefined}
+      onClick={editable ? () => setDraft(value ? String(value).replace('.', ',') : '') : undefined}
+    >
+      {num1(value)}
+    </td>
+  );
 }
 
 /**
@@ -197,7 +244,7 @@ interface TimesheetRowProps {
  * làm trang vẽ lại nhưng dòng nào dữ liệu không đổi thì React bỏ qua, không dựng lại hàng nghìn ô.
  */
 const TimesheetRow = memo(function TimesheetRow({
-  row: r, index, visibleDays, weekendFlags, holidayFlags, todayIdx, pastDays, canEdit, canManage = canEdit, onEditCell,
+  row: r, index, visibleDays, weekendFlags, holidayFlags, todayIdx, pastDays, canEdit, canManage = canEdit, onEditCell, onEditTotal,
 }: TimesheetRowProps) {
   const stickyTd = 'sticky z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 border-l border-slate-300 dark:border-slate-700 px-2 py-1 text-xs text-slate-900 dark:text-slate-100';
   const totalTd = 'min-w-[34px] border-l border-slate-300 dark:border-slate-700 px-1 py-1 text-center font-bold text-xs text-slate-900 dark:text-slate-100';
@@ -240,8 +287,10 @@ const TimesheetRow = memo(function TimesheetRow({
       <td className={totalTd}>{num1(r.metrics?.ot_weekday)}</td>
       <td className={totalTd}>{num1(r.metrics?.ot_weekend)}</td>
       <td className={totalTd}>{num1(r.metrics?.ot_holiday)}</td>
-      <td className={totalTd}>{num1(r.leaveDays)}</td>
-      <td className={totalTd}>{num1(r.holidayDays)}</td>
+      <EditableTotal className={totalTd} label="Nghỉ phép" value={r.leaveDays} adjusted={r.leaveAdjusted} editable={canEdit}
+        onSave={(v) => onEditTotal(r.profile.id, 'leave', v)} />
+      <EditableTotal className={totalTd} label="Nghỉ lễ" value={r.holidayDays} adjusted={r.holidayAdjusted} editable={canEdit}
+        onSave={(v) => onEditTotal(r.profile.id, 'holiday', v)} />
       <td className={totalTd}>{num1(r.unpaidDays)}</td>
       <td className={totalTd}>{num1(r.workDays)}</td>
     </tr>
@@ -258,6 +307,7 @@ export function AdminTimesheet() {
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [assignments, setAssignments] = useState<DailyAssignment[]>([]);
   const [metrics, setMetrics] = useState<Map<string, TimesheetMetrics> | null>(null);
+  const [dayAdj, setDayAdj] = useState<Map<string, DayAdjustment>>(new Map());
   const [holidays, setHolidays] = useState<ReadonlySet<string>>(new Set());
   const [schedules, setSchedules] = useState<ScheduleSet>(EMPTY_SCHEDULES);
   const [loading, setLoading] = useState(true);
@@ -301,8 +351,8 @@ export function AdminTimesheet() {
     const seq = ++loadSeq.current;
     if (!silent) setLoading(true);
 
-    const [profRes, attRes, leaveRes, asgRes, periodRes, exceptionRes, metricMap, holidayRes, scheduleSet, unitList] = await Promise.all([
-      supabase.from('profiles_directory').select('*').eq('is_active', true).order('name'),
+    const [profRes, attRes, leaveRes, asgRes, periodRes, exceptionRes, metricMap, holidayRes, scheduleSet, unitList, adjList] = await Promise.all([
+      supabase.from('profiles_directory').select('*').order('name'),
       // Bảng công chính thức dùng cùng tập dữ liệu với Payroll.
       fetchAllRows<Attendance>((from, to) => supabase
         .from('attendance')
@@ -327,6 +377,10 @@ export function AdminTimesheet() {
       supabase.from('company_holidays').select('holiday_date').eq('is_active', true).gte('holiday_date', monthStartStr).lte('holiday_date', monthEndStr),
       fetchWorkSchedules(true).catch(() => EMPTY_SCHEDULES),
       fetchTimesheetUnits(),
+      fetchDayAdjustments(monthStartStr).catch((failure: unknown) => {
+        toast(failure instanceof Error ? failure.message : 'Không đọc được công phép / nghỉ lễ sửa tay.', 'error');
+        return null;
+      }),
     ]);
 
     if (seq !== loadSeq.current) return;
@@ -343,7 +397,11 @@ export function AdminTimesheet() {
         ?? describeDbErrorOrNull(leaveRes.error)
         ?? describeDbErrorOrNull(asgRes.error),
     );
-    setProfiles((profRes.data || []) as Profile[]);
+    // Người đã nghỉ việc chỉ còn ở những tháng họ có chấm công hoặc nghỉ phép.
+    const activeIds = new Set([
+      ...attendanceRows, ...((exceptionRes.data || []) as PendingRecord[]), ...((leaveRes.data || []) as LeaveRequest[]),
+    ].map((row) => row.user_id));
+    setProfiles(((profRes.data || []) as Profile[]).filter((person) => !hasLeftCompany(person) || activeIds.has(person.id)));
     setAttendance(attendanceRows);
     setSessions(sessionRows);
     setLeaves(((leaveRes.data || []) as LeaveRequest[]).filter((leave) => !leave.is_cancelled));
@@ -352,6 +410,7 @@ export function AdminTimesheet() {
     setPeriodSupported(!periodRes.error);
     setPending((exceptionRes.data || []) as PendingRecord[]);
     setMetrics(metricMap);
+    if (adjList) setDayAdj(new Map(adjList.map((row) => [row.user_id, row])));
     setSchedules(scheduleSet);
     setUnits(unitList);
     setHolidays(new Set(holidayRes.error ? [] : ((holidayRes.data || []) as { holiday_date: string }[]).map((h) => h.holiday_date)));
@@ -366,7 +425,7 @@ export function AdminTimesheet() {
   }, [monthStartStr]);
 
   useRealtimeSync(
-    [{ table: 'attendance' }, { table: 'attendance_requests' }, { table: 'leave_requests' }, { table: 'daily_assignments' }, { table: 'timesheet_periods' }],
+    [{ table: 'attendance' }, { table: 'attendance_requests' }, { table: 'leave_requests' }, { table: 'timesheet_day_adjustments' }, { table: 'daily_assignments' }, { table: 'timesheet_periods' }],
     () => loadData(true),
     { channelKey: 'timesheet', delayMs: 1500 },
   );
@@ -530,16 +589,18 @@ export function AdminTimesheet() {
         hoursNT: r1(hoursNT), hoursCN: r1(hoursCN), congNT: r1(congNT), congCN: r1(congCN),
         workDays: r1(congNT + congCN),
         totalHours: r1(hoursNT + hoursCN),
-        leaveDays: days.reduce((s, d) => s + (d.onLeave && !d.unpaidLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
+        leaveDays: dayAdj.get(profile.id)?.leave_days ?? days.reduce((s, d) => s + (d.onLeave && !d.unpaidLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
+        leaveAdjusted: dayAdj.get(profile.id)?.leave_days != null,
+        holidayAdjusted: dayAdj.get(profile.id)?.holiday_days != null,
         unpaidDays: days.reduce((s, d) => s + (d.onLeave && d.unpaidLeave ? (d.halfLeave ? 0.5 : 1) : 0), 0),
         asgTotal: myAsg.total,
         asgDone: myAsg.done,
-        holidayDays: metrics?.get(profile.id)?.holiday_days ?? holidayWorkdays,
+        holidayDays: dayAdj.get(profile.id)?.holiday_days ?? metrics?.get(profile.id)?.holiday_days ?? holidayWorkdays,
         unitName: unitById.get(profile.unit_id ?? '')?.name ?? (profile.department?.trim() || 'Chưa có phòng ban'),
         metrics: metrics?.get(profile.id) ?? null,
       };
     });
-  }, [profiles, attendance, pending, sessionsByAttendance, leaves, assignments, metrics, daysInMonth, schedules, units, holidays]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profiles, attendance, pending, sessionsByAttendance, leaves, assignments, metrics, dayAdj, daysInMonth, schedules, units, holidays]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Thứ tự bảng công: phòng ban theo thứ tự đã đặt, trong phòng theo thứ tự người. */
   const sortedRows = useMemo(() => {
@@ -653,6 +714,19 @@ export function AdminTimesheet() {
     [],
   );
 
+  /** Sửa công phép / nghỉ lễ của một người; chỉ ô được sửa đổi, ô còn lại giữ nguyên. */
+  const dayAdjRef = useRef(dayAdj);
+  dayAdjRef.current = dayAdj;
+  const onEditTotal = useCallback(async (userId: string, field: 'leave' | 'holiday', value: number | null) => {
+    const current = dayAdjRef.current.get(userId);
+    const leave = field === 'leave' ? value : current?.leave_days ?? null;
+    const holiday = field === 'holiday' ? value : current?.holiday_days ?? null;
+    const failure = await saveDayAdjustment(userId, monthStartStr, leave, holiday);
+    if (failure) { toast('Không lưu được: ' + failure, 'error'); return false; }
+    setDayAdj((prev) => new Map(prev).set(userId, { user_id: userId, leave_days: leave, holiday_days: holiday }));
+    return true;
+  }, [monthStartStr, toast]);
+
   const saveEdit = async () => {
     if (!edit || !profile) return;
     const checkIn = new Date(`${edit.date}T${edit.checkIn}:00`);
@@ -745,9 +819,9 @@ export function AdminTimesheet() {
     const orNull = (v: number) => (v ? r2(v) : null);
     const cellText = (r: EmployeeRow, i: number): string => {
       const d = r.days[i];
-      // Như mẫu Excel: ngày nghỉ nửa buổi ghi ký hiệu dù có giờ vào; ngày vắng để trống.
+      // Ngày nghỉ nửa buổi ghi ký hiệu dù có đi làm; ngày đi làm ghi số công; ngày vắng để trống.
       if (d.onLeave && (d.halfLeave || !d.checkInTime)) return leaveSymbol(d);
-      if (d.checkInTime) return clock(d.checkInTime);
+      if (d.hours !== null) return String(d.cong).replace('.', ',');
       return holidayFlags[i] ? 'NL' : '';
     };
     const docRow = (r: EmployeeRow): TimesheetDocRow => {
@@ -762,16 +836,18 @@ export function AdminTimesheet() {
         ],
       };
     };
-    const congChuan = Array.from({ length: daysInMonth }, (_, i) => {
+    // Cùng con số với Thiết lập giờ làm: số nhập tay của tháng, không có thì tính từ lịch đang áp dụng.
+    const congChuan = monthStandardDays(
+      { ...schedules, schedules: schedules.schedules.filter((s) => s.is_active) }, monthStart, [...holidays],
+    ) ?? Array.from({ length: daysInMonth }, (_, i) => {
       const dow = dayDate(i).getDay();
       return dow === 0 || holidayFlags[i] ? 0 : dow === 6 ? 0.5 : 1;
     }).reduce<number>((sum, v) => sum + v, 0);
     const date = new Date();
     return {
       filename: `bang-cong-${format(monthStart, 'yyyy-MM')}`,
-      company: 'CÔNG TY HUY PHONG',
-      unit: 'Phòng kế toán',
-      title: `BẢNG THỐNG KÊ CHẤM CÔNG TỪ NGÀY ${format(monthStart, 'dd/MM/yyyy')} ĐẾN NGÀY ${format(endOfMonth(monthStart), 'dd/MM/yyyy')}`,
+      company: 'Công ty Cổ phần HuyPhong',
+      title: `BẢNG CHẤM CÔNG TỪ NGÀY ${format(monthStart, 'dd/MM/yyyy')} ĐẾN NGÀY ${format(endOfMonth(monthStart), 'dd/MM/yyyy')}`,
       weekdays: Array.from({ length: daysInMonth }, (_, i) => WEEKDAY_SHORT[dayDate(i).getDay()]),
       congChuan,
       dateLine: `Hà Nội, Ngày ${format(date, 'dd')} tháng ${format(date, 'MM')} năm ${format(date, 'yyyy')}`,
@@ -983,6 +1059,7 @@ export function AdminTimesheet() {
                           canEdit={canEdit}
                           canManage={canManage}
                           onEditCell={onEditCell}
+                          onEditTotal={onEditTotal}
                         />
                       </Fragment>
                     ))}

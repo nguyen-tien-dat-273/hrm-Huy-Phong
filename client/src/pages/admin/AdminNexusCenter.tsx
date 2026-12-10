@@ -23,6 +23,7 @@ import type { Profile } from '@/types';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination, usePagination, PAGE_SIZE_TABLE, PAGE_SIZE_LIST } from '@/components/ui/Pagination';
 import { FormActions } from '@/components/ui/FormActions';
+import { getTodayString, toDateString } from '@/lib/utils';
 
 type Section = 'lifecycle' | 'offboarding' | 'locations' | 'flags';
 interface Lifecycle { id: string; user_id: string; process_type: 'ONBOARDING' | 'OFFBOARDING'; title: string; start_date: string; target_date: string | null; status: string; mentor_id: string | null }
@@ -41,7 +42,7 @@ const meta: Record<Section, { title: string; desc: string }> = {
   flags: { title: 'Feature Flags', desc: 'Bật hoặc tắt an toàn các chức năng mới trước khi áp dụng toàn công ty.' },
 };
 
-const emptyProcess = { user_id: '', process_type: 'ONBOARDING', title: '', start_date: new Date().toISOString().slice(0, 10), target_date: '', mentor_id: '' };
+const emptyProcess = { user_id: '', process_type: 'ONBOARDING', title: '', start_date: getTodayString(), target_date: '', mentor_id: '' };
 const emptyItem = { process_id: '', title: '', owner_id: '', due_date: '', status: 'OPEN' as 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' };
 const emptyLocation = { name: '', address: '', maps_url: '', latitude: '', longitude: '', radius_meters: '200', wifi_bssid: '', unit_ids: [] as string[] };
 
@@ -140,7 +141,7 @@ export function AdminNexusCenter({ section }: { section: Section }) {
       const created = !result.error && !editingId ? (result.data || []) as { id: string; user_id: string }[] : [];
       for (const { id: processId, user_id: employeeId } of autoChecklist ? created : []) {
         const coordinatorId = processForm.mentor_id || profile?.id || null;
-        const offsetDate = (base: string, days: number) => { const date = new Date(`${base}T12:00:00`); date.setDate(date.getDate() + days); return date.toISOString().slice(0, 10); };
+        const offsetDate = (base: string, days: number) => { const date = new Date(`${base}T12:00:00`); date.setDate(date.getDate() + days); return toDateString(date); };
         const templates = processForm.process_type === 'ONBOARDING' ? [
           { title: 'Hoàn thiện hồ sơ nhân sự và ký hợp đồng thử việc', owner_id: employeeId, due_date: offsetDate(processForm.start_date, 7) },
           { title: 'Cấp tài khoản email, thiết bị và công cụ làm việc', owner_id: coordinatorId, due_date: offsetDate(processForm.start_date, 1) },

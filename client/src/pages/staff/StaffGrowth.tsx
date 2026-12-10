@@ -12,6 +12,7 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { describeDbError } from '@/lib/dbError';
 import { supabase } from '@/lib/supabase';
 import { Tabs } from '@/components/ui/Tabs';
+import { getTodayString } from '@/lib/utils';
 
 type ChecklistStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
 interface Process { id: string; user_id: string; mentor_id: string | null; title: string; process_type: string; target_date: string | null; status: string }
@@ -85,7 +86,7 @@ export function StaffGrowth({ processType }: { processType: Process['process_typ
           <div className="mt-4 space-y-2">{list.map((item) => {
             const status = item.status || (item.completed ? 'COMPLETED' : 'OPEN');
             const isOwner = item.owner_id === profile?.id;
-            const overdue = item.due_date && item.due_date < new Date().toISOString().slice(0, 10) && status !== 'COMPLETED';
+            const overdue = item.due_date && item.due_date < getTodayString() && status !== 'COMPLETED';
             return <div key={item.id} className="flex flex-wrap items-center gap-3  border border-grid p-3">
               <CheckCircle2 className={`h-5 w-5 shrink-0 ${status === 'COMPLETED' ? 'text-emerald-600' : 'text-slate-600'}`} />
               <div className="min-w-0 flex-1"><p className={`text-sm font-medium ${status === 'COMPLETED' ? 'text-slate-600 line-through' : 'text-slate-800'}`}>{item.title}</p><p className={`mt-1 flex items-center gap-1 text-xs ${overdue ? 'text-rose-600' : 'text-slate-600'}`}><Clock3 className="h-3 w-3" />{isOwner ? 'Bạn phụ trách' : 'Người phụ trách khác'} · Hạn: {item.due_date || 'Chưa đặt hạn'}{overdue ? ' · Quá hạn' : ''}</p></div>

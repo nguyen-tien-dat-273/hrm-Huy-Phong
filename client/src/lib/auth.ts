@@ -94,7 +94,46 @@ async function fetchProfileById(id: string): Promise<Profile | null> {
       ...(positionFunctions || []).map((item) => item.function_code as string).filter(Boolean),
     ]));
   }
+  profile.function_actions = await effectiveFunctionActions(profile);
   return profile;
+}
+
+/**
+ * Thao tác được làm theo từng chức năng. Mỗi nguồn cấp (vai trò, vị trí, riêng người) không có
+ * dòng hạn chế thì cho đủ; có dòng thì theo dòng đó; các nguồn cộng gộp. Bảng chưa có thì bỏ qua.
+ */
+async function effectiveFunctionActions(profile: Profile): Promise<NonNullable<Profile['function_actions']>> {
+  const all = ['view', 'create', 'edit', 'delete'] as const;
+  const result: NonNullable<Profile['function_actions']> = {};
+  const subjects: Array<{ kind: 'role' | 'position' | 'user'; id: string | null; codes: string[] }> = [];
+  const [roleFns, positionFns, userFns] = await Promise.all([
+    profile.access_role_code
+      ? supabase.from('system_access_role_functions').select('function_code').eq('access_role_code', profile.access_role_code)
+      : Promise.resolve({ data: [] }),
+    profile.position_id
+      ? supabase.from('job_position_function_permissions').select('function_code').eq('position_id', profile.position_id)
+      : Promise.resolve({ data: [] }),
+    supabase.from('profile_function_permissions').select('function_code').eq('user_id', profile.id),
+  ]);
+  const codesOf = (rows: unknown) => ((rows as Array<{ function_code: string }> | null) ?? []).map((row) => row.function_code);
+  subjects.push({ kind: 'role', id: profile.access_role_code ?? null, codes: codesOf(roleFns.data) });
+  subjects.push({ kind: 'position', id: profile.position_id ?? null, codes: codesOf(positionFns.data) });
+  subjects.push({ kind: 'user', id: profile.id, codes: codesOf(userFns.data) });
+  const { data: grants, error } = await supabase.from('function_action_grants').select('subject_kind, subject_id, function_code, actions');
+  if (error) return result;
+  const restricted = new Map(((grants ?? []) as Array<{ subject_kind: string; subject_id: string; function_code: string; actions: string[] }>)
+    .map((row) => [`${row.subject_kind}|${row.subject_id}|${row.function_code}`, row.actions]));
+  const codes = new Set(subjects.flatMap((subject) => subject.codes));
+  for (const code of codes) {
+    const union = new Set<string>();
+    for (const subject of subjects) {
+      if (!subject.id || !subject.codes.includes(code)) continue;
+      const list = restricted.get(`${subject.kind}|${subject.id}|${code}`);
+      for (const action of list ?? all) union.add(action);
+    }
+    if (union.size < all.length) result[code] = all.filter((action) => union.has(action));
+  }
+  return result;
 }
 
 // ----------------------------------------------------------------------------

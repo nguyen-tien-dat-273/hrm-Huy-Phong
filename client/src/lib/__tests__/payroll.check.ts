@@ -1,4 +1,6 @@
 // Kiểm chứng engine lương. Chạy: npm run check:payroll
+import { computeForPerson } from '../payrollRun';
+import { buildInputTable, readInputTable } from '../payrollInputFile';
 import { evaluateFormula, progressiveLookup, tierLookup } from '../payrollFormula';
 import {
   diffSchemeItems, earliestSchemeMonth, mechanismRowOf, openRequestFor, resolveMechanismRows,
@@ -1162,6 +1164,40 @@ check('đủ bốn nhãn báo cáo', PAY_REPORT_TAGS.map((tag) => tag.code).sort
   check('Công thức chữ: tắt thay thế thì giữ tên dòng trung gian',
     asWritten.sections[1].lines[0].text, 'Đơn giá ngày × Ngày công');
   check('Công thức chữ: làm tròn thực lĩnh', asWritten.netText, 'làm tròn gần nhất đến 1.000 đ của (Tổng các khoản cộng − Quỹ 1%)');
+}
+
+// Phép năm sửa tay ở bảng Nghỉ phép phải sang lương, thắng số tự tính và số ở Bảng công.
+{
+  const data = {
+    components: [], items: [], inputs: [], attendance: [], attendanceRequests: [], adjustments: [], holidays: [],
+    schedules: { supported: false }, leaves: [],
+    dayAdjustments: [{ user_id: 'u1', leave_days: 3, holiday_days: null }],
+    leaveOverrides: {} as Record<string, number>,
+  };
+  const leaveOf = () => computeForPerson(
+    profile as never, data as never, params, new Date(2026, 10, 1), '2026-11-01', '2026-11-30', { rowsOverride: [] },
+  ).stats.leaveDays;
+  check('chưa sửa ở bảng Nghỉ phép: lấy số Bảng công', leaveOf(), 3);
+  data.leaveOverrides = { u1: 0.5 };
+  check('sửa ở bảng Nghỉ phép: số đó sang lương', leaveOf(), 0.5);
+  (data.inputs as unknown[]).push({ user_id: 'u1', code: 'LEAVE_DAYS', quantity: 2 });
+  check('sửa cột Công trên Bảng lương: thắng cả hai', leaveOf(), 2);
+}
+
+// File Excel số liệu tháng: chỉ nhận ô đúng người đúng đầu mục, ô chữ bị bỏ chứ không thành 0.
+{
+  const needed = new Map([['u1', new Set(['A', 'B'])], ['u2', new Set(['A'])]]);
+  const table = buildInputTable(
+    [{ id: 'u1', name: 'Một' }, { id: 'u2', name: 'Hai' }],
+    [{ code: 'A', name: 'Chai (xe máy)' }, { code: 'B', name: 'Bịch' }],
+    needed, (id, code) => (id === 'u1' && code === 'A' ? '1,5' : ''),
+  );
+  check('file mẫu đọc lại đúng số đã có', readInputTable(table, needed), { values: { 'u1|A': '1,5' }, skipped: 0 });
+  table[1][3] = 'abc';
+  table[2][2] = 10500000;
+  table[2][3] = 7;
+  check('ô chữ và ô không dùng đầu mục bị bỏ qua',
+    readInputTable(table, needed), { values: { 'u1|A': '1,5', 'u2|A': '10500000' }, skipped: 2 });
 }
 
 console.log(failures === 0 ? '\nTất cả kiểm chứng đều đạt.' : `\n${failures} kiểm chứng KHÔNG đạt.`);

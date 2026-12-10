@@ -48,7 +48,8 @@ import { SignerSettings } from '@/components/settings/SignerSettings';
 import { supabase } from '@/lib/supabase';
 import { describeDbError } from '@/lib/dbError';
 import { PERMISSION_FUNCTIONS } from '@/config/permissionCoverage';
-import { ADMIN_FUNCTIONS, ADMIN_PERMISSIONS, PERMISSION_LABELS, isFullAdmin, type AdminFunctionCode, type AdminPermission } from '@/lib/permissions';
+import { ADMIN_FUNCTIONS, ADMIN_PERMISSIONS, PERMISSION_LABELS, isFullAdmin, type AdminFunctionCode, type AdminPermission, type FunctionActionMap } from '@/lib/permissions';
+import { loadFunctionActions, saveFunctionActions } from '@/lib/functionActions';
 import { Tabs } from '@/components/ui/Tabs';
 import {
   Bell, CalendarCheck, CheckCircle2, Clock, Loader2, Pencil, Plus, Shield, Trash2,
@@ -125,7 +126,8 @@ export function AdminSettings() {
   const [roleFunctionsSupported, setRoleFunctionsSupported] = useState(true);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<AccessRole | null>(null);
-  const [roleForm, setRoleForm] = useState({ code: '', name: '', description: '', permissions: [] as AdminPermission[], function_permissions: [] as AdminFunctionCode[] });
+  const [roleForm, setRoleForm] = useState({ code: '', name: '', description: '', permissions: [] as AdminPermission[], function_permissions: [] as AdminFunctionCode[], function_actions: {} as FunctionActionMap });
+  const [roleActions, setRoleActions] = useState<Record<string, FunctionActionMap>>({});
   const canManageRoles = isFullAdmin(profile);
 
   const loadRoles = async () => {
@@ -133,6 +135,7 @@ export function AdminSettings() {
     const { data } = await supabase.from('system_access_roles').select('*').order('sort_order').order('name');
     const { data: functionRows, error: functionError } = await supabase.from('system_access_role_functions').select('access_role_code,function_code');
     setRoleFunctionsSupported(!functionError);
+    setRoleActions(await loadFunctionActions('role'));
     const functionsByRole = new Map<string, string[]>();
     (functionRows || []).forEach((row) => functionsByRole.set(row.access_role_code, [...(functionsByRole.get(row.access_role_code) || []), row.function_code]));
     setRoles(((data || []) as AccessRole[]).map((role) => ({ ...role, function_permissions: functionsByRole.get(role.code) || [] })));
@@ -152,13 +155,13 @@ export function AdminSettings() {
 
   const openNewRole = () => {
     setEditingRole(null);
-    setRoleForm({ code: '', name: '', description: '', permissions: [], function_permissions: [] });
+    setRoleForm({ code: '', name: '', description: '', permissions: [], function_permissions: [], function_actions: {} });
     setRoleModalOpen(true);
   };
 
   const openEditRole = (role: AccessRole) => {
     setEditingRole(role);
-    setRoleForm({ code: role.code, name: role.name, description: role.description || '', permissions: role.permissions.filter((item): item is AdminPermission => (ADMIN_PERMISSIONS as readonly string[]).includes(item)), function_permissions: (role.function_permissions || []).filter((item): item is AdminFunctionCode => item.startsWith('admin.')) });
+    setRoleForm({ code: role.code, name: role.name, description: role.description || '', permissions: role.permissions.filter((item): item is AdminPermission => (ADMIN_PERMISSIONS as readonly string[]).includes(item)), function_permissions: (role.function_permissions || []).filter((item): item is AdminFunctionCode => item.startsWith('admin.')), function_actions: roleActions[role.code] ?? {} });
     setRoleModalOpen(true);
   };
 
@@ -186,6 +189,10 @@ export function AdminSettings() {
       else if (roleForm.function_permissions.length > 0) {
         const inserted = await supabase.from('system_access_role_functions').insert(roleForm.function_permissions.map((function_code) => ({ access_role_code: code, function_code })));
         saveError = inserted.error;
+      }
+      if (!saveError) {
+        const actionError = await saveFunctionActions('role', code, roleForm.function_permissions, roleForm.function_actions);
+        if (actionError) toast('Đã lưu vai trò nhưng chưa lưu được thao tác: ' + actionError, 'warning');
       }
     }
     setSaving(false);
@@ -487,7 +494,7 @@ export function AdminSettings() {
                 </div>
               ))}
             </div>
-            <FunctionPermissionPicker selected={roleForm.function_permissions} onChange={(function_permissions) => setRoleForm((current) => ({ ...current, function_permissions, permissions: Array.from(new Set([...current.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) }))} disabled={!canManageRoles || !roleFunctionsSupported} />
+            <FunctionPermissionPicker actions={roleForm.function_actions} onActionsChange={(function_actions) => setRoleForm((current) => ({ ...current, function_actions }))} selected={roleForm.function_permissions} onChange={(function_permissions) => setRoleForm((current) => ({ ...current, function_permissions, permissions: Array.from(new Set([...current.permissions, ...function_permissions.map((code) => ADMIN_FUNCTIONS[code].module)])) }))} disabled={!canManageRoles || !roleFunctionsSupported} />
             {!roleFunctionsSupported && <p className="mt-2 text-xs text-amber-700">Chức năng nâng cao chưa khả dụng vì migration phân quyền chức năng chưa được chạy trên Supabase.</p>}
           </fieldset>
           <FormActions>

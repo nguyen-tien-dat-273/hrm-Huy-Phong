@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { deliverNotices, type NoticeRow } from './_push.js';
+import { parseBody, readBearer } from './_http.js';
 
 type ApiRequest = {
   method?: string;
@@ -12,20 +13,6 @@ type ApiResponse = {
   json: (body: Record<string, unknown>) => void;
   setHeader: (name: string, value: string) => void;
 };
-
-function readBearer(request: ApiRequest): string | null {
-  const raw = request.headers.authorization;
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.startsWith('Bearer ') ? value.slice(7).trim() : null;
-}
-
-function parseBody(body: unknown): Record<string, unknown> {
-  if (body && typeof body === 'object') return body as Record<string, unknown>;
-  if (typeof body === 'string') {
-    try { return JSON.parse(body) as Record<string, unknown>; } catch { return {}; }
-  }
-  return {};
-}
 
 export default async function handler(request: ApiRequest, response: ApiResponse) {
   response.setHeader('Cache-Control', 'no-store');

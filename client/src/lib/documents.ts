@@ -10,7 +10,7 @@ import type { DocumentType, ProjectDocument } from '@/types';
 export const DOCUMENTS_BUCKET = 'project-documents';
 
 /** Khớp với `file_size_limit` của bucket trong migration. */
-export const MAX_FILE_SIZE = 10 * 1024 * 1024;
+export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 /** Signed URL sống đủ lâu để tải xong, không đủ lâu để chia sẻ lại. */
 const SIGNED_URL_TTL_SECONDS = 60;

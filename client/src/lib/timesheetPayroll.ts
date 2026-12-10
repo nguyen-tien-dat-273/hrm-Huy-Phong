@@ -136,3 +136,39 @@ export function penaltyDaysFor(lateCount: number, tiers: readonly LateTier[]): n
   }
   return days;
 }
+
+/** Công phép / nghỉ lễ sửa tay của một người trong tháng; `null` = dùng số hệ thống tự tính. */
+export interface DayAdjustment {
+  user_id: string;
+  leave_days: number | null;
+  holiday_days: number | null;
+}
+
+/** Bảng chưa có (migration chưa chạy) thì coi như chưa ai sửa. */
+export async function fetchDayAdjustments(monthStart: string): Promise<DayAdjustment[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('timesheet_day_adjustments')
+    .select('user_id, leave_days, holiday_days')
+    .eq('month_start', monthStart);
+  if (error) {
+    // Bảng chưa có (migration chưa chạy) thì coi như chưa ai sửa. Lỗi khác (mạng, quyền)
+    // thì ném ra: trả rỗng sẽ làm bảng lương tính thiếu số sửa tay mà không ai biết.
+    if (/timesheet_day_adjustments|schema cache|does not exist/i.test(error.message ?? '')) return [];
+    throw new Error(`Không đọc được công phép / nghỉ lễ sửa tay: ${error.message}`);
+  }
+  return ((data || []) as Array<Record<string, unknown>>).map((row) => ({
+    user_id: String(row.user_id),
+    leave_days: row.leave_days == null ? null : num(row.leave_days),
+    holiday_days: row.holiday_days == null ? null : num(row.holiday_days),
+  }));
+}
+
+export async function saveDayAdjustment(
+  userId: string, monthStart: string, leave: number | null, holiday: number | null,
+): Promise<string | null> {
+  const { error } = await supabase.rpc('timesheet_set_day_adjustment', {
+    p_user: userId, p_month: monthStart, p_leave: leave, p_holiday: holiday,
+  });
+  return describeDbErrorOrNull(error);
+}

@@ -10,6 +10,8 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Tabs } from '@/components/ui/Tabs';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { MultiDropdown } from '@/components/ui/Dropdown';
 import { Badge } from '@/components/ui/Badge';
@@ -448,10 +450,7 @@ export function AdminProjectDetail() {
 
   return (
     <div className="space-y-5">
-      <button onClick={() => navigate('/admin/projects')} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-700 transition-colors">
-        <ArrowLeft className="w-4 h-4" />
-        Quay lại danh sách dự án
-      </button>
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => navigate('/admin/projects')}><ArrowLeft className="w-4 h-4" />Quay lại danh sách dự án</Button>
 
       {/* Project header */}
 <Card className="p-6 relative overflow-hidden">
@@ -473,32 +472,21 @@ export function AdminProjectDetail() {
       </Card>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-slate-200">
-        {([
-          { key: 'overview', label: 'Tổng quan', icon: null },
-	          { key: 'tasks', label: 'Danh sách', icon: ClipboardList },
-	          { key: 'kanban', label: 'Kanban', icon: KanbanSquare },
-	          { key: 'gantt', label: 'Tiến độ', icon: CalendarRange },
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'overview', label: 'Tổng quan' },
+          { key: 'tasks', label: 'Danh sách', icon: ClipboardList },
+          { key: 'kanban', label: 'Kanban', icon: KanbanSquare },
+          { key: 'gantt', label: 'Tiến độ', icon: CalendarRange },
           { key: 'members', label: 'Thành viên', icon: UsersIcon },
           { key: 'events', label: 'Lịch họp', icon: CalendarClock },
           { key: 'documents', label: 'Tài liệu', icon: FileText },
-] as { key: Tab; label: string; icon: typeof KanbanSquare | null }[]).map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all duration-200 ${
-              tab === t.key
-                ? 'border-blue-500 text-blue-600 font-semibold'
-                : 'border-transparent text-slate-600 hover:text-slate-700 hover:border-slate-200'
-            }`}
-          >
-            {t.icon && <t.icon className="w-4 h-4" />}
-            {t.label}
-          </button>
-        ))}
-      </div>
+        ] as const}
+      />
 
-{/* Overview tab */}
+      {/* Overview tab */}
       {tab === 'overview' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card hover className="p-5">
@@ -517,7 +505,7 @@ export function AdminProjectDetail() {
             {/* Milestones section */}
             <div className="md:col-span-3 mt-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-slate-800">Mốc quan trọng (Milestones)</h3>
+                <h3 className="text-lg font-bold text-slate-800">Mốc quan trọng</h3>
                 <Badge className="bg-orange-50 text-orange-700 border border-orange-200">
                   {milestones.length} mốc
                 </Badge>
@@ -622,20 +610,8 @@ export function AdminProjectDetail() {
 	                            <option key={s.value} value={s.value}>{s.label}</option>
 	                          ))}
 	                        </Select>
-	                        <button
-	                          onClick={() => openEditTask(task)}
-	                          title="Sửa tác vụ"
-	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-	                        >
-	                          <Edit3 className="w-4 h-4" />
-	                        </button>
-	                        <button
-	                          onClick={() => handleDeleteTask(task)}
-	                          title="Ẩn tác vụ"
-	                          className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-	                        >
-	                          <Trash2 className="w-4 h-4" />
-	                        </button>
+	                        <IconButton label="Sửa tác vụ" onClick={() => openEditTask(task)}><Edit3 className="w-4 h-4" /></IconButton>
+	                        <IconButton label="Ẩn tác vụ" tone="danger" onClick={() => handleDeleteTask(task)}><Trash2 className="w-4 h-4" /></IconButton>
 	                      </div>
 	                    </div>
 	                  </Card>
@@ -755,20 +731,8 @@ export function AdminProjectDetail() {
                       </Badge>
                       {canEditMember(m) && (
                         <>
-                          <button
-                            onClick={() => openEditMember(m)}
-                            title="Sửa vai trò"
-                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleRemoveMember(m.id)}
-                            title="Ẩn thành viên"
-                            className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <IconButton label="Sửa vai trò" onClick={() => openEditMember(m)}><Edit3 className="w-4 h-4" /></IconButton>
+                          <IconButton label="Ẩn thành viên" tone="danger" onClick={() => handleRemoveMember(m.id)}><Trash2 className="w-4 h-4" /></IconButton>
                         </>
                       )}
                     </div>
@@ -933,23 +897,13 @@ function SortableTaskItem({ task, assignee, canMove, onEdit, onDelete, review }:
             </div>
           )}
           {review && (
-            <button
-              type="button"
-              onClick={review.open}
-              className={`mt-2 w-full rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${
-                review.mine
-                  ? 'bg-amber-500 text-white hover:bg-amber-600'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {review.mine ? 'Chờ bạn duyệt · Nghiệm thu' : 'Chờ trưởng dự án duyệt · Xem báo cáo'}
-            </button>
+            <Button size="xs" variant={review.mine ? 'primary' : 'outline'} className="mt-2 w-full" onClick={review.open}>{review.mine ? 'Chờ bạn duyệt · Nghiệm thu' : 'Chờ trưởng dự án duyệt · Xem báo cáo'}</Button>
           )}
         </div>
       </div>
       {(onEdit || onDelete) && <div className="flex justify-end gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        {onEdit && <button onClick={onEdit} className="p-1 text-slate-600 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>}
-        {onDelete && <button onClick={onDelete} className="p-1 text-slate-600 hover:text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>}
+        {onEdit && <IconButton label="Sửa tác vụ" onClick={onEdit}><Edit3 className="w-4 h-4" /></IconButton>}
+        {onDelete && <IconButton label="Ẩn tác vụ" tone="danger" onClick={onDelete}><Trash2 className="w-4 h-4" /></IconButton>}
       </div>}
     </div>
   );

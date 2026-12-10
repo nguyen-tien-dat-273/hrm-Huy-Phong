@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FileSpreadsheet, Trash2, Edit3, KeyRound, Copy, Check, ShieldAlert, ShieldCheck, AtSign, Phone, Building2, Wallet, CheckCircle2, Plus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Input, Select } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -509,15 +510,15 @@ export function AdminUsers() {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-10 text-center text-sm text-slate-600">Đang tải hồ sơ nhân sự…</div>
+            <div className="p-4"><TableSkeleton rows={8} /></div>
           ) : filtered.length === 0 ? (
             <EmptyState title="Không tìm thấy nhân sự" />
           ) : (
             <>
-            <div className="overflow-x-auto">
+            <div className="max-h-[70vh] overflow-auto">
               <table className="w-full min-w-[620px] text-left text-xs">
-                <thead className="bg-[#f6f8fb] dark:bg-[#1e293b] text-xs uppercase tracking-wider font-black text-[#1e293b] dark:text-[#e2e8f0] border-b-2 border-[#2563eb] dark:border-[#93c5fd] shadow-[inset_0_-2px_0_#2563eb] dark:shadow-[inset_0_-2px_0_#93c5fd]">
-                  <tr><th className="px-3 py-1.5 font-black">Nhân sự</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Phòng ban</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Điện thoại</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Ngày vào làm</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Thâm niên</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-2.5 py-1.5 font-black">Tình trạng</th><th className="border-l border-[#eed5d8] dark:border-[#4a1c22] px-3 py-1.5 text-right font-black">Hồ sơ</th></tr>
+                <thead className="sticky top-0 z-10 border-b-2 border-indigo-600 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-900 dark:border-indigo-400 dark:bg-slate-800 dark:text-slate-100">
+                  <tr><th className="px-3 py-1.5 font-bold">Nhân sự</th><th className="border-l border-slate-200 dark:border-slate-700 px-2.5 py-1.5 font-bold">Phòng ban</th><th className="border-l border-slate-200 dark:border-slate-700 px-2.5 py-1.5 font-bold">Điện thoại</th><th className="border-l border-slate-200 dark:border-slate-700 px-2.5 py-1.5 font-bold">Ngày vào làm</th><th className="border-l border-slate-200 dark:border-slate-700 px-2.5 py-1.5 font-bold">Thâm niên</th><th className="border-l border-slate-200 dark:border-slate-700 px-2.5 py-1.5 font-bold">Tình trạng</th><th className="border-l border-slate-200 dark:border-slate-700 px-3 py-1.5 text-right font-bold">Hồ sơ</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {pg.rows.map((user) => (
@@ -556,7 +557,7 @@ export function AdminUsers() {
         actorId={currentUser?.id}
         canManage={!!viewingUser && canAdminister(viewingUser)}
         statusAction={viewingUser && (viewingUser.employment_status === 'probation' || viewingUser.employment_status === 'onboarding') && canAdminister(viewingUser) && (
-          <Button type="button" size="sm" variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs py-1 h-7" onClick={() => void promoteToActive(viewingUser)}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Chuyển chính thức</Button>
+          <Button type="button" size="xs" variant="outline" onClick={() => void promoteToActive(viewingUser)}><CheckCircle2 className="h-3.5 w-3.5" />Chuyển chính thức</Button>
         )}
         actions={viewingUser && (
           <>

@@ -1,4 +1,4 @@
-import { ADMIN_FUNCTIONS, ADMIN_FUNCTION_CODES, type AdminFunctionCode } from '@/lib/permissions';
+import { ADMIN_FUNCTIONS, ADMIN_FUNCTION_CODES, FUNCTION_ACTIONS, FUNCTION_ACTION_LABEL, type AdminFunctionCode, type FunctionAction, type FunctionActionMap } from '@/lib/permissions';
 
 /**
  * Hai quyền không còn cấp lẻ nữa, chỉ Admin/CEO giữ.
@@ -22,11 +22,16 @@ const HIDDEN_LEGACY_FUNCTIONS = new Set<AdminFunctionCode>(['admin.work_location
 export function FunctionPermissionPicker({
   selected,
   onChange,
+  actions,
+  onActionsChange,
   disabled = false,
   hint = 'Chọn đúng nghiệp vụ cho vai trò hoặc vị trí này, không cần cấp toàn quyền.',
 }: {
   selected: AdminFunctionCode[];
   onChange: (next: AdminFunctionCode[]) => void;
+  /** Thao tác đã chọn theo chức năng; vắng mặt = đủ Xem/Thêm/Sửa/Xoá. */
+  actions?: FunctionActionMap;
+  onActionsChange?: (next: FunctionActionMap) => void;
   disabled?: boolean;
   /** Cau mo ta doi theo noi dung: gan cho vi tri hay cho dung mot nguoi. */
   hint?: string;
@@ -34,6 +39,18 @@ export function FunctionPermissionPicker({
   const toggle = (code: AdminFunctionCode) => {
     if (selected.includes(code)) onChange(selected.filter((item) => item !== code));
     else onChange([...selected, code]);
+  };
+  const toggleAction = (code: AdminFunctionCode, action: FunctionAction) => {
+    const current = new Set<FunctionAction>(actions?.[code] ?? FUNCTION_ACTIONS);
+    if (current.has(action)) {
+      // Bỏ Xem thì bỏ luôn Thêm/Sửa/Xoá: không xem được thì không làm gì được.
+      if (action === 'view') current.clear();
+      else current.delete(action);
+    } else {
+      current.add(action);
+      current.add('view');
+    }
+    onActionsChange?.({ ...actions, [code]: FUNCTION_ACTIONS.filter((item) => current.has(item)) });
   };
   return (
     <fieldset disabled={disabled} className="mt-4 rounded-lg border border-violet-100 bg-violet-50/50 p-3">
@@ -46,7 +63,25 @@ export function FunctionPermissionPicker({
           return (
             <label key={code} className={`flex cursor-pointer items-start gap-2 rounded-md border p-2.5 transition-colors ${checked ? 'border-violet-300 bg-white' : 'border-transparent hover:border-violet-100 hover:bg-white/70'}`}>
               <input type="checkbox" checked={checked} onChange={() => toggle(code)} className="mt-0.5 h-4 w-4 accent-violet-600" />
-              <span className="min-w-0"><span className="block text-sm font-medium text-slate-800">{item.label}</span><span className="block text-[11px] leading-snug text-slate-600">{item.description}</span></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-slate-800">{item.label}</span>
+                <span className="block text-[11px] leading-snug text-slate-600">{item.description}</span>
+                {checked && onActionsChange && (
+                  <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1" onClick={(event) => event.stopPropagation()}>
+                    {FUNCTION_ACTIONS.map((action) => (
+                      <label key={action} className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={(actions?.[code] ?? FUNCTION_ACTIONS).includes(action)}
+                          onChange={() => toggleAction(code, action)}
+                          className="h-3.5 w-3.5 accent-violet-600"
+                        />
+                        {FUNCTION_ACTION_LABEL[action]}
+                      </label>
+                    ))}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}
