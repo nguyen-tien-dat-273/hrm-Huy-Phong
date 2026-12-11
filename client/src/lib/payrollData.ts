@@ -29,6 +29,7 @@ import type {
   PayrollBankTemplate,
   PayrollInput,
   PayrollRun,
+  PayrollRunStatus,
   PayrollSchemeRequest,
   PayScheme,
   PaySchemeItem,
@@ -788,34 +789,26 @@ export async function saveBankTemplate(template: PayrollBankTemplate): Promise<s
 // Phiếu lương của chính mình (FR06.04.05)
 // ---------------------------------------------------------------------------
 
-export interface MyPayslipStatus {
-  published: boolean;
-  publishedAt: string | null;
-  inProgress: boolean;
-  reauthRequired: boolean;
-  reauthWindowMinutes: number;
+export interface MyPayslip {
+  payslip: Payslip | null;
+  lines: PayslipLine[];
+  layout: PayslipLayout | null;
+  /** Trạng thái kỳ: chưa PAID thì số còn đổi theo bảng lương. */
+  status: PayrollRunStatus | null;
+  updatedAt: string | null;
+  error: string | null;
 }
 
-export async function fetchMyPayslipStatus(monthStart: string): Promise<MyPayslipStatus | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase.rpc('get_my_payslip_status', { p_month: monthStart });
-  if (error || !data) return null;
-  const row = data as Record<string, unknown>;
-  return {
-    published: !!row.published,
-    publishedAt: (row.published_at as string) ?? null,
-    inProgress: !!row.in_progress,
-    reauthRequired: !!row.reauth_required,
-    reauthWindowMinutes: Number(row.reauth_window_minutes) || 0,
-  };
-}
-
-export async function fetchMyPayslip(monthStart: string): Promise<{
-  payslip: Payslip | null; lines: PayslipLine[]; layout: PayslipLayout | null; error: string | null;
-}> {
-  if (!supabase) return { payslip: null, lines: [], layout: null, error: 'Chưa kết nối Supabase.' };
+export async function fetchMyPayslip(monthStart: string): Promise<MyPayslip> {
+  const empty = { payslip: null, lines: [], layout: null, status: null, updatedAt: null };
+  if (!supabase) return { ...empty, error: 'Chưa kết nối Supabase.' };
   const { data, error } = await supabase.rpc('get_my_payslip', { p_month: monthStart });
-  if (error) return { payslip: null, lines: [], layout: null, error: reviewError(error) };
-  const row = data as { payslip?: Payslip; lines?: PayslipLine[]; layout?: PayslipLayout | null } | null;
-  return { payslip: row?.payslip ?? null, lines: row?.lines ?? [], layout: row?.layout ?? null, error: null };
+  if (error) return { ...empty, error: describeDbError(error) };
+  const row = data as {
+    payslip?: Payslip; lines?: PayslipLine[]; layout?: PayslipLayout | null; status?: PayrollRunStatus; updated_at?: string;
+  } | null;
+  return {
+    payslip: row?.payslip ?? null, lines: row?.lines ?? [], layout: row?.layout ?? null,
+    status: row?.status ?? null, updatedAt: row?.updated_at ?? null, error: null,
+  };
 }

@@ -86,11 +86,8 @@ interface PayrollOperationsModalProps {
   approved: boolean;
   busy: 'calc' | 'paid' | 'journal' | null;
   liveRowsCount: number;
-  missingInputCount: number;
-  canLock: boolean;
   unmetCount: number;
-  blockingUnmet: Array<{ ok: boolean; blocking: boolean; label: string; hint: string }>;
-  checklist: Array<{ ok: boolean; blocking: boolean; label: string; hint: string }>;
+  checklist: Array<{ ok: boolean; label: string; hint: string }>;
   allWarnings: string[];
   setupGaps: PayrollRow[];
   lastEvent?: PayrollApprovalEvent | null;
@@ -123,10 +120,7 @@ export function PayrollOperationsModal({
   approved,
   busy,
   liveRowsCount,
-  missingInputCount,
-  canLock,
   unmetCount,
-  blockingUnmet,
   checklist,
   allWarnings,
   setupGaps,
@@ -243,46 +237,30 @@ export function PayrollOperationsModal({
             <div className="space-y-2.5 pt-1">
               {/* Nút Tính lương / Tính lại */}
               {canManage && !closed && (
-                <div className="space-y-1">
-                  <Button
-                    variant="primary"
-                    onClick={() => void onCalculate()}
-                    disabled={!!busy || liveRowsCount === 0 || missingInputCount > 0}
-                    title={missingInputCount > 0 ? `Còn ${missingInputCount} ô số liệu tháng chưa nhập` : undefined}
-                    className="w-full justify-center h-10 gap-2 font-bold"
-                  >
-                    <Calculator className="h-4 w-4" />
-                    {busy === 'calc' ? 'Đang tính toán lại…' : runStatus === 'DRAFT' ? 'Tính lương (bản nháp)' : 'Tính lại bảng lương'}
-                  </Button>
-                  {missingInputCount > 0 && (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium text-center">
-                      ⚠️ Còn {missingInputCount} ô số liệu tháng chưa nhập — nhập đủ để tính lương.
-                    </p>
-                  )}
-                </div>
+                <Button
+                  variant="primary"
+                  onClick={() => void onCalculate()}
+                  disabled={!!busy || liveRowsCount === 0}
+                  className="w-full justify-center h-10 gap-2 font-bold"
+                >
+                  <Calculator className="h-4 w-4" />
+                  {busy === 'calc' ? 'Đang tính toán lại…' : runStatus === 'DRAFT' ? 'Tính lương (bản nháp)' : 'Tính lại bảng lương'}
+                </Button>
               )}
 
               {/* Nút Khoá kỳ & trình duyệt */}
               {canManage && runStatus === 'CALCULATED' && (
-                <div className="space-y-1">
-                  <Button
-                    variant="success"
-                    onClick={() => {
-                      onClose();
-                      onOpenLock();
-                    }}
-                    disabled={!!busy || !canLock}
-                    title={canLock ? undefined : 'Hoàn tất các mục bắt buộc trong danh sách kiểm tra'}
-                    className="w-full justify-center h-10 gap-2 font-bold"
-                  >
-                    <LockKeyhole className="h-4 w-4" /> Khoá kỳ & trình duyệt (2FA)
-                  </Button>
-                  {!canLock && (
-                    <p className="text-[11px] text-red-500 font-medium text-center">
-                      Còn {blockingUnmet.length} mục bắt buộc chưa đạt bên danh sách kiểm tra.
-                    </p>
-                  )}
-                </div>
+                <Button
+                  variant="success"
+                  onClick={() => {
+                    onClose();
+                    onOpenLock();
+                  }}
+                  disabled={!!busy}
+                  className="w-full justify-center h-10 gap-2 font-bold"
+                >
+                  <LockKeyhole className="h-4 w-4" /> Khoá kỳ & trình duyệt (2FA)
+                </Button>
               )}
 
               {/* Thao tác khi kỳ đang khoá chờ duyệt (LOCKED) */}
@@ -430,10 +408,10 @@ export function PayrollOperationsModal({
               </h4>
               <span
                 className={`text-[11px] font-black px-1.5 py-0.5 rounded ${
-                  canLock ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                  unmetCount === 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                 }`}
               >
-                {canLock ? 'Đạt' : `${unmetCount} chưa đạt`}
+                {unmetCount === 0 ? 'Đạt' : `${unmetCount} cảnh báo`}
               </span>
             </div>
 
@@ -444,29 +422,14 @@ export function PayrollOperationsModal({
                   {item.ok ? (
                     <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <CircleAlert
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${item.blocking ? 'text-red-500' : 'text-amber-500'}`}
-                    />
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`font-semibold ${
-                          item.ok
-                            ? 'text-slate-700 dark:text-slate-300'
-                            : item.blocking
-                            ? 'text-red-700 dark:text-red-400 font-bold'
-                            : 'text-amber-800 dark:text-amber-300'
-                        }`}
-                      >
-                        {item.label}
-                      </span>
-                      {item.blocking && (
-                        <span className="text-[11px] font-black px-1 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600">
-                          Bắt buộc
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className={`font-semibold ${item.ok ? 'text-slate-700 dark:text-slate-300' : 'text-amber-800 dark:text-amber-300'}`}
+                    >
+                      {item.label}
+                    </span>
                     {!item.ok && (
                       <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
                         {item.hint}

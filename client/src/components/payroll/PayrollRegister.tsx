@@ -748,12 +748,11 @@ export function PayrollRegister({
   const readiness = data.readiness;
 
   const checklist = [
-    { ok: !!readiness?.timesheetLocked, blocking: true, label: 'Kỳ công tháng đã khoá', hint: 'Khoá ở Bảng công trước.' },
-    { ok: (readiness?.openKpiReviews ?? 0) === 0, blocking: true, label: 'Kỳ KPI tháng đã khoá sổ', hint: 'Khoá sổ ở Phiếu KPI tháng.' },
-    { ok: missingInputCount === 0, blocking: true, label: 'Đã nhập đủ số liệu theo tháng', hint: `Còn ${missingInputCount} ô số liệu tháng chưa nhập.` },
+    { ok: !!readiness?.timesheetLocked, label: 'Kỳ công tháng đã khoá', hint: 'Khoá ở Bảng công trước.' },
+    { ok: (readiness?.openKpiReviews ?? 0) === 0, label: 'Kỳ KPI tháng đã khoá sổ', hint: 'Khoá sổ ở Phiếu KPI tháng.' },
+    { ok: missingInputCount === 0, label: 'Đã nhập đủ số liệu theo tháng', hint: `Còn ${missingInputCount} ô số liệu tháng chưa nhập.` },
     {
       ok: closed || (runStatus === 'CALCULATED' && staleCount === 0),
-      blocking: true,
       label: 'Bộ phiếu đã tính khớp số liệu hiện tại',
       hint: closed
         ? 'Đã tính và chốt số liệu khi khoá kỳ.'
@@ -761,14 +760,11 @@ export function PayrollRegister({
         ? `${staleCount} phiếu đã đổi — bấm Tính lại.`
         : 'Chưa tính lương.',
     },
-    { ok: missingSchemeCount === 0, blocking: false, label: 'Mọi người có công đều có cơ chế lương', hint: `${missingSchemeCount} người có công nhưng chưa có cơ chế.` },
-    { ok: pendingSchemes === 0, blocking: false, label: 'Không còn đề xuất cơ chế chờ duyệt cho tháng này', hint: `${pendingSchemes} đề xuất chờ duyệt — duyệt xong phải tính lại.` },
-    { ok: allWarnings.length === 0, blocking: false, label: 'Không có cảnh báo tính toán', hint: `${allWarnings.length} cảnh báo — bấm nút Cảnh báo để xem từng dòng.` },
+    { ok: missingSchemeCount === 0, label: 'Mọi người có công đều có cơ chế lương', hint: `${missingSchemeCount} người có công nhưng chưa có cơ chế.` },
+    { ok: pendingSchemes === 0, label: 'Không còn đề xuất cơ chế chờ duyệt cho tháng này', hint: `${pendingSchemes} đề xuất chờ duyệt — duyệt xong phải tính lại.` },
+    { ok: allWarnings.length === 0, label: 'Không có cảnh báo tính toán', hint: `${allWarnings.length} cảnh báo — bấm nút Cảnh báo để xem từng dòng.` },
   ];
-  const canLock = checklist.every((item) => item.ok || !item.blocking);
   const unmetCount = checklist.filter((item) => !item.ok).length;
-  /** Mục bắt buộc chưa đạt — nút Kiểm tra báo đỏ để người làm lương thấy ngay vì sao chưa khoá kỳ được. */
-  const blockingUnmet = checklist.filter((item) => !item.ok && item.blocking);
 
   const nameOf = (id: string | null) => (id ? data.profiles.find((person) => person.id === id)?.name ?? 'Người dùng đã nghỉ' : '—');
   const adjustRow = adjustUserId ? rows.find((row) => row.profile.id === adjustUserId) ?? null : null;
@@ -783,6 +779,39 @@ export function PayrollRegister({
   useCtrlWheelZoom(scrollRef, zoom, setZoom);
 
   const dirtyCount = Object.keys(edits).length;
+
+  /**
+   * Phiếu nhân viên luôn khớp số hiện tại: kỳ còn mở mà số tính ra khác phiếu
+   * đã ghi (chấm công, số liệu, cơ chế vừa đổi) thì tự ghi lại, không chờ bấm
+   * Tính lương. Kỳ chưa có thì chỉ tự tạo cho tháng hiện tại. Lỗi thì không
+   * thử lại cùng bộ số đó.
+   */
+  const autoSyncFailed = useRef<string | null>(null);
+  const isCurrentMonth = monthStartStr === format(new Date(), 'yyyy-MM-01');
+  const autoSyncKey = useMemo(() => {
+    if (!canManage || closed || !params) return null;
+    if (run ? runStatus === 'CALCULATED' && staleCount === 0 : !isCurrentMonth) return null;
+    const schemed = liveRows.filter((row) => row.hasScheme);
+    if (schemed.length === 0) return null;
+    return `${monthStartStr}|${schemed.map((row) => `${row.profile.id}:${Math.round(row.computed.netPay)}:${Math.round(row.computed.gross)}`).join(',')}`;
+  }, [canManage, closed, isCurrentMonth, liveRows, monthStartStr, params, run, runStatus, staleCount]);
+
+  useEffect(() => {
+    if (!autoSyncKey || dirtyCount > 0 || busy || autoSyncFailed.current === autoSyncKey) return undefined;
+    const timer = window.setTimeout(async () => {
+      const ensured = await ensurePayrollRun(monthStartStr, profile?.id ?? null);
+      const error = ensured.error ?? (ensured.run
+        ? await persistPayslips(ensured.run, liveRows.filter((row) => row.hasScheme).map((row) => ({ profile: row.profile, computed: row.computed })))
+        : 'Không tạo được kỳ lương.');
+      if (error) {
+        autoSyncFailed.current = autoSyncKey;
+        toast('Không tự cập nhật được phiếu lương: ' + error, 'warning');
+        return;
+      }
+      onChanged();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [autoSyncKey, dirtyCount, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Kéo núm ở góc một ô số liệu tháng sang ngang / dọc để điền cùng giá trị cho
@@ -960,10 +989,6 @@ export function PayrollRegister({
   // ---- Thao tác --------------------------------------------------------------
   const handleCalculate = async () => {
     if (dirtyCount > 0) return toast('Còn số liệu tháng chưa lưu — lưu trước khi tính lương.', 'warning');
-    if (missingInputCount > 0) {
-      if (canEnter) { setInputMode(true); setPage(0); }
-      return toast(`Còn ${missingInputCount} ô số liệu tháng chưa nhập — nhập đủ mới tính lương được.`, 'warning');
-    }
     const entries = liveRows.filter((row) => row.hasScheme);
     if (entries.length === 0) {
       toast('Chưa ai có cơ chế lương — thiết lập ở Cơ chế lương trước.', 'warning');
@@ -2136,7 +2161,7 @@ export function PayrollRegister({
                     Còn {missingInputCount} ô số liệu theo tháng chưa nhập
                   </p>
                   <p className="mt-0.5 text-amber-800 dark:text-amber-300">
-                    Nhập đủ mới tính được lương chính xác.
+                    Ô trống được tính là 0.
                   </p>
                 </div>
               </div>
@@ -2382,10 +2407,7 @@ export function PayrollRegister({
         busy={busy}
         onChanged={onChanged}
         liveRowsCount={liveRows.length}
-        missingInputCount={missingInputCount}
-        canLock={canLock}
         unmetCount={unmetCount}
-        blockingUnmet={blockingUnmet}
         checklist={checklist}
         allWarnings={allWarnings}
         setupGaps={setupGaps}

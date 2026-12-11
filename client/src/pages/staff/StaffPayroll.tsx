@@ -1,79 +1,81 @@
 // ============================================================================
-// Phiếu lương của tôi (FR06.04.05, BR-PAY-011, UI_05, UI_08).
+// Phiếu lương của tôi.
 // ----------------------------------------------------------------------------
-// • Chỉ phiếu của CHÍNH MÌNH, chỉ khi kỳ đã chi trả và PHÁT HÀNH.
-// • Mở chi tiết phải xác thực lại (mật khẩu — trên điện thoại điền bằng vân
-//   tay / FaceID qua trình quản lý mật khẩu); database chỉ trả phiếu khi phiên
-//   vừa xác thực trong cửa sổ cho phép, không phải chỉ màn này chặn.
-// • Không còn bản "tạm tính" trên máy nhân viên: con số nhân viên thấy phải là
-//   con số Ban Giám đốc đã ký, không phải một phép tính song song có thể lệch.
+// • Chỉ phiếu của CHÍNH MÌNH, luôn hiện ngay khi bảng lương tháng đã tính —
+//   không chờ phát hành, không đòi nhập lại mật khẩu.
+// • Kỳ chưa chi trả thì gắn nhãn "Tạm tính"; số đổi theo mỗi lần bảng lương
+//   ghi lại, màn tự nạp lại định kỳ và khi quay lại tab.
 // ============================================================================
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { format, startOfMonth } from 'date-fns';
-import {
-  Banknote, CalendarCheck2, CircleDollarSign, Clock3, EyeOff, Hourglass, LockKeyhole, Printer, ReceiptText,
-  ShieldCheck, WalletCards,
-} from 'lucide-react';
+import { Banknote, CalendarCheck2, CircleDollarSign, Clock3, Printer, ReceiptText, WalletCards } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { MonthNav } from '@/components/ui/MonthNav';
-import { BAR_BUTTON, TableToolbar, ToolbarEnd } from '@/components/ui/TableToolbar';
+import { BAR_BUTTON, PeriodBadge, TableToolbar, ToolbarEnd, type PeriodTone } from '@/components/ui/TableToolbar';
 import { PayslipSkeleton } from '@/components/payroll/PayrollSkeletons';
 import { PayslipBreakdown, type BreakdownLine } from '@/components/payroll/PayslipBreakdown';
 import type { DocumentLine } from '@/components/payroll/PayslipDocument';
-import { ReauthDialog } from '@/components/payroll/ReauthDialog';
 import { OrgContact } from '@/components/OrgContact';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatDateTime, formatVND, toDateString } from '@/lib/utils';
-import { REAUTH_REQUIRED, fetchMyPayslip, fetchMyPayslipStatus, type MyPayslipStatus } from '@/lib/payrollData';
+import { fetchMyPayslip, type MyPayslip } from '@/lib/payrollData';
 import { fromStoredLayout, type ResolvedPayslipLayout } from '@/lib/payslipLayout';
-import type { Payslip, PayslipLayout, PayslipLine } from '@/types';
+import type { Payslip, PayrollRunStatus } from '@/types';
+
+/** Nạp lại định kỳ khi tab đang mở. */
+const REFRESH_MS = 30_000;
+
+const STATUS_BADGE: Record<PayrollRunStatus, { tone: PeriodTone; label: string }> = {
+  DRAFT: { tone: 'open', label: 'Tạm tính' },
+  CALCULATED: { tone: 'open', label: 'Tạm tính' },
+  LOCKED: { tone: 'review', label: 'Chờ duyệt' },
+  APPROVED: { tone: 'locked', label: 'Đã duyệt' },
+  PAID: { tone: 'done', label: 'Đã chi trả' },
+};
 
 export function StaffPayroll() {
   const { profile } = useAuth();
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()));
-  const [status, setStatus] = useState<MyPayslipStatus | null>(null);
-  const [payslip, setPayslip] = useState<Payslip | null>(null);
-  const [lines, setLines] = useState<PayslipLine[]>([]);
-  const [layout, setLayout] = useState<PayslipLayout | null>(null);
+  const [slip, setSlip] = useState<MyPayslip | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [unlockOpen, setUnlockOpen] = useState(false);
 
   const monthStartStr = toDateString(monthStart);
   const monthLabel = format(monthStart, 'MM/yyyy');
 
-  const loadSlip = async (): Promise<string | null> => {
-    const result = await fetchMyPayslip(monthStartStr);
-    if (result.error) return result.error === REAUTH_REQUIRED ? 'Phiên xác thực đã hết hạn — nhập lại mật khẩu.' : result.error;
-    setPayslip(result.payslip);
-    setLines(result.lines);
-    setLayout(result.layout);
-    return null;
-  };
+  // Tháng đang xem tại thời điểm trả kết quả — bỏ kết quả của tháng cũ về muộn.
+  const monthRef = useRef(monthStartStr);
+  monthRef.current = monthStartStr;
+
+  const load = useCallback(async (month: string) => {
+    const next = await fetchMyPayslip(month);
+    if (monthRef.current !== month) return;
+    // Lỗi mạng khi tự nạp lại thì giữ phiếu đang hiện.
+    setSlip((current) => (next.error && current?.payslip ? current : next));
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    if (!profile) return;
-    let cancelled = false;
+    if (!profile) return undefined;
     setLoading(true);
-    setPayslip(null);
-    setLines([]);
-    setError(null);
-    void (async () => {
-      const next = await fetchMyPayslipStatus(monthStartStr);
-      if (cancelled) return;
-      setStatus(next);
-      if (next?.published && !next.reauthRequired) {
-        const failure = await loadSlip();
-        if (!cancelled && failure) setError(failure);
-      }
-      if (!cancelled) setLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [profile?.id, monthStartStr]); // eslint-disable-line react-hooks/exhaustive-deps
+    setSlip(null);
+    void load(monthStartStr);
 
-  const hide = () => { setPayslip(null); setLines([]); };
+    const refresh = () => { if (document.visibilityState === 'visible') void load(monthStartStr); };
+    const timer = window.setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [profile?.id, monthStartStr, load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const payslip = slip?.payslip ?? null;
+  const lines = slip?.lines ?? [];
+  const badge = payslip && slip?.status ? STATUS_BADGE[slip.status] : null;
 
   const breakdown: BreakdownLine[] = lines
     // Chi phí doanh nghiệp đóng là chuyện nội bộ, không thuộc phiếu của nhân viên.
@@ -92,17 +94,16 @@ export function StaffPayroll() {
   return (
     <div className="space-y-5 payroll-module" data-module="payroll">
       <TableToolbar framed>
+        {badge && <PeriodBadge tone={badge.tone} label={badge.label} />}
+        {badge && slip?.updatedAt && (
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Cập nhật {formatDateTime(slip.updatedAt)}</span>
+        )}
         <ToolbarEnd>
           <MonthNav value={monthStart} onChange={setMonthStart} compact />
           {payslip && (
-            <>
-              <Button variant="outline" size="xs" square theme="staff" className={BAR_BUTTON} onClick={() => window.print()} aria-label="In hoặc lưu PDF phiếu lương">
-                <Printer className="h-3.5 w-3.5" /> In / PDF
-              </Button>
-              <Button variant="outline" size="xs" square theme="staff" className={BAR_BUTTON} onClick={hide} aria-label="Ẩn phiếu lương">
-                <EyeOff className="h-3.5 w-3.5" /> Ẩn
-              </Button>
-            </>
+            <Button variant="outline" size="xs" square theme="staff" className={BAR_BUTTON} onClick={() => window.print()} aria-label="In hoặc lưu PDF phiếu lương">
+              <Printer className="h-3.5 w-3.5" /> In / PDF
+            </Button>
           )}
         </ToolbarEnd>
       </TableToolbar>
@@ -110,67 +111,42 @@ export function StaffPayroll() {
       {loading ? (
         <PayslipSkeleton />
       ) : payslip ? (
-        <PayslipView payslip={payslip} lines={breakdown} paperLines={paperLines} layout={layout ? fromStoredLayout(layout) : null} monthLabel={monthLabel} employeeName={profile?.name ?? payslip.employee_name} idNumber={profile?.id_number} />
-      ) : status?.published ? (
-        <Card className="">
-          <CardContent className="py-12 text-center">
-            <LockKeyhole className="mx-auto h-11 w-11 text-emerald-500" />
-            <h2 className="mt-3 font-display text-lg font-bold text-slate-800">Phiếu lương {monthLabel}</h2>
-            <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
-              Phát hành lúc {formatDateTime(status.publishedAt)}
-            </p>
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-            <Button className="mt-4" theme="staff" onClick={() => setUnlockOpen(true)}>
-              <ShieldCheck className="h-4 w-4" /> Xác thực để xem phiếu
-            </Button>
-          </CardContent>
-        </Card>
+        <PayslipView
+          payslip={payslip}
+          lines={breakdown}
+          paperLines={paperLines}
+          layout={slip?.layout ? fromStoredLayout(slip.layout) : null}
+          monthLabel={monthLabel}
+          provisional={slip?.status !== 'PAID'}
+          employeeName={profile?.name ?? payslip.employee_name}
+          idNumber={profile?.id_number}
+        />
       ) : (
-        <Card className="">
+        <Card>
           <CardContent className="py-12 text-center">
-            {status?.inProgress
-              ? <Hourglass className="mx-auto h-11 w-11 text-amber-600" />
-              : <WalletCards className="mx-auto h-11 w-11 text-slate-600" />}
-            <h2 className="mt-3 font-display text-lg font-bold text-slate-800">
-              {status?.inProgress ? `Bảng lương tháng ${monthLabel} đang được hoàn tất` : `Chưa có phiếu lương tháng ${monthLabel}`}
+            <WalletCards className="mx-auto h-11 w-11 text-slate-600" />
+            <h2 className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-slate-100">
+              Chưa có phiếu lương {monthLabel}
             </h2>
-            <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600">
-              {status?.inProgress
-                ? 'Phiếu lương sẽ hiện ở đây khi kỳ lương được duyệt chi và công ty xác nhận đã chi trả. Bạn sẽ nhận được thông báo.'
-                : 'Kỳ lương tháng này chưa được tính hoặc bạn không có phiếu trong kỳ.'}
-            </p>
+            {slip?.error && <p className="mt-2 text-sm text-red-600">{slip.error}</p>}
           </CardContent>
         </Card>
       )}
 
       <OrgContact prefix="Thắc mắc về phiếu lương, liên hệ" className="px-1 no-print" />
-
-      <ReauthDialog
-        open={unlockOpen}
-        title="Xác thực để xem phiếu lương"
-        description={<>Nhập lại mật khẩu đăng nhập để mở phiếu lương tháng <strong>{monthLabel}</strong>.</>}
-        confirmLabel="Mở phiếu lương"
-        tone="success"
-        onClose={() => setUnlockOpen(false)}
-        onConfirmed={async () => {
-          const failure = await loadSlip();
-          if (!failure) setError(null);
-          return failure;
-        }}
-      />
     </div>
   );
 }
 
-function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeName, idNumber }: {
+function PayslipView({ payslip, lines, paperLines, layout, monthLabel, provisional, employeeName, idNumber }: {
   payslip: Payslip; lines: BreakdownLine[]; paperLines: DocumentLine[]; layout: ResolvedPayslipLayout | null;
-  monthLabel: string; employeeName: string; idNumber?: string | null;
+  monthLabel: string; provisional: boolean; employeeName: string; idNumber?: string | null;
 }) {
   return (
     <>
-      {/* Đầu phiếu chỉ hiện khi in (UI_08) — trên màn đã có tiêu đề trang. */}
+      {/* Đầu phiếu chỉ hiện khi in — trên màn đã có tiêu đề trang. */}
       <div className="hidden print:block">
-        <h2 className="text-xl font-bold">PHIẾU LƯƠNG THÁNG {monthLabel}</h2>
+        <h2 className="text-xl font-bold">PHIẾU LƯƠNG THÁNG {monthLabel}{provisional ? ' (TẠM TÍNH)' : ''}</h2>
         <p className="text-sm">Nhân viên: {employeeName}{idNumber ? ` · Số CCCD: ${idNumber}` : ''}{payslip.department ? ` · ${payslip.department}` : ''}</p>
       </div>
 
@@ -179,7 +155,9 @@ function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeN
           <CircleDollarSign className="absolute -right-6 -top-8 h-36 w-36 text-white/10 print:hidden" />
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="text-sm font-medium text-indigo-100 print:text-slate-600">Thực nhận tháng {monthLabel}</p>
+              <p className="text-sm font-medium text-indigo-100 print:text-slate-600">
+                {provisional ? 'Tạm tính' : 'Thực nhận'} tháng {monthLabel}
+              </p>
               <p className="mt-2 font-display text-4xl font-extrabold tracking-tight">{formatVND(Number(payslip.net_pay))}</p>
             </div>
             <div className="rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-sm print:border-slate-300">
@@ -202,7 +180,7 @@ function PayslipView({ payslip, lines, paperLines, layout, monthLabel, employeeN
       <Card className=" border-2 border-slate-400 dark:border-slate-600 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           <div className="flex items-center gap-3 border-b-2 border-slate-300 dark:border-slate-700 px-5 py-4 sm:px-6 bg-slate-50 dark:bg-slate-800/50">
-            <span className="flex h-10 w-10 items-center justify-center rounded bg-emerald-50 text-emerald-600 print:hidden">
+            <span className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 print:hidden">
               <ReceiptText className="h-5 w-5" />
             </span>
             <div>
@@ -244,7 +222,7 @@ function Metric({ icon, label, value, tone }: { icon: React.ReactNode; label: st
   return (
     <Card className=" border-2 border-slate-300 dark:border-slate-700 shadow-sm">
       <CardContent className="flex items-center gap-3 py-5">
-        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded ${tones[tone]} print:hidden`}>{icon}</span>
+        <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md ${tones[tone]} print:hidden`}>{icon}</span>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</p>
           <p className="mt-1 truncate text-lg font-black tabular-nums text-slate-900 dark:text-slate-100">{value}</p>

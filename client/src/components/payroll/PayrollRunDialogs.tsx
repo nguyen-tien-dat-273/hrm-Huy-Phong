@@ -6,7 +6,6 @@ import { Modal } from '@/components/ui/Modal';
 
 export interface ChecklistItem {
   ok: boolean;
-  blocking: boolean;
   label: string;
   hint?: string;
 }
@@ -22,17 +21,14 @@ export function PreLockChecklistDialog({ open, onClose, items }: {
           <li key={item.label} className="flex items-start gap-2.5 text-sm">
             {item.ok
               ? <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              : <CircleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${item.blocking ? 'text-red-500' : 'text-amber-500'}`} />}
-            <span className={item.ok ? 'text-slate-600' : item.blocking ? 'font-semibold text-red-700' : 'text-amber-800'}>
+              : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />}
+            <span className={item.ok ? 'text-slate-600' : 'text-amber-800'}>
               {item.label}
               {!item.ok && <span className="block text-xs font-normal">{item.hint}</span>}
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs text-slate-600">
-        Mục <span className="font-semibold text-red-600">đỏ</span> chặn khoá kỳ; mục <span className="font-semibold text-amber-600">vàng</span> chỉ là nhắc.
-      </p>
     </Modal>
   );
 }
